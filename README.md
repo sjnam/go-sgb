@@ -1,5 +1,7 @@
 # go-sgb
 
+한국어 | [English](README.en.md)
+
 Donald Knuth의 [Stanford GraphBase](https://www-cs-faculty.stanford.edu/~knuth/sgb.html)
 (SGB)를 **한글 GWEB 문학적 프로그램**으로 옮겨 Go로 짜는 프로젝트다.
 `.gw` 문서가 일차 산출물이고, 여기서 `gtangle`로 Go 소스를, `gweave`+`luatex`로
@@ -40,8 +42,8 @@ SGB는 세 층으로 구성되고, 이식도 그 구조를 따른다.
 | | [demos/queen](demos/queen/queen.gw) | 퀸의 행마 |
 | | [demos/roget_components](demos/roget_components/roget_components.gw) | Roget 그래프의 강한 성분 |
 | | [demos/take_risc](demos/take_risc/take_risc.gw) | RISC 회로로 곱셈·나눗셈 |
-| 설치 검증 | [test_sample](test_sample.gw) | 모든 생성기 표본 (저장소 루트) |
 | | [demos/word_components](demos/word_components/word_components.gw) | 낱말 그래프 연결 성분 |
+| 설치 검증 | [test_sample](test_sample.gw) | 모든 생성기 표본 (저장소 루트) |
 
 패키지 디렉터리 이름은 패키지명과 같다(`gbflip/gbflip.gw` → package `gbflip`).
 각 패키지 `.gw`는 본문(`패키지.go`)과 시험(`패키지_test.go`)을 함께 뽑는다 —
@@ -74,13 +76,15 @@ import (
 ## 빌드
 
 **GWEB** 문학적 프로그래밍 도구(`gtangle`, `gweave`)와 한글 조판용
-`luatex`(`kotexgweb`)가 설치되어 있어야 한다.
+`luatex`(`kotexgweb`)가 설치되어 있어야 한다. `make twill`에는 `gtwill`과
+`gtwill-refsort`도 있어야 한다.
 
 ```sh
 make            # tangle + go vet + go test
 make tangle     # 각 .gw -> .go (패키지는 + _test.go)
 make test       # go vet + go test
 make doc        # 각 .gw를 조판해 .pdf로
+make twill      # gtwill로 오른쪽 쪽마다 미니 색인을 단 책꼴 .pdf 조판
 make clean      # 생성물 삭제 (.gw 원본과 data/는 남김)
 ```
 
