@@ -1,7 +1,5 @@
 # go-sgb
 
-[한국어](README.ko.md) | English
-
 A project that rewrites Donald Knuth's
 [Stanford GraphBase](https://www-cs-faculty.stanford.edu/~knuth/sgb.html)
 (SGB) in Go, as **literate programs written in Korean with GWEB**.
