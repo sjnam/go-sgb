@@ -1,815 +1,804 @@
-//line gbbasic.gw:29
+//line gbbasic.gw:33
 package gbbasic
 
 import (
 	"fmt"
 	"strconv"
 	"strings"
-	"unsafe"
 
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
+//line gbbasic.gw:47
 type (
 	Graph  = gbgraph.Graph
 	Vertex = gbgraph.Vertex
 
-//line gbbasic.gw:43
+//line gbbasic.gw:50
 )
 
-//line gbbasic.gw:60
-const (
-	maxD    = 91         // 차원 수의 상한
-	bufSize = 4096       // 이름 버퍼의 크기
-	maxNNN  = 1000000000 // 정점 수의 상한($10^9$)
-)
+//line gbbasic.gw:73
+const bufSize = 4096
 
-//line gbbasic.gw:1085
+//line gbbasic.gw:223
+const maxD = 91
+
+//line gbbasic.gw:270
+const maxNNN = 1000000000
+
+//line gbbasic.gw:1110
 const shortImap = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-	"abcdefghijklmnopqrstuvwxyz" +
-	"_^~&@,;.:?!%#$+-*/|<=>()[]{}`'"
+	"abcdefghijklmnopqrstuvwxyz_^~&@,;.:?!%#$+-*/|<=>()[]{}`'"
 
-//line gbbasic.gw:2588
-const indGraph = 1000000000 // 유도 부호가 10억 이상이면 |subst|를 본다
+//line gbbasic.gw:2126
+const (
+	Cartesian = iota
+	Direct
+	Strong
 
-//line gbbasic.gw:80
-type builder struct {
-	g   *Graph          // 짓고 있는 그래프
-	nn  [maxD + 2]int64 // 각 좌표의 크기
-	wr  [maxD + 2]int64 // 이 좌표가 둘러 감기는가?
-	del [maxD + 2]int64 // 현재 이동의 변위
-	sig [maxD + 2]int64 // 변위 제곱의 부분합
-	xx  [maxD + 2]int64 // 좌표값(이동 전)
-	yy  [maxD + 2]int64 // 좌표값(이동 후)
-}
+//line gbbasic.gw:2130
+)
 
-//line gbbasic.gw:94
-func dotJoin(vals []int64, sep byte) string {
-	var sb strings.Builder
-	for i, x := range vals {
-		if i > 0 {
-			sb.WriteByte(sep)
-		}
-		sb.WriteString(strconv.FormatInt(x, 10))
-	}
-	return sb.String()
-}
+//line gbbasic.gw:2322
+const IndGraph = 1000000000 // when |ind| is a billion or more, we'll look at |Y.G|
 
-//line gbbasic.gw:289
-func boolInt(b bool) int {
+//line gbbasic.gw:79
+func bit(b bool) int {
 	if b {
 		return 1
 	}
 	return 0
 }
 
-//line gbbasic.gw:1750
-func ptrGeq(a, b *Vertex) bool {
-	return uintptr(unsafe.Pointer(a)) >= uintptr(unsafe.Pointer(b))
-}
+//line gbbasic.gw:184
+func Complete(n int64) (*Graph, error) { return Board(n, 0, 0, 0, -1, 0, false) }
 
-// |newLikeG|는 |g|와 같은 정점(이름만 베낀)을 가진 빈 그래프를 만든다.
-// |Complement|, |Gunion|, |Intersection|이 함께 쓴다.
-//
-//line gbbasic.gw:1754
-//line gbbasic.gw:1755
-//line gbbasic.gw:1756
-func newLikeG(g *Graph) *Graph {
-	ng := gbgraph.NewGraph(g.N)
-	for i := int64(0); i < g.N; i++ {
-		ng.Vertices[i].Name = g.Vertices[i].Name
-	}
-	return ng
-}
+//line gbbasic.gw:185
+func Transitive(n int64) (*Graph, error) { return Board(n, 0, 0, 0, -1, 0, true) }
 
-func ptrLess(a, b *Vertex) bool {
-	return uintptr(unsafe.Pointer(a)) < uintptr(unsafe.Pointer(b))
-}
-
-// |inArray|는 |v|가 |verts|가 뒷받침하는 배열 안의 정점인지 말한다.
-//
-//line gbbasic.gw:1768
-//line gbbasic.gw:1769
-func inArray(v *Vertex, verts []Vertex) bool {
-	if len(verts) == 0 {
-		return false
-	}
-	p := uintptr(unsafe.Pointer(v))
-	lo := uintptr(unsafe.Pointer(&verts[0]))
-	hi := lo + uintptr(len(verts))*unsafe.Sizeof(Vertex{})
-	return p >= lo && p < hi
-}
-
-//line gbbasic.gw:2010
-func lineName(a, b string, directed bool) string {
-	if int64(len(a)) > (bufSize-3)/2 {
-		a = a[:(bufSize-3)/2]
-	}
-	if int64(len(b)) > bufSize/2-1 {
-		b = b[:bufSize/2-1]
-	}
-	sep := "-"
-	if directed {
-		sep = ">"
-	}
-	return a + "-" + sep + b
-}
-
-//line gbbasic.gw:2142
-func pairName(a, b string) string {
-	if int64(len(a)) > bufSize/2-1 {
-		a = a[:bufSize/2-1]
-	}
-	if int64(len(b)) > (bufSize-1)/2 {
-		b = b[:(bufSize-1)/2]
-	}
-	return a + "," + b
-}
-
-//line gbbasic.gw:608
-func (b *builder) normalizeSimplex(n, n0, n1, n2, n3, n4 int64) (int64, [5]int64, error) {
-	if n0 == 0 {
-		n0 = -2
-	}
-	np := [5]int64{n0, n1, n2, n3, n4} // 표식에 쓸 정규화된 매개변수
-	var k, d int64
-	periodic := true
-	if n0 < 0 {
-		k, d = 2, -n0
-		b.nn[0] = n
-		np[1], np[2], np[3], np[4] = 0, 0, 0, 0
-	} else {
-		clamp := func(x int64) int64 {
-			if x > n {
-				return n
-			}
-			return x
-		}
-		np[0] = clamp(n0)
-		b.nn[0] = np[0]
-
-//line gbbasic.gw:637
-		done := false
-		for i := 0; i < 4; i++ {
-			if np[i+1] <= 0 {
-				k, d = int64(i)+2, -np[i+1]
-				for j := i + 2; j <= 4; j++ {
-					np[j] = 0
-				}
-				done = true
-				break
-			}
-			np[i+1] = clamp(np[i+1])
-			b.nn[i+1] = np[i+1]
-		}
-		if !done {
-			d, periodic = 4, false
-		}
-
-//line gbbasic.gw:629
-	}
-	if periodic {
-
-//line gbbasic.gw:658
-		if d == 0 {
-			d = k - 2
-		} else {
-			if d > maxD {
-				return 0, np, gbgraph.BadSpecs // 차원이 너무 많다
-			}
-			b.nn[k-1] = b.nn[0]
-			for j := int64(1); k <= d; j, k = j+1, k+1 {
-				b.nn[k] = b.nn[j]
-			}
-		}
-
-//line gbbasic.gw:632
-	}
-	return d, np, nil
-}
-
-//line gbbasic.gw:677
-func (b *builder) countSimplex(n, d int64) (int64, error) {
-	coef := make([]int64, n+1)
-	for k := int64(0); k <= b.nn[0]; k++ {
-		coef[k] = 1
-	}
-	for j := int64(1); j <= d; j++ {
-		for k, i := n, n-b.nn[j]-1; i >= 0; k, i = k-1, i-1 {
-			coef[k] -= coef[i]
-		}
-		s := int64(1)
-		for k := int64(1); k <= n; k++ {
-			s += coef[k]
-			if s > maxNNN {
-				return 0, gbgraph.VeryBadSpecs // 너무 크다
-			}
-			coef[k] = s
-		}
-	}
-	return coef[n], nil
-}
-
-//line gbbasic.gw:703
-func (b *builder) completePartial(k, d int64) error {
-	s := b.sig[k] - b.xx[k]
-	for k++; k <= d; k++ {
-		b.sig[k] = s
-		if s <= b.yy[k+1] {
-			b.xx[k] = 0
-		} else {
-			b.xx[k] = s - b.yy[k+1]
-		}
-		s -= b.xx[k]
-	}
-	if s != 0 {
-		return gbgraph.Impossible + 1 // 있을 수 없는 일
-	}
-	return nil
-}
-
-//line gbbasic.gw:724
-func (b *builder) advancePartial(d int64) (int64, bool) {
-	for k := d - 1; ; k-- {
-		if b.xx[k] < b.sig[k] && b.xx[k] < b.nn[k] {
-			b.xx[k]++
-			return k, true
-		}
-		if k == 0 {
-			return 0, false
-		}
-	}
-}
-
-//line gbbasic.gw:740
-func (b *builder) assignSimplexName(v *Vertex, d int64) {
-	v.Name = dotJoin(b.xx[0:d+1], '.')
-	v.X.I, v.Y.I, v.Z.I = b.xx[0], b.xx[1], b.xx[2]
-}
+//line gbbasic.gw:186
+func Empty(n int64) (*Graph, error) { return Board(n, 0, 0, 0, 2, 0, false) }
 
 //line gbbasic.gw:187
-func Board(n1, n2, n3, n4, piece, wrap int64, directed bool) (*Graph, error) {
-	b := &builder{}
-	var d, n, k int64
+func Circuit(n int64) (*Graph, error) { return Board(n, 0, 0, 0, 1, 1, false) }
 
-//line gbbasic.gw:200
+//line gbbasic.gw:188
+func Cycle(n int64) (*Graph, error) { return Board(n, 0, 0, 0, 1, 1, true) }
+
+//line gbbasic.gw:191
+func Board(n1, n2, n3, n4 int64, // size of board desired
+	piece int64, // type of moves desired
+	wrap int64, // mask for coordinate positions that wrap around
+	directed bool) (*Graph, error) { // should the graph be directed?
+	var nn, wr, del, sig, xx, yy [maxD + 2]int64
+
+//line gbbasic.gw:229
+	var d, k int64
 	if piece == 0 {
 		piece = 1
 	}
 	if n1 <= 0 {
 		n1, n2, n3 = 8, 8, 0
 	}
-	b.nn[1] = n1
-	periodic := true
 	switch {
 	case n2 <= 0:
 		k, d, n3, n4 = 2, -n2, 0, 0
 	case n3 <= 0:
-		b.nn[2] = n2
 		k, d, n4 = 3, -n3, 0
 	case n4 <= 0:
-		b.nn[2], b.nn[3] = n2, n3
 		k, d = 4, -n4
 	default:
-		b.nn[2], b.nn[3], b.nn[4] = n2, n3, n4
-		d, periodic = 4, false
+		k, d = 5, 4
+	}
+	nn[1], nn[2], nn[3], nn[4] = n1, n2, n3, n4
+	if d == 0 {
+		d = k - 1
 	}
 
-//line gbbasic.gw:226
-	if periodic {
-		if d == 0 {
-			d = k - 1
-		} else {
-			if d > maxD {
-				return nil, gbgraph.BadSpecs // 차원이 너무 많다
-			}
-			for j := int64(1); k <= d; j, k = j+1, k+1 {
-				b.nn[k] = b.nn[j]
-			}
-		}
+//line gbbasic.gw:258
+	if d > maxD {
+		return nil, gbgraph.BadSpecs // too many dimensions
+	}
+	for j := int64(1); k <= d; j, k = j+1, k+1 {
+		nn[k] = nn[j]
 	}
 
-//line gbbasic.gw:191
+//line gbbasic.gw:251
+	// now |nn[1]| through |nn[d]| are set up
 
-//line gbbasic.gw:244
-	nnn := 1.0
-	n = 1
+//line gbbasic.gw:197
+
+//line gbbasic.gw:273
+	n := int64(1)
+	nnn := 1.0 // approximate size
 	for j := int64(1); j <= d; j++ {
-		nnn *= float64(b.nn[j])
+		nnn *= float64(nn[j])
 		if nnn > maxNNN {
-			return nil, gbgraph.VeryBadSpecs // 너무 크다
+			return nil, gbgraph.VeryBadSpecs // way too big
 		}
-		n *= b.nn[j] // 이 곱셈은 정수 넘침을 일으킬 수 없다
+		n *= nn[j] // this multiplication cannot cause integer overflow
 	}
-	b.g = gbgraph.NewGraph(n)
-	b.g.ID = fmt.Sprintf("board(%d,%d,%d,%d,%d,%d,%d)",
-		n1, n2, n3, n4, piece, wrap, boolInt(directed))
-	b.g.UtilTypes = "ZZZIIIZZZZZZZZ"
+	newGraph := gbgraph.NewGraph(n)
+	newGraph.ID = fmt.Sprintf("board(%d,%d,%d,%d,%d,%d,%d)",
+		n1, n2, n3, n4, piece, wrap, bit(directed))
+	newGraph.UtilTypes = "ZZZIIIZZZZZZZZ"
 
-//line gbbasic.gw:268
-	for j := int64(1); j <= d; j++ {
-		b.xx[j] = 0
-	}
-	for vi := int64(0); ; vi++ {
-		v := &b.g.Vertices[vi]
-		v.Name = dotJoin(b.xx[1:d+1], '.')
-		v.X.I, v.Y.I, v.Z.I = b.xx[1], b.xx[2], b.xx[3]
-		kk := d
-		for kk > 0 && b.xx[kk]+1 == b.nn[kk] {
-			b.xx[kk] = 0
-			kk--
+//line gbbasic.gw:302
+	for i := range n {
+		v := &newGraph.Vertices[i]
+		v.Name = join(xx[1:d+1], '.')
+		v.X.I, v.Y.I, v.Z.I = xx[1], xx[2], xx[3]
+
+//line gbbasic.gw:313
+		k := d
+		for ; k > 0 && xx[k]+1 == nn[k]; k-- {
+			xx[k] = 0
 		}
-		if kk == 0 {
-			break // 자리올림이 맨 왼쪽까지 갔다
+		if k > 0 {
+			xx[k]++ // increase coordinate |k|
 		}
-		b.xx[kk]++
+
+//line gbbasic.gw:307
 	}
 
-//line gbbasic.gw:192
+//line gbbasic.gw:198
 
-//line gbbasic.gw:309
-	w := wrap
-	for k := int64(1); k <= d; k, w = k+1, w>>1 {
-		b.wr[k] = w & 1
-		b.del[k], b.sig[k] = 0, 0
-	}
-	b.sig[0], b.del[0], b.sig[d+1] = 0, 0, 0
-	p := piece
-	if p < 0 {
-		p = -p
-	}
-Outer:
+//line gbbasic.gw:365
+	for k, w := int64(1), wrap; k <= d; k, w = k+1, w>>1 {
+		wr[k] = w & 1
+	} // |sig| and |del| are already zero
+
+//line gbbasic.gw:348
+	p := max(piece, -piece)
 	for {
 
-//line gbbasic.gw:332
-		kk := d
-		for b.sig[kk]+(b.del[kk]+1)*(b.del[kk]+1) > p {
-			b.del[kk] = 0
-			kk--
+//line gbbasic.gw:376
+		k := d
+		for ; sig[k]+(del[k]+1)*(del[k]+1) > p; k-- {
+			del[k] = 0
 		}
-		if kk == 0 {
-			break Outer
+		if k == 0 {
+			break
 		}
-		b.del[kk]++
-		b.sig[kk+1] = b.sig[kk] + b.del[kk]*b.del[kk]
-		for kk++; kk <= d; kk++ {
-			b.sig[kk+1] = b.sig[kk]
+		del[k]++
+		sig[k+1] = sig[k] + del[k]*del[k]
+		for k++; k <= d; k++ {
+			sig[k+1] = sig[k]
 		}
-		if b.sig[d+1] < p {
-			continue Outer
+		if sig[d+1] < p {
+			continue
 		}
 
-//line gbbasic.gw:322
+//line gbbasic.gw:351
 		for {
 
-//line gbbasic.gw:363
-			for k := int64(1); k <= d; k++ {
-				b.xx[k] = 0
-			}
-			for vi := int64(0); ; vi++ {
+//line gbbasic.gw:407
+			for i := range n {
+				v := &newGraph.Vertices[i]
 
-//line gbbasic.gw:390
-				for k := int64(1); k <= d; k++ {
-					b.yy[k] = b.xx[k] + b.del[k]
-				}
+//line gbbasic.gw:424
+				yy = xx
+			moves:
 				for l := int64(1); ; l++ {
-
-//line gbbasic.gw:408
-					offBoard := false
 					for k := int64(1); k <= d; k++ {
-						if b.yy[k] < 0 {
-							if b.wr[k] == 0 {
-								offBoard = true
-								break
-							}
-							for b.yy[k] < 0 {
-								b.yy[k] += b.nn[k]
-							}
-						} else if b.yy[k] >= b.nn[k] {
-							if b.wr[k] == 0 {
-								offBoard = true
-								break
-							}
-							for b.yy[k] >= b.nn[k] {
-								b.yy[k] -= b.nn[k]
-							}
+						yy[k] += del[k]
+					}
+
+//line gbbasic.gw:441
+					for k := int64(1); k <= d; k++ {
+						if yy[k] >= 0 && yy[k] < nn[k] {
+							continue
+						}
+						if wr[k] == 0 {
+							break moves
+						}
+						for yy[k] < 0 {
+							yy[k] += nn[k]
+						}
+						for yy[k] >= nn[k] {
+							yy[k] -= nn[k]
 						}
 					}
-					if offBoard {
+
+//line gbbasic.gw:431
+					if piece < 0 && yy == xx {
 						break
 					}
 
-//line gbbasic.gw:395
-					if piece < 0 {
-
-//line gbbasic.gw:433
-						equal := true
-						for k := int64(1); k <= d; k++ {
-							if b.yy[k] != b.xx[k] {
-								equal = false
-								break
-							}
-						}
-						if equal {
-							break
-						}
-
-//line gbbasic.gw:397
-					}
-
-//line gbbasic.gw:445
-					j := b.yy[1]
+//line gbbasic.gw:457
+					j := yy[1]
 					for k := int64(2); k <= d; k++ {
-						j = b.nn[k]*j + b.yy[k]
+						j = nn[k]*j + yy[k]
 					}
 					if directed {
-						b.g.NewArc(&b.g.Vertices[vi], &b.g.Vertices[j], l)
+						newGraph.NewArc(v, &newGraph.Vertices[j], l)
 					} else {
-						b.g.NewEdge(&b.g.Vertices[vi], &b.g.Vertices[j], l)
+						newGraph.NewEdge(v, &newGraph.Vertices[j], l)
 					}
 
-//line gbbasic.gw:399
+//line gbbasic.gw:435
 					if piece > 0 {
 						break
 					}
-					for k := int64(1); k <= d; k++ {
-						b.yy[k] += b.del[k]
-					}
 				}
 
-//line gbbasic.gw:368
-				kk := d
-				for kk > 0 && b.xx[kk]+1 == b.nn[kk] {
-					b.xx[kk] = 0
-					kk--
+//line gbbasic.gw:410
+
+//line gbbasic.gw:313
+				k := d
+				for ; k > 0 && xx[k]+1 == nn[k]; k-- {
+					xx[k] = 0
 				}
-				if kk == 0 {
-					break
+				if k > 0 {
+					xx[k]++ // increase coordinate |k|
 				}
-				b.xx[kk]++
+
+//line gbbasic.gw:411
 			}
 
-//line gbbasic.gw:324
+//line gbbasic.gw:353
 
-//line gbbasic.gw:350
-			kk := d
-			for b.del[kk] <= 0 {
-				b.del[kk] = -b.del[kk]
-				kk--
+//line gbbasic.gw:395
+			k := d
+			for ; del[k] <= 0; k-- {
+				del[k] = -del[k]
 			}
-			if b.sig[kk] == 0 {
-				break // |del[kk]| 말고는 다 음수거나 0이었다
+			if sig[k] == 0 {
+				break // all but |del[k]| were negative or zero
 			}
-			b.del[kk] = -b.del[kk] // |del[kk]| 앞의 어떤 성분이 양수다
+			del[k] = -del[k] // some entry preceding |del[k]| is positive
+
+//line gbbasic.gw:354
+		}
+	}
+
+//line gbbasic.gw:199
+	return newGraph, nil
+}
 
 //line gbbasic.gw:325
+func join(x []int64, sep byte) string {
+	var sb strings.Builder
+	for i, v := range x {
+		if i > 0 {
+			sb.WriteByte(sep)
 		}
+		sb.WriteString(strconv.FormatInt(v, 10))
 	}
-
-//line gbbasic.gw:193
-	return b.g, nil
+	return sb.String()
 }
 
-// |Complete|는 |n|개 정점의 완전 그래프다.
-//
-//line gbbasic.gw:459
-//line gbbasic.gw:460
-func Complete(n int64) (*Graph, error) { return Board(n, 0, 0, 0, -1, 0, false) }
+//line gbbasic.gw:538
+func Simplex(n int64, // the constant sum of all coordinates
+	n0, n1, n2, n3, n4 int64, // constraints on coordinates
+	directed bool) (*Graph, error) { // should the graph be directed?
+	var nn, sig, xx, yy [maxD + 2]int64
 
-// |Transitive|는 |n|개 정점의 추이 토너먼트다.
-//
-//line gbbasic.gw:462
-//line gbbasic.gw:463
-func Transitive(n int64) (*Graph, error) { return Board(n, 0, 0, 0, -1, 0, true) }
-
-// |Empty|는 |n|개 정점에 간선이 없는 그래프다.
-//
-//line gbbasic.gw:465
-//line gbbasic.gw:466
-func Empty(n int64) (*Graph, error) { return Board(n, 0, 0, 0, 2, 0, false) }
-
-// |Circuit|은 길이 |n|의 무향 회로다.
-//
-//line gbbasic.gw:468
-//line gbbasic.gw:469
-func Circuit(n int64) (*Graph, error) { return Board(n, 0, 0, 0, 1, 1, false) }
-
-// |Cycle|은 길이 |n|의 유향 순환이다.
-//
-//line gbbasic.gw:471
-//line gbbasic.gw:472
-func Cycle(n int64) (*Graph, error) { return Board(n, 0, 0, 0, 1, 1, true) }
-
-//line gbbasic.gw:530
-func Simplex(n, n0, n1, n2, n3, n4 int64, directed bool) (*Graph, error) {
-	b := &builder{}
-
-//line gbbasic.gw:541
-	d, np, err := b.normalizeSimplex(n, n0, n1, n2, n3, n4)
-	if err != nil {
-		return nil, err
+//line gbbasic.gw:549
+	var d, k int64
+	if n0 == 0 {
+		n0 = -2
 	}
-	nverts, err := b.countSimplex(n, d)
-	if err != nil {
-		return nil, err
-	}
-	b.g = gbgraph.NewGraph(nverts)
-	b.g.ID = fmt.Sprintf("simplex(%d,%d,%d,%d,%d,%d,%d)",
-		n, np[0], np[1], np[2], np[3], np[4], boolInt(directed))
-	b.g.UtilTypes = "VVZIIIZZZZZZZZ" // 해시표를 쓴다
+	if n0 < 0 {
+		k, d, n1, n2, n3, n4 = 2, -n0, 0, 0, 0, 0
+		nn[0] = n
+	} else {
 
-//line gbbasic.gw:533
-
-//line gbbasic.gw:559
-	b.yy[d+1] = 0
-	b.sig[0] = n
-	for k := d; k >= 0; k-- {
-		b.yy[k] = b.yy[k+1] + b.nn[k]
-	}
-	vi := int64(0)
-
-//line gbbasic.gw:570
-	if b.yy[0] >= n {
-		k := int64(0)
-		if b.yy[1] >= n {
-			b.xx[0] = 0
-		} else {
-			b.xx[0] = n - b.yy[1]
+//line gbbasic.gw:569
+		switch {
+		case n1 <= 0:
+			k, d, n2, n3, n4 = 2, -n1, 0, 0, 0
+		case n2 <= 0:
+			k, d, n3, n4 = 3, -n2, 0, 0
+		case n3 <= 0:
+			k, d, n4 = 4, -n3, 0
+		case n4 <= 0:
+			k, d = 5, -n4
+		default:
+			k, d = 6, 4
 		}
+		n0, n1, n2, n3, n4 = min(n0, n), min(n1, n), min(n2, n), min(n3, n), min(n4, n)
+		nn[0], nn[1], nn[2], nn[3], nn[4] = n0, n1, n2, n3, n4
+
+//line gbbasic.gw:558
+	}
+	if d == 0 {
+		d = k - 2
+	}
+	nn[k-1] = nn[0]
+
+//line gbbasic.gw:258
+	if d > maxD {
+		return nil, gbgraph.BadSpecs // too many dimensions
+	}
+	for j := int64(1); k <= d; j, k = j+1, k+1 {
+		nn[k] = nn[j]
+	}
+
+//line gbbasic.gw:564
+	// now |nn[0]| through |nn[d]| are set up
+
+//line gbbasic.gw:543
+
+//line gbbasic.gw:595
+	if n < 0 || n > maxNNN {
+		return nil, gbgraph.NoRoom + 1 // can't allocate |coef| array
+	}
+	coef := make([]int64, n+1)
+	for k := range nn[0] + 1 {
+		coef[k] = 1
+	} // now |coef| represents the coefficients of $1+z+\cdots+z^{n_0}$
+	for j := int64(1); j <= d; j++ {
+
+//line gbbasic.gw:615
+		for k, i := n, n-nn[j]-1; i >= 0; k, i = k-1, i-1 {
+			coef[k] -= coef[i]
+		}
+		s := int64(1)
+		for k := int64(1); k <= n; k++ {
+			s += coef[k]
+			if s > maxNNN {
+				return nil, gbgraph.VeryBadSpecs // way too big
+			}
+			coef[k] = s
+		}
+
+//line gbbasic.gw:604
+	}
+	newGraph := gbgraph.NewGraph(coef[n])
+
+//line gbbasic.gw:586
+	newGraph.ID = fmt.Sprintf("simplex(%d,%d,%d,%d,%d,%d,%d)",
+		n, n0, n1, n2, n3, n4, bit(directed))
+	newGraph.UtilTypes = "VVZIIIZZZZZZZZ" // hash table will be used
+
+//line gbbasic.gw:544
+
+//line gbbasic.gw:667
+	for k := d; k >= 0; k-- {
+		yy[k] = yy[k+1] + nn[k]
+	}
+	sig[0] = n
+
+//line gbbasic.gw:646
+	t := int64(0) // the number of vertices generated so far
+	if yy[0] >= n {
+		k := int64(0)
+		xx[0] = max(0, n-yy[1])
+	points:
 		for {
 
-//line gbbasic.gw:594
-			if err := b.completePartial(k, d); err != nil {
-				return nil, err
+//line gbbasic.gw:673
+			s := sig[k] - xx[k]
+			for k++; k <= d; k++ {
+				sig[k] = s
+				xx[k] = max(0, s-yy[k+1])
+				s -= xx[k]
 			}
-			v := &b.g.Vertices[vi]
-			b.assignSimplexName(v, d)
-			b.g.HashIn(v)
+			if s != 0 {
+				return nil, gbgraph.Impossible + 1 // can't happen
+			}
 
-//line gbbasic.gw:749
-			for j := int64(0); j < d; j++ {
-				if b.xx[j] != 0 {
-					b.xx[j]--
-					for k := j + 1; k <= d; k++ {
-						if b.xx[k] < b.nn[k] {
-							b.xx[k]++
-							u := b.g.HashLookup(dotJoin(b.xx[0:d+1], '.'))
-							if u == nil {
-								return nil, gbgraph.Impossible + 2
-							}
-							if directed {
-								b.g.NewArc(u, v, 1)
-							} else {
-								b.g.NewEdge(u, v, 1)
-							}
-							b.xx[k]--
+//line gbbasic.gw:653
+			v := &newGraph.Vertices[t]
+
+//line gbbasic.gw:708
+			v.Name = join(xx[:d+1], '.')
+			v.X.I, v.Y.I, v.Z.I = xx[0], xx[1], xx[2]
+
+//line gbbasic.gw:655
+			newGraph.HashIn(v)
+			// enter |v.Name| into the hash table (via utility fields |U,V|)
+
+//line gbbasic.gw:717
+			for j := range d {
+				if xx[j] == 0 {
+					continue
+				}
+				xx[j]--
+				for k := j + 1; k <= d; k++ {
+					if xx[k] < nn[k] {
+						xx[k]++
+						u := newGraph.HashLookup(join(xx[:d+1], '.')) // previous vertex adjacent to |v|
+						if u == nil {
+							return nil, gbgraph.Impossible + 2 // can't happen
 						}
+
+//line gbbasic.gw:737
+						if directed {
+							newGraph.NewArc(u, v, 1)
+						} else {
+							newGraph.NewEdge(u, v, 1)
+						}
+
+//line gbbasic.gw:730
+						xx[k]--
 					}
-					b.xx[j]++
+				}
+				xx[j]++
+			}
+
+//line gbbasic.gw:658
+			t++
+
+//line gbbasic.gw:690
+			for k = d - 1; ; k-- {
+				if k < 0 {
+					break points
+				}
+				if xx[k] < sig[k] && xx[k] < nn[k] {
+					break
 				}
 			}
+			xx[k]++
 
-//line gbbasic.gw:601
-			vi++
-
-//line gbbasic.gw:579
-			nk, ok := b.advancePartial(d)
-			if !ok {
-				break
-			}
-			k = nk
+//line gbbasic.gw:660
 		}
 	}
-	if vi != b.g.N {
-		return nil, gbgraph.Impossible // 있을 수 없는 일
+	if t != newGraph.N {
+		return nil, gbgraph.Impossible // can't happen
 	}
 
-//line gbbasic.gw:534
-	return b.g, nil
+//line gbbasic.gw:545
+	return newGraph, nil
 }
 
-//line gbbasic.gw:810
-func Subsets(n, n0, n1, n2, n3, n4 int64, sizeBits uint64, directed bool) (*Graph, error) {
-	b := &builder{}
-	d, np, err := b.normalizeSimplex(n, n0, n1, n2, n3, n4)
-	if err != nil {
-		return nil, err
-	}
-	nverts, err := b.countSimplex(n, d)
-	if err != nil {
-		return nil, err
-	}
-	b.g = gbgraph.NewGraph(nverts)
-	b.g.ID = fmt.Sprintf("subsets(%d,%d,%d,%d,%d,%d,0x%x,%d)",
-		n, np[0], np[1], np[2], np[3], np[4], sizeBits, boolInt(directed))
-	b.g.UtilTypes = "ZZZIIIZZZZZZZZ" // 해시표를 쓰지 않는다
-
-//line gbbasic.gw:831
-	b.yy[d+1] = 0
-	b.sig[0] = n
-	for k := d; k >= 0; k-- {
-		b.yy[k] = b.yy[k+1] + b.nn[k]
-	}
-	vi := int64(0)
-
-//line gbbasic.gw:841
-	if b.yy[0] >= n {
-		k := int64(0)
-		if b.yy[1] >= n {
-			b.xx[0] = 0
-		} else {
-			b.xx[0] = n - b.yy[1]
-		}
-		for {
-			if err := b.completePartial(k, d); err != nil {
-				return nil, err
-			}
-			v := &b.g.Vertices[vi]
-			b.assignSimplexName(v, d)
-
-//line gbbasic.gw:871
-			for ui := int64(0); ui <= vi; ui++ {
-				u := &b.g.Vertices[ui]
-				parts := strings.Split(u.Name, ".")
-				ss := int64(0)
-				for j := int64(0); j <= d; j++ {
-					s, _ := strconv.ParseInt(parts[j], 10, 64)
-					if b.xx[j] < s {
-						ss += b.xx[j]
-					} else {
-						ss += s
-					}
-				}
-				if ss < 64 && sizeBits&(uint64(1)<<uint(ss)) != 0 {
-					if directed {
-						b.g.NewArc(u, v, 1)
-					} else {
-						b.g.NewEdge(u, v, 1)
-					}
-				}
-			}
-
-//line gbbasic.gw:855
-			vi++
-			nk, ok := b.advancePartial(d)
-			if !ok {
-				break
-			}
-			k = nk
-		}
-	}
-	if vi != b.g.N {
-		return nil, gbgraph.Impossible
-	}
-
-//line gbbasic.gw:825
-	return b.g, nil
-}
-
-// |DisjointSubsets|는 $n$원소 집합의 서로소인 $k$-부분집합들을 잇는다.
-//
-//line gbbasic.gw:895
-//line gbbasic.gw:896
+//line gbbasic.gw:791
 func DisjointSubsets(n, k int64) (*Graph, error) {
 	return Subsets(k, 1, 1-n, 0, 0, 0, 1, false)
 }
 
-// |Petersen|은 페테르센 그래프다.
-//
-//line gbbasic.gw:900
-//line gbbasic.gw:901
-func Petersen() (*Graph, error) { return DisjointSubsets(5, 2) }
+func Petersen() (*Graph, error) {
+	return DisjointSubsets(5, 2)
+}
 
-//line gbbasic.gw:968
-func Perms(n0, n1, n2, n3, n4, maxInv int64, directed bool) (*Graph, error) {
-	b := &builder{}
+//line gbbasic.gw:800
+func Subsets(n int64, // the number of elements in the multiset
+	n0, n1, n2, n3, n4 int64, // multiplicities of elements
+	sizeBits uint64, // intersection sizes that trigger arcs
+	directed bool) (*Graph, error) { // should the graph be directed?
+	var nn, sig, xx, yy [maxD + 2]int64
+
+//line gbbasic.gw:549
+	var d, k int64
 	if n0 == 0 {
-		n0, n1 = 1, 0 // 빈 집합을 $\{0\}$으로
-	} else if n0 < 0 {
-		n1, n0 = n0, 1
+		n0 = -2
 	}
-	d, np, err := b.normalizeSimplex(bufSize, n0, n1, n2, n3, n4)
-	if err != nil {
-		return nil, err
+	if n0 < 0 {
+		k, d, n1, n2, n3, n4 = 2, -n0, 0, 0, 0, 0
+		nn[0] = n
+	} else {
+
+//line gbbasic.gw:569
+		switch {
+		case n1 <= 0:
+			k, d, n2, n3, n4 = 2, -n1, 0, 0, 0
+		case n2 <= 0:
+			k, d, n3, n4 = 3, -n2, 0, 0
+		case n3 <= 0:
+			k, d, n4 = 4, -n3, 0
+		case n4 <= 0:
+			k, d = 5, -n4
+		default:
+			k, d = 6, 4
+		}
+		n0, n1, n2, n3, n4 = min(n0, n), min(n1, n), min(n2, n), min(n3, n), min(n4, n)
+		nn[0], nn[1], nn[2], nn[3], nn[4] = n0, n1, n2, n3, n4
+
+//line gbbasic.gw:558
+	}
+	if d == 0 {
+		d = k - 2
+	}
+	nn[k-1] = nn[0]
+
+//line gbbasic.gw:258
+	if d > maxD {
+		return nil, gbgraph.BadSpecs // too many dimensions
+	}
+	for j := int64(1); k <= d; j, k = j+1, k+1 {
+		nn[k] = nn[j]
 	}
 
-//line gbbasic.gw:990
-	var n, ss, s int64
-	for k := int64(0); k <= d; k++ {
-		if b.nn[k] >= bufSize {
-			return nil, gbgraph.BadSpecs // 다중집합에 원소가 너무 많다
+//line gbbasic.gw:564
+	// now |nn[0]| through |nn[d]| are set up
+
+//line gbbasic.gw:806
+
+//line gbbasic.gw:595
+	if n < 0 || n > maxNNN {
+		return nil, gbgraph.NoRoom + 1 // can't allocate |coef| array
+	}
+	coef := make([]int64, n+1)
+	for k := range nn[0] + 1 {
+		coef[k] = 1
+	} // now |coef| represents the coefficients of $1+z+\cdots+z^{n_0}$
+	for j := int64(1); j <= d; j++ {
+
+//line gbbasic.gw:615
+		for k, i := n, n-nn[j]-1; i >= 0; k, i = k-1, i-1 {
+			coef[k] -= coef[i]
 		}
-		ss += s * b.nn[k]
-		s += b.nn[k]
+		s := int64(1)
+		for k := int64(1); k <= n; k++ {
+			s += coef[k]
+			if s > maxNNN {
+				return nil, gbgraph.VeryBadSpecs // way too big
+			}
+			coef[k] = s
+		}
+
+//line gbbasic.gw:604
+	}
+	newGraph := gbgraph.NewGraph(coef[n])
+
+//line gbbasic.gw:813
+	newGraph.ID = fmt.Sprintf("subsets(%d,%d,%d,%d,%d,%d,0x%x,%d)",
+		n, n0, n1, n2, n3, n4, sizeBits, bit(directed))
+	newGraph.UtilTypes = "ZZZIIIZZZZZZZZ" // hash table will not be used
+
+//line gbbasic.gw:807
+
+//line gbbasic.gw:667
+	for k := d; k >= 0; k-- {
+		yy[k] = yy[k+1] + nn[k]
+	}
+	sig[0] = n
+
+//line gbbasic.gw:821
+	t := int64(0) // the number of vertices generated so far
+	if yy[0] >= n {
+		k := int64(0)
+		xx[0] = max(0, n-yy[1])
+	points:
+		for {
+
+//line gbbasic.gw:673
+			s := sig[k] - xx[k]
+			for k++; k <= d; k++ {
+				sig[k] = s
+				xx[k] = max(0, s-yy[k+1])
+				s -= xx[k]
+			}
+			if s != 0 {
+				return nil, gbgraph.Impossible + 1 // can't happen
+			}
+
+//line gbbasic.gw:828
+			v := &newGraph.Vertices[t]
+
+//line gbbasic.gw:708
+			v.Name = join(xx[:d+1], '.')
+			v.X.I, v.Y.I, v.Z.I = xx[0], xx[1], xx[2]
+
+//line gbbasic.gw:830
+
+//line gbbasic.gw:846
+			for i := range t + 1 {
+				u := &newGraph.Vertices[i]
+				ss := int64(0) // the number of elements common to |u| and |v|
+				p := 0         // current position in |u.Name|
+				for j := range d + 1 {
+					s := int64(0) // coordinate |j| of |u|
+					for ; p < len(u.Name) && u.Name[p] != '.'; p++ {
+						s = 10*s + int64(u.Name[p]-'0')
+					}
+					p++
+					ss += min(xx[j], s)
+				}
+				if sizeBits>>ss&1 != 0 {
+
+//line gbbasic.gw:737
+					if directed {
+						newGraph.NewArc(u, v, 1)
+					} else {
+						newGraph.NewEdge(u, v, 1)
+					}
+
+//line gbbasic.gw:860
+				}
+			}
+
+//line gbbasic.gw:831
+			t++
+
+//line gbbasic.gw:690
+			for k = d - 1; ; k-- {
+				if k < 0 {
+					break points
+				}
+				if xx[k] < sig[k] && xx[k] < nn[k] {
+					break
+				}
+			}
+			xx[k]++
+
+//line gbbasic.gw:833
+		}
+	}
+	if t != newGraph.N {
+		return nil, gbgraph.Impossible // can't happen
+	}
+
+//line gbbasic.gw:808
+	return newGraph, nil
+}
+
+//line gbbasic.gw:918
+func AllPerms(n int64, directed bool) (*Graph, error) {
+	return Perms(1-n, 0, 0, 0, 0, 0, directed)
+}
+
+//line gbbasic.gw:947
+func Perms(n0, n1, n2, n3, n4 int64, // composition of the multiset
+	maxInv int64, // maximum number of inversions
+	directed bool) (*Graph, error) { // should the graph be directed?
+	var nn [maxD + 2]int64
+
+//line gbbasic.gw:958
+	if n0 == 0 {
+		n0, n1 = 1, 0 // convert the empty set into $\{0\}$
+	} else if n0 < 0 {
+		n0, n1 = 1, n0
+	}
+	n := int64(bufSize)
+	// this allows us to borrow code from |Simplex|, already written
+
+//line gbbasic.gw:549
+	var d, k int64
+	if n0 == 0 {
+		n0 = -2
+	}
+	if n0 < 0 {
+		k, d, n1, n2, n3, n4 = 2, -n0, 0, 0, 0, 0
+		nn[0] = n
+	} else {
+
+//line gbbasic.gw:569
+		switch {
+		case n1 <= 0:
+			k, d, n2, n3, n4 = 2, -n1, 0, 0, 0
+		case n2 <= 0:
+			k, d, n3, n4 = 3, -n2, 0, 0
+		case n3 <= 0:
+			k, d, n4 = 4, -n3, 0
+		case n4 <= 0:
+			k, d = 5, -n4
+		default:
+			k, d = 6, 4
+		}
+		n0, n1, n2, n3, n4 = min(n0, n), min(n1, n), min(n2, n), min(n3, n), min(n4, n)
+		nn[0], nn[1], nn[2], nn[3], nn[4] = n0, n1, n2, n3, n4
+
+//line gbbasic.gw:558
+	}
+	if d == 0 {
+		d = k - 2
+	}
+	nn[k-1] = nn[0]
+
+//line gbbasic.gw:258
+	if d > maxD {
+		return nil, gbgraph.BadSpecs // too many dimensions
+	}
+	for j := int64(1); k <= d; j, k = j+1, k+1 {
+		nn[k] = nn[j]
+	}
+
+//line gbbasic.gw:564
+	// now |nn[0]| through |nn[d]| are set up
+
+//line gbbasic.gw:975
+	var s, ss int64 // |ss| is the max inversions known to be possible
+	for _, m := range nn[:d+1] {
+		if m >= bufSize {
+			return nil, gbgraph.BadSpecs // too many elements in the multiset
+		}
+		ss += s * m
+		s += m
 	}
 	if s >= bufSize {
-		return nil, gbgraph.BadSpecs + 1
+		return nil, gbgraph.BadSpecs + 1 // too many elements in the multiset
 	}
 	n = s
-	if maxInv == 0 || maxInv > ss {
+	if maxInv <= 0 || maxInv > ss {
 		maxInv = ss
 	}
 
-//line gbbasic.gw:980
+//line gbbasic.gw:952
 
-//line gbbasic.gw:1011
+//line gbbasic.gw:1000
 	coef := make([]int64, maxInv+1)
 	coef[0] = 1
-	s = b.nn[0]
+	s = nn[0]
 	for j := int64(1); j <= d; j++ {
-		for k := int64(1); k <= b.nn[j]; k++ {
+
+//line gbbasic.gw:1024
+		for k := int64(1); k <= nn[j]; k++ {
 			for i, ii := maxInv, maxInv-k-s; ii >= 0; i, ii = i-1, ii-1 {
 				coef[i] -= coef[ii]
 			}
 			for i, ii := k, int64(0); i <= maxInv; i, ii = i+1, ii+1 {
 				coef[i] += coef[ii]
 				if coef[i] > maxNNN {
-					return nil, gbgraph.VeryBadSpecs + 1 // 너무 크다
+					return nil, gbgraph.VeryBadSpecs + 1 // way too big
 				}
 			}
 		}
-		s += b.nn[j]
+
+//line gbbasic.gw:1005
+		s += nn[j]
 	}
-	nverts := int64(1)
-	for k := int64(1); k <= maxInv; k++ {
-		nverts += coef[k]
+	nverts := int64(1) // the number of vertices
+	for _, c := range coef[1:] {
+		nverts += c
 		if nverts > maxNNN {
-			return nil, gbgraph.VeryBadSpecs
+			return nil, gbgraph.VeryBadSpecs // way too big
 		}
 	}
-	b.g = gbgraph.NewGraph(nverts)
-	b.g.ID = fmt.Sprintf("perms(%d,%d,%d,%d,%d,%d,%d)",
-		np[0], np[1], np[2], np[3], np[4], maxInv, boolInt(directed))
-	b.g.UtilTypes = "VVZZZZZZZZZZZZ" // 해시표를 쓴다
+	newGraph := gbgraph.NewGraph(nverts)
+	newGraph.ID = fmt.Sprintf("perms(%d,%d,%d,%d,%d,%d,%d)",
+		n0, n1, n2, n3, n4, maxInv, bit(directed))
+	newGraph.UtilTypes = "VVZZZZZZZZZZZZ" // hash table will be used
 
-//line gbbasic.gw:981
+//line gbbasic.gw:953
 
-//line gbbasic.gw:1044
+//line gbbasic.gw:1065
 	xtab := make([]int64, n+1)
-	ytab := make([]int64, n+1)
-	ztab := make([]int64, n+1)
-
-//line gbbasic.gw:1062
-	j := int64(0)
-	s = b.nn[0]
-	for k := int64(1); ; k++ {
-		xtab[k], ztab[k] = j, j
-		if k == s {
-			j++
-			if j > d {
-				break
-			}
-			s += b.nn[j]
+	ytab := make([]int64, n+1) // initially zero
+	ztab := make([]int64, 1, n+1)
+	for j, m := range nn[:d+1] {
+		for range m {
+			ztab = append(ztab, int64(j))
 		}
 	}
+	copy(xtab, ztab)
 
-//line gbbasic.gw:1048
-	buf := make([]byte, n)
-	m := int64(0) // 현재 뒤바뀜 수
-	vi := int64(0)
+//line gbbasic.gw:1051
+	m := int64(0) // current number of inversions
+	t := int64(0) // the number of vertices generated so far
 	for {
+		v := &newGraph.Vertices[t]
 
-//line gbbasic.gw:1090
-		for i := int64(0); i < n; i++ {
-			buf[i] = shortImap[xtab[i+1]]
+//line gbbasic.gw:1114
+		buffer := make([]byte, n)
+		for i, x := range xtab[1:] {
+			buffer[i] = shortImap[x]
 		}
-		v := &b.g.Vertices[vi]
-		v.Name = string(buf)
-		b.g.HashIn(v)
+		v.Name = string(buffer)
+		newGraph.HashIn(v) // enter |v.Name| into the hash table (via utility fields |U,V|)
 
-//line gbbasic.gw:1053
+//line gbbasic.gw:1056
 
-//line gbbasic.gw:1101
+//line gbbasic.gw:1127
 		for j := int64(1); j < n; j++ {
 			if xtab[j] > xtab[j+1] {
-				buf[j-1] = shortImap[xtab[j+1]]
-				buf[j] = shortImap[xtab[j]]
-				u := b.g.HashLookup(string(buf))
+				buffer[j-1], buffer[j] = buffer[j], buffer[j-1]
+				u := newGraph.HashLookup(string(buffer)) // previous vertex adjacent to |v|
 				if u == nil {
-					return nil, gbgraph.Impossible + 2
+					return nil, gbgraph.Impossible + 2 // can't happen
 				}
+
+//line gbbasic.gw:737
 				if directed {
-					b.g.NewArc(u, v, 1)
+					newGraph.NewArc(u, v, 1)
 				} else {
-					b.g.NewEdge(u, v, 1)
+					newGraph.NewEdge(u, v, 1)
 				}
-				buf[j-1] = shortImap[xtab[j]]
-				buf[j] = shortImap[xtab[j+1]]
+
+//line gbbasic.gw:1135
+				buffer[j-1], buffer[j] = buffer[j], buffer[j-1]
 			}
 		}
 
-//line gbbasic.gw:1054
-		vi++
+//line gbbasic.gw:1057
+		t++
 
-//line gbbasic.gw:1124
-		moved := false
-		var mk int64
-		for k := n; k > 0; k-- {
-			if m < maxInv && ytab[k] < k-1 {
-				if ytab[k] < ytab[k-1] || ztab[k] > ztab[k-1] {
-					mk, moved = k, true
-					break
-				}
+//line gbbasic.gw:1081
+		k := n
+		for ; k > 0; k-- {
+			if m < maxInv && ytab[k] < k-1 && (ytab[k] < ytab[k-1] || ztab[k] > ztab[k-1]) {
+				break
 			}
 			if ytab[k] != 0 {
 				for j := k - ytab[k]; j < k; j++ {
@@ -820,47 +809,49 @@ func Perms(n0, n1, n2, n3, n4, maxInv int64, directed bool) (*Graph, error) {
 				xtab[k] = ztab[k]
 			}
 		}
-		if !moved {
+		if k == 0 {
 			break
 		}
-		j := mk - ytab[mk] // $k$번째 원소 $z_k$의 현재 위치
-		xtab[j] = xtab[j-1]
-		xtab[j-1] = ztab[mk]
-		ytab[mk]++
+		j := k - ytab[k] // the current location of the $k$th element, $z_k$
+		xtab[j], xtab[j-1] = xtab[j-1], ztab[k]
+		ytab[k]++
 		m++
 
-//line gbbasic.gw:1056
+//line gbbasic.gw:1059
 	}
-	if vi != b.g.N {
-		return nil, gbgraph.Impossible
+	if t != newGraph.N {
+		return nil, gbgraph.Impossible // can't happen
 	}
 
-//line gbbasic.gw:982
-	return b.g, nil
+//line gbbasic.gw:954
+	return newGraph, nil
 }
 
-// |AllPerms|는 $n$원소 집합의 $n!$개 순열을 다 낳는다.
-//
-//line gbbasic.gw:1152
-//line gbbasic.gw:1153
-func AllPerms(n int64, directed bool) (*Graph, error) {
-	return Perms(1-n, 0, 0, 0, 0, 0, directed)
+//line gbbasic.gw:1166
+func AllParts(n int64, directed bool) (*Graph, error) {
+	return Parts(n, 0, 0, directed)
 }
 
-//line gbbasic.gw:1168
-func Parts(n, maxParts, maxSize int64, directed bool) (*Graph, error) {
-	b := &builder{}
-	if maxParts == 0 || maxParts > n {
+//line gbbasic.gw:1177
+func Parts(n int64, // the number being partitioned
+	maxParts int64, // maximum number of parts
+	maxSize int64, // maximum size of each part
+	directed bool) (*Graph, error) { // should the graph be directed?
+	var nn, xx, yy, sig [maxD + 2]int64
+	if maxParts <= 0 || maxParts > n {
 		maxParts = n
 	}
-	if maxSize == 0 || maxSize > n {
+	if maxSize <= 0 || maxSize > n {
 		maxSize = n
 	}
-	if maxParts > maxD {
-		return nil, gbgraph.BadSpecs // 부분이 너무 많다
+	if n <= 0 || maxParts > maxD {
+		return nil, gbgraph.BadSpecs // too many parts allowed
 	}
 
-//line gbbasic.gw:1185
+//line gbbasic.gw:1201
+	if n > maxNNN {
+		return nil, gbgraph.NoRoom + 1 // can't allocate |coef| array
+	}
 	coef := make([]int64, n+1)
 	coef[0] = 1
 	for k := int64(1); k <= maxParts; k++ {
@@ -870,223 +861,209 @@ func Parts(n, maxParts, maxSize int64, directed bool) (*Graph, error) {
 		for j, i := k, int64(0); j <= n; i, j = i+1, j+1 {
 			coef[j] += coef[i]
 			if coef[j] > maxNNN {
-				return nil, gbgraph.VeryBadSpecs // 너무 크다
+				return nil, gbgraph.VeryBadSpecs // way too big
 			}
 		}
 	}
-	b.g = gbgraph.NewGraph(coef[n])
-	b.g.ID = fmt.Sprintf("parts(%d,%d,%d,%d)", n, maxParts, maxSize, boolInt(directed))
-	b.g.UtilTypes = "VVZZZZZZZZZZZZ" // 해시표를 쓴다
+	newGraph := gbgraph.NewGraph(coef[n])
+	newGraph.ID = fmt.Sprintf("parts(%d,%d,%d,%d)", n, maxParts, maxSize, bit(directed))
+	newGraph.UtilTypes = "VVZZZZZZZZZZZZ" // hash table will be used
 
-//line gbbasic.gw:1180
-
-//line gbbasic.gw:1207
-	b.xx[0] = maxSize
-	b.sig[1] = n
-	for k, s := maxParts, int64(1); k > 0; k, s = k-1, s+1 {
-		b.yy[k] = s
-	}
-	var d int64
-	vi := int64(0)
-	if maxSize*maxParts >= n {
-		k := int64(1)
-		b.xx[1] = (n-1)/maxParts + 1 // $\lceil n/|maxParts|\rceil$
-		for {
+//line gbbasic.gw:1192
 
 //line gbbasic.gw:1230
-			s := b.sig[k] - b.xx[k]
-			k++
-			for s != 0 {
-				b.sig[k] = s
-				b.xx[k] = (s-1)/b.yy[k] + 1
-				s -= b.xx[k]
-				k++
+	xx[0], sig[1] = maxSize, n
+	for k := int64(1); k <= maxParts; k++ {
+		yy[k] = maxParts + 1 - k
+	}
+	t := int64(0) // the number of vertices generated so far
+	if maxSize*maxParts >= n {
+		k := int64(1)
+		xx[1] = (n-1)/maxParts + 1 // $\lceil n/|maxParts|\rceil$
+		for {
+
+//line gbbasic.gw:1254
+			s := sig[k] - xx[k]
+			for k++; s > 0; k++ {
+				sig[k] = s
+				xx[k] = (s-1)/yy[k] + 1
+				s -= xx[k]
 			}
-			d = k - 1 // 가장 작은 부분이 $x_d$
+			d := k - 1 // the smallest part is $x_d$
 
-//line gbbasic.gw:1219
+//line gbbasic.gw:1240
+			v := &newGraph.Vertices[t]
+			v.Name = join(xx[1:d+1], '+')
+			newGraph.HashIn(v)
+			// enter |v.Name| into the hash table (via utility fields |U,V|)
 
-//line gbbasic.gw:1241
-			v := &b.g.Vertices[vi]
-			v.Name = dotJoin(b.xx[1:d+1], '+')
-			b.g.HashIn(v)
-
-//line gbbasic.gw:1220
-
-//line gbbasic.gw:1272
+//line gbbasic.gw:1280
 			if d < maxParts {
-				b.xx[d+1] = 0
+				xx[d+1] = 0
 				for j := int64(1); j <= d; j++ {
-					if b.xx[j] != b.xx[j+1] {
-						for lo, hi := b.xx[j]/2, b.xx[j]-b.xx[j]/2; lo > 0; lo, hi = lo-1, hi+1 {
+					if xx[j] != xx[j+1] {
+						for b := xx[j] / 2; b > 0; b-- {
+							a := xx[j] - b
 
-//line gbbasic.gw:1285
+//line gbbasic.gw:1301
 							k := j + 1
-							for b.xx[k] > hi {
-								b.nn[k-1] = b.xx[k]
-								k++
+							for ; xx[k] > a; k++ {
+								nn[k-1] = xx[k]
 							}
-							b.nn[k-1] = hi
-							for b.xx[k] > lo {
-								b.nn[k] = b.xx[k]
-								k++
+							nn[k-1] = a
+							for ; xx[k] > b; k++ {
+								nn[k] = xx[k]
 							}
-							b.nn[k] = lo
+							nn[k] = b
 							for ; k <= d; k++ {
-								b.nn[k+1] = b.xx[k]
-							}
-							u := b.g.HashLookup(dotJoin(b.nn[1:d+2], '+'))
-							if u == nil {
-								return nil, gbgraph.Impossible + 2
-							}
-							if directed {
-								b.g.NewArc(v, u, 1)
-							} else {
-								b.g.NewEdge(v, u, 1)
+								nn[k+1] = xx[k]
 							}
 
-//line gbbasic.gw:1278
+//line gbbasic.gw:1287
+
+//line gbbasic.gw:1315
+							u := newGraph.HashLookup(join(nn[1:d+2], '+')) // previous vertex adjacent to |v|
+							if u == nil {
+								return nil, gbgraph.Impossible + 2 // can't happen
+							}
+
+//line gbbasic.gw:1324
+							if directed {
+								newGraph.NewArc(v, u, 1)
+							} else {
+								newGraph.NewEdge(v, u, 1)
+							}
+
+//line gbbasic.gw:1288
 						}
 					}
-					b.nn[j] = b.xx[j]
+					nn[j] = xx[j]
 				}
 			}
 
-//line gbbasic.gw:1221
-			vi++
+//line gbbasic.gw:1245
+			t++
 
-//line gbbasic.gw:1248
-			if d == 1 {
+//line gbbasic.gw:1266
+			for k = d - 1; k > 0 && (xx[k] >= sig[k] || xx[k] >= xx[k-1]); k-- {
+			}
+			if k <= 0 {
 				break
 			}
-			found := false
-			for k = d - 1; ; k-- {
-				if b.xx[k] < b.sig[k] && b.xx[k] < b.xx[k-1] {
-					found = true
-					break
-				}
-				if k == 1 {
-					break
-				}
-			}
-			if !found {
-				break
-			}
-			b.xx[k]++
+			xx[k]++
 
-//line gbbasic.gw:1223
+//line gbbasic.gw:1247
 		}
 	}
-	if vi != b.g.N {
-		return nil, gbgraph.Impossible
+	if t != newGraph.N {
+		return nil, gbgraph.Impossible // can't happen
 	}
 
-//line gbbasic.gw:1181
-	return b.g, nil
+//line gbbasic.gw:1193
+	return newGraph, nil
 }
 
-// |AllParts|는 |n|의 분할 $p(n)$개를 다 낳는다.
-//
-//line gbbasic.gw:1310
-//line gbbasic.gw:1311
-func AllParts(n int64, directed bool) (*Graph, error) {
-	return Parts(n, 0, 0, directed)
+//line gbbasic.gw:1372
+func AllTrees(n int64, directed bool) (*Graph, error) {
+	return Binary(n, 0, directed)
 }
 
-//line gbbasic.gw:1353
-func Binary(n, maxHeight int64, directed bool) (*Graph, error) {
-	if 2*n+2 > bufSize {
-		return nil, gbgraph.BadSpecs // |n|이 우리에겐 너무 크다
+//line gbbasic.gw:1380
+func Binary(n int64, // the number of internal nodes
+	maxHeight int64, // maximum height of a leaf
+	directed bool) (*Graph, error) { // should the graph be directed?
+	if n < 0 || 2*n+2 > bufSize {
+		return nil, gbgraph.BadSpecs // |n| is too huge for us
 	}
-	if maxHeight == 0 || maxHeight > n {
+	if maxHeight <= 0 || maxHeight > n {
 		maxHeight = n
 	}
 	if maxHeight > 30 {
-		return nil, gbgraph.VeryBadSpecs // 10억 정점이 넘는다
+		return nil, gbgraph.VeryBadSpecs // more than a billion vertices
 	}
-	var g *Graph
 
-//line gbbasic.gw:1383
-	cnt := make([]int64, n+2)
-	var nverts int64
+//line gbbasic.gw:1413
+	var nverts int64 // the number of vertices
+	nn := make([]int64, n+2)
+	nn[0], nn[1] = 1, 1
 	if n >= 20 && maxHeight >= 6 {
 
-//line gbbasic.gw:1408
-		dd := (int64(1) << maxHeight) - 1 - n
-		if dd > 8 {
-			return nil, gbgraph.BadSpecs + 1 // 정점이 너무 많다
+//line gbbasic.gw:1439
+		d := int64(1)<<maxHeight - 1 - n
+		if d > 8 {
+			return nil, gbgraph.BadSpecs + 1 // too many vertices
 		}
-		if dd < 0 {
-			nverts = 0
-		} else {
-			cnt[0], cnt[1] = 1, 1
+		if d >= 0 {
 			for j := int64(2); j <= maxHeight; j++ {
-				for k := dd; k > 0; k-- {
-					var ss float64
-					for i := k; i >= 0; i-- {
-						ss += float64(cnt[i]) * float64(cnt[k-i])
+				for k := d; k > 0; k-- {
+
+//line gbbasic.gw:1456
+					ss := 0.0
+					for i := range k + 1 {
+						ss += float64(nn[i]) * float64(nn[k-i])
 					}
 					if ss > maxNNN {
-						return nil, gbgraph.VeryBadSpecs + 1 // 너무 크다
+						return nil, gbgraph.VeryBadSpecs + 1 // way too big
 					}
-					var s int64
-					for i := k; i >= 0; i-- {
-						s += cnt[i] * cnt[k-i]
+					s := int64(0)
+					for i := range k + 1 {
+						s += nn[i] * nn[k-i] // overflow impossible
 					}
-					cnt[k] = s
+					nn[k] = s
+
+//line gbbasic.gw:1447
 				}
-				if i := (int64(1) << j) - 1; i <= dd {
-					cnt[i]++ // $z^{1-2^j}$을 더한다
+				if i := int64(1)<<j - 1; i <= d {
+					nn[i]++ // add $z^{1-2^j}$
 				}
 			}
-			nverts = cnt[dd]
+			nverts = nn[d]
 		}
 
-//line gbbasic.gw:1387
+//line gbbasic.gw:1418
 	} else {
-		cnt[0], cnt[1] = 1, 1
 		for j := int64(2); j <= maxHeight; j++ {
 			for k := n - 1; k > 0; k-- {
-				var s int64
-				for i := k; i >= 0; i-- {
-					s += cnt[i] * cnt[k-i]
+				s := int64(0)
+				for i := range k + 1 {
+					s += nn[i] * nn[k-i] // overflow impossible
 				}
-				cnt[k+1] = s
+				nn[k+1] = s
 			}
 		}
-		nverts = cnt[n]
+		nverts = nn[n]
 	}
-	g = gbgraph.NewGraph(nverts)
-	g.ID = fmt.Sprintf("binary(%d,%d,%d)", n, maxHeight, boolInt(directed))
-	g.UtilTypes = "VVZZZZZZZZZZZZ" // 해시표를 쓴다
+	newGraph := gbgraph.NewGraph(nverts)
+	newGraph.ID = fmt.Sprintf("binary(%d,%d,%d)", n, maxHeight, bit(directed))
+	newGraph.UtilTypes = "VVZZZZZZZZZZZZ" // hash table will be used
 
-//line gbbasic.gw:1365
+//line gbbasic.gw:1393
 
-//line gbbasic.gw:1444
+//line gbbasic.gw:1528
 	d := n + n
 	xtab := make([]int64, d+1)
 	ytab := make([]int64, d+1)
 	ltab := make([]int64, d+1)
 	stab := make([]int64, d+1)
-	ltab[0] = int64(1) << maxHeight
-	stab[0] = n
-	buf := make([]byte, d+1)
-	vi := int64(0)
+	ltab[0] = 1 << maxHeight
+	stab[0] = n // |ytab[0]==0|
+	buffer := make([]byte, d+1)
+
+//line gbbasic.gw:1510
+	t := int64(0) // the number of vertices generated so far
 	if ltab[0] > n {
 		k := int64(0)
-		if n != 0 {
-			xtab[0] = 1
-		}
+		xtab[0] = min(n, 1)
 		for {
 
-//line gbbasic.gw:1474
+//line gbbasic.gw:1538
 			for j := k + 1; j <= d; j++ {
 				if xtab[j-1] != 0 {
 					ltab[j] = ltab[j-1] >> 1
 					ytab[j] = ytab[j-1] + ltab[j]
 					stab[j] = stab[j-1]
 				} else {
-					ytab[j] = ytab[j-1] & (ytab[j-1] - 1) // 최하위 1비트를 없앤다
+					ytab[j] = ytab[j-1] & (ytab[j-1] - 1) // remove least significant 1-bit
 					ltab[j] = ytab[j-1] - ytab[j]
 					stab[j] = stab[j-1] - 1
 				}
@@ -1094,865 +1071,886 @@ func Binary(n, maxHeight int64, directed bool) (*Graph, error) {
 					xtab[j] = 0
 				} else {
 					xtab[j] = 1
-				}
+				} // this is the lexicographically smallest completion
 			}
 
-//line gbbasic.gw:1460
+//line gbbasic.gw:1516
+			v := &newGraph.Vertices[t]
 
-//line gbbasic.gw:1494
-			for k := int64(0); k <= d; k++ {
-				if xtab[k] != 0 {
-					buf[k] = '.'
-				} else {
-					buf[k] = 'x'
-				}
+//line gbbasic.gw:1582
+			for i, x := range xtab {
+				buffer[i] = "x."[x]
 			}
-			v := &g.Vertices[vi]
-			v.Name = string(buf)
-			g.HashIn(v)
 
-//line gbbasic.gw:1461
+//line gbbasic.gw:1578
+			v.Name = string(buffer)
+			newGraph.HashIn(v) // enter |v.Name| into the hash table (via utility fields |U,V|)
 
-//line gbbasic.gw:1510
-			for j := int64(0); j < d; j++ {
+//line gbbasic.gw:1518
+
+//line gbbasic.gw:1595
+			for j := range d {
 				if xtab[j] == 1 && xtab[j+1] == 1 {
-					i, s := j+1, int64(0)
-					for s >= 0 {
+					i := j + 1
+					for s := int64(0); s >= 0; i++ {
 						xtab[i] = xtab[i+1]
-						s += (xtab[i+1] << 1) - 1
-						i++
+						s += 2*xtab[i] - 1
 					}
 					xtab[i] = 1
-					for k := int64(0); k <= d; k++ {
-						if xtab[k] != 0 {
-							buf[k] = '.'
-						} else {
-							buf[k] = 'x'
-						}
+
+//line gbbasic.gw:1582
+					for i, x := range xtab {
+						buffer[i] = "x."[x]
 					}
-					if u := g.HashLookup(string(buf)); u != nil {
+
+//line gbbasic.gw:1604
+					if u := newGraph.HashLookup(string(buffer)); u != nil {
+
+//line gbbasic.gw:1324
 						if directed {
-							g.NewArc(v, u, 1)
+							newGraph.NewArc(v, u, 1)
 						} else {
-							g.NewEdge(v, u, 1)
+							newGraph.NewEdge(v, u, 1)
 						}
+
+//line gbbasic.gw:1606
 					}
-					for i--; i > j; i-- {
-						xtab[i+1] = xtab[i]
-					}
-					xtab[i+1] = 1
+					copy(xtab[j+2:i+1], xtab[j+1:i]) // restore |xtab|
+					xtab[j+1] = 1
 				}
 			}
 
-//line gbbasic.gw:1462
-			vi++
+//line gbbasic.gw:1519
+			t++
 
-//line gbbasic.gw:1543
-			done := false
-			for k = d - 1; ; k-- {
-				if k <= 0 {
-					done = true // |n<=1|일 때만 일어난다
-					break
-				}
-				if xtab[k] == 1 {
-					break // 오른쪽에서 가장 가까운 1
-				}
+//line gbbasic.gw:1560
+			for k = d - 1; k > 0 && xtab[k] == 0; k-- {
+			} // find rightmost 1
+			for k--; k >= 0 && (xtab[k] != 0 || ltab[k] <= 1); k-- {
 			}
-			if done {
-				break
-			}
-			for k--; ; k-- {
-				if xtab[k] == 0 && ltab[k] > 1 {
-					break
-				}
-				if k == 0 {
-					done = true
-					break
-				}
-			}
-			if done {
+			if k < 0 {
 				break
 			}
 			xtab[k]++
 
-//line gbbasic.gw:1464
+//line gbbasic.gw:1521
 		}
 	}
-	if vi != g.N {
-		return nil, gbgraph.Impossible
+	if t != newGraph.N {
+		return nil, gbgraph.Impossible // can't happen
 	}
 
-//line gbbasic.gw:1366
-	return g, nil
+//line gbbasic.gw:1394
+	return newGraph, nil
 }
 
-// |AllTrees|는 |n|개 내부 노드의 이진 트리를 다 낳는다.
-//
-//line gbbasic.gw:1571
-//line gbbasic.gw:1572
-func AllTrees(n int64, directed bool) (*Graph, error) {
-	return Binary(n, 0, directed)
-}
-
-//line gbbasic.gw:1607
-func Complement(g *Graph, cp, self, directed bool) (*Graph, error) {
+//line gbbasic.gw:1649
+func Complement(g *Graph, // graph to be complemented
+	dup bool, // should we double-complement?
+	self bool, // should we produce self-loops?
+	directed bool) (*Graph, error) { // should the graph be directed?
 	if g == nil {
-		return nil, gbgraph.MissingOperand // |g|가 어디 있나?
+		return nil, gbgraph.MissingOperand // where's |g|?
 	}
+
+//line gbbasic.gw:1672
 	n := g.N
-	ng := newLikeG(g)
-	ng.MakeCompoundID("complement(", g,
-		fmt.Sprintf(",%d,%d,%d)", boolInt(cp), boolInt(self), boolInt(directed)))
+	newGraph := gbgraph.NewGraph(n)
+	for i, v := range g.Vertices[:n] {
+		newGraph.Vertices[i].Name = v.Name
+	}
 
-//line gbbasic.gw:1624
-	for i := int64(0); i < n; i++ {
-		v := &g.Vertices[i]
-		u := &ng.Vertices[i]
-		for a := range v.AllArcs() {
-			ng.Vertices[g.Index(a.Tip)].U.V = u // |tmp|를 |u|로 찍는다
+//line gbbasic.gw:1657
+	newGraph.MakeCompoundID("complement(", g,
+		fmt.Sprintf(",%d,%d,%d)", bit(dup), bit(self), bit(directed)))
+
+//line gbbasic.gw:1693
+	for i := range n {
+		u := &newGraph.Vertices[i] // vertex in |newGraph| corresponding to |g.Vertices[i]|
+		for a := range g.Vertices[i].AllArcs() {
+			newGraph.Vertices[g.Index(a.Tip)].U.V = u
 		}
-		if directed {
-			for j := int64(0); j < n; j++ {
-				vv := &ng.Vertices[j]
-				if (vv.U.V == u) == cp {
-					if vv != u || self {
-						ng.NewArc(u, vv, 1)
-					}
-				}
+		for j := range n {
+			vv := &newGraph.Vertices[j]
+			if (vv.U.V == u) != dup || j == i && !self {
+				continue
 			}
-		} else {
-			j := i // |self|이면 |u|부터, 아니면 그다음부터
-			if !self {
-				j++
-			}
-			for ; j < n; j++ {
-				vv := &ng.Vertices[j]
-				if (vv.U.V == u) == cp {
-					ng.NewEdge(u, vv, 1)
-				}
+			if directed {
+				newGraph.NewArc(u, vv, 1)
+			} else if j >= i {
+				newGraph.NewEdge(u, vv, 1)
 			}
 		}
 	}
-	for i := int64(0); i < n; i++ {
-		ng.Vertices[i].U.V = nil
+
+//line gbbasic.gw:1713
+	for i := range newGraph.Vertices[:n] {
+		v := &newGraph.Vertices[i]
+		v.U.V, v.V.I, v.W.I, v.Z.A = nil, 0, 0, nil
 	}
 
-//line gbbasic.gw:1616
-	return ng, nil
+//line gbbasic.gw:1660
+	return newGraph, nil
 }
 
-//line gbbasic.gw:1686
-func Gunion(g, gg *Graph, multi, directed bool) (*Graph, error) {
+//line gbbasic.gw:1751
+func Gunion(g, gg *Graph, // graphs to be united
+	multi bool, // should we reproduce multiple arcs?
+	directed bool) (*Graph, error) { // should the graph be directed?
 	if g == nil || gg == nil {
-		return nil, gbgraph.MissingOperand
+		return nil, gbgraph.MissingOperand // where are |g| and |gg|?
 	}
+
+//line gbbasic.gw:1672
 	n := g.N
-	ng := newLikeG(g)
-	ng.MakeDoubleCompoundID("gunion(", g, ",", gg,
-		fmt.Sprintf(",%d,%d)", boolInt(multi), boolInt(directed)))
+	newGraph := gbgraph.NewGraph(n)
+	for i, v := range g.Vertices[:n] {
+		newGraph.Vertices[i].Name = v.Name
+	}
 
-//line gbbasic.gw:1705
-	for i := int64(0); i < n; i++ {
-		v := &g.Vertices[i]
-		vv := &ng.Vertices[i]
-		for a := v.Arcs; a != nil; a = a.Next {
-			u := &ng.Vertices[g.Index(a.Tip)]
+//line gbbasic.gw:1758
+	newGraph.MakeDoubleCompoundID("gunion(", g, ",", gg,
+		fmt.Sprintf(",%d,%d)", bit(multi), bit(directed)))
 
-//line gbbasic.gw:1726
-			if directed {
-				if multi || u.U.V != vv {
-					ng.NewArc(vv, u, a.Len)
-				} else if bb := u.Z.A; a.Len < bb.Len {
-					bb.Len = a.Len
+//line gbbasic.gw:1766
+	for i := range n {
+		vv := &newGraph.Vertices[i] // vertex in |newGraph| corresponding to |g.Vertices[i]|
+		for a := g.Vertices[i].Arcs; a != nil; a = a.Next {
+			j := g.Index(a.Tip)
+
+//line gbbasic.gw:1796
+			u := &newGraph.Vertices[j]
+			if directed || i <= j {
+				if !multi && u.U.V == vv {
+					b, l := u.Z.A, min(u.Z.A.Len, a.Len)
+
+//line gbbasic.gw:1812
+					b.Len = l
+					if !directed {
+						b.Partner.Len = l
+					}
+
+//line gbbasic.gw:1801
+				} else if directed {
+					newGraph.NewArc(vv, u, a.Len)
+				} else {
+					newGraph.NewEdge(vv, u, a.Len)
 				}
-				u.U.V, u.Z.A = vv, vv.Arcs
-			} else if ptrGeq(u, vv) {
-				if multi || u.U.V != vv {
-					ng.NewEdge(vv, u, a.Len)
-				} else if bb := u.Z.A; a.Len < bb.Len {
-					bb.Len, bb.Partner.Len = a.Len, a.Len
+				u.U.V = vv // remember that we've seen this
+				u.Z.A = vv.Arcs
+
+//line gbbasic.gw:1822
+				if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+					a = a.Next
 				}
-				u.U.V, u.Z.A = vv, vv.Arcs
-				if u == vv && a.Next == a.Partner {
-					a = a.Partner // 자기 고리의 뒤 짝을 건너뛴다
-				}
+
+//line gbbasic.gw:1809
 			}
 
-//line gbbasic.gw:1711
+//line gbbasic.gw:1771
 		}
 		if i < gg.N {
 			for a := gg.Vertices[i].Arcs; a != nil; a = a.Next {
-				if ti := gg.Index(a.Tip); ti < n {
-					u := &ng.Vertices[ti]
+				j := gg.Index(a.Tip)
+				if j < n {
 
-//line gbbasic.gw:1726
-					if directed {
-						if multi || u.U.V != vv {
-							ng.NewArc(vv, u, a.Len)
-						} else if bb := u.Z.A; a.Len < bb.Len {
-							bb.Len = a.Len
+//line gbbasic.gw:1796
+					u := &newGraph.Vertices[j]
+					if directed || i <= j {
+						if !multi && u.U.V == vv {
+							b, l := u.Z.A, min(u.Z.A.Len, a.Len)
+
+//line gbbasic.gw:1812
+							b.Len = l
+							if !directed {
+								b.Partner.Len = l
+							}
+
+//line gbbasic.gw:1801
+						} else if directed {
+							newGraph.NewArc(vv, u, a.Len)
+						} else {
+							newGraph.NewEdge(vv, u, a.Len)
 						}
-						u.U.V, u.Z.A = vv, vv.Arcs
-					} else if ptrGeq(u, vv) {
-						if multi || u.U.V != vv {
-							ng.NewEdge(vv, u, a.Len)
-						} else if bb := u.Z.A; a.Len < bb.Len {
-							bb.Len, bb.Partner.Len = a.Len, a.Len
+						u.U.V = vv // remember that we've seen this
+						u.Z.A = vv.Arcs
+
+//line gbbasic.gw:1822
+						if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+							a = a.Next
 						}
-						u.U.V, u.Z.A = vv, vv.Arcs
-						if u == vv && a.Next == a.Partner {
-							a = a.Partner // 자기 고리의 뒤 짝을 건너뛴다
-						}
+
+//line gbbasic.gw:1809
 					}
 
-//line gbbasic.gw:1717
+//line gbbasic.gw:1777
 				}
 			}
 		}
 	}
 
-//line gbbasic.gw:1695
-	for i := int64(0); i < n; i++ {
-		ng.Vertices[i].U.V, ng.Vertices[i].Z.A = nil, nil
+//line gbbasic.gw:1761
+
+//line gbbasic.gw:1713
+	for i := range newGraph.Vertices[:n] {
+		v := &newGraph.Vertices[i]
+		v.U.V, v.V.I, v.W.I, v.Z.A = nil, 0, 0, nil
 	}
-	return ng, nil
+
+//line gbbasic.gw:1762
+	return newGraph, nil
 }
 
-//line gbbasic.gw:1785
-func Intersection(g, gg *Graph, multi, directed bool) (*Graph, error) {
+//line gbbasic.gw:1827
+func Intersection(g, gg *Graph, // graphs to be intersected
+	multi bool, // should we reproduce multiple arcs?
+	directed bool) (*Graph, error) { // should the graph be directed?
 	if g == nil || gg == nil {
-		return nil, gbgraph.MissingOperand
+		return nil, gbgraph.MissingOperand // where are |g| and |gg|?
 	}
+
+//line gbbasic.gw:1672
 	n := g.N
-	ng := newLikeG(g)
-	ng.MakeDoubleCompoundID("intersection(", g, ",", gg,
-		fmt.Sprintf(",%d,%d)", boolInt(multi), boolInt(directed)))
+	newGraph := gbgraph.NewGraph(n)
+	for i, v := range g.Vertices[:n] {
+		newGraph.Vertices[i].Name = v.Name
+	}
 
-//line gbbasic.gw:1805
-	for i := int64(0); i < n; i++ {
-		if i >= gg.N {
-			continue
-		}
-		v := &g.Vertices[i]
-		vv := &ng.Vertices[i]
+//line gbbasic.gw:1834
+	newGraph.MakeDoubleCompoundID("intersection(", g, ",", gg,
+		fmt.Sprintf(",%d,%d)", bit(multi), bit(directed)))
 
-//line gbbasic.gw:1833
-		for a := v.Arcs; a != nil; a = a.Next {
-			u := &ng.Vertices[g.Index(a.Tip)]
+//line gbbasic.gw:1849
+	for i := range min(n, gg.N) {
+		vv := &newGraph.Vertices[i]
+		// vertex in |newGraph| corresponding to vertex |i| in |g| and |gg|
+
+//line gbbasic.gw:1896
+		for a := g.Vertices[i].Arcs; a != nil; a = a.Next {
+			j := g.Index(a.Tip)
+			u := &newGraph.Vertices[j]
 			if u.U.V == vv {
 				u.V.I++
-				if a.Len < u.W.I {
-					u.W.I = a.Len
-				}
+				u.W.I = min(u.W.I, a.Len)
 			} else {
 				u.U.V, u.V.I, u.W.I = vv, 0, a.Len
 			}
-			if u == vv && !directed && a.Next == a.Partner {
-				a = a.Partner // 자기 고리의 뒤 짝을 건너뛴다
+
+//line gbbasic.gw:1822
+			if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+				a = a.Next
 			}
+
+//line gbbasic.gw:1906
 		}
 
-//line gbbasic.gw:1812
+//line gbbasic.gw:1853
 		for a := gg.Vertices[i].Arcs; a != nil; a = a.Next {
-			ti := gg.Index(a.Tip)
-			if ti >= n {
+			j := gg.Index(a.Tip)
+			if j >= n || !directed && i > j {
 				continue
 			}
-			u := &ng.Vertices[ti]
+			u := &newGraph.Vertices[j]
 			if u.U.V == vv {
-				l := u.W.I
-				if a.Len > l {
-					l = a.Len
-				}
+				l := max(u.W.I, a.Len)
 				if u.V.I < 0 {
 
-//line gbbasic.gw:1871
-					bb := u.Z.A // |vv|에서 |u|로 가는 이전 호나 간선
-					if l < bb.Len {
-						bb.Len = l
+//line gbbasic.gw:1890
+					b := u.Z.A // previous arc or edge from |vv| to |u|
+					if l < b.Len {
+
+//line gbbasic.gw:1812
+						b.Len = l
 						if !directed {
-							bb.Partner.Len = l
+							b.Partner.Len = l
 						}
+
+//line gbbasic.gw:1893
 					}
 
-//line gbbasic.gw:1825
+//line gbbasic.gw:1863
 				} else {
 
-//line gbbasic.gw:1852
+//line gbbasic.gw:1871
 					if directed {
-						ng.NewArc(vv, u, l)
+						newGraph.NewArc(vv, u, l)
 					} else {
-						if ptrGeq(u, vv) {
-							ng.NewEdge(vv, u, l)
-						}
-						if vv == u && a.Next == a.Partner {
-							a = a.Partner
-						}
+						newGraph.NewEdge(vv, u, l)
 					}
+
+//line gbbasic.gw:1822
+					if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+						a = a.Next
+					}
+
+//line gbbasic.gw:1877
 					if !multi {
-						u.Z.A, u.V.I = vv.Arcs, -1
+						u.Z.A = vv.Arcs
+						u.V.I = -1
 					} else if u.V.I == 0 {
 						u.U.V = nil
 					} else {
 						u.V.I--
 					}
 
-//line gbbasic.gw:1827
+//line gbbasic.gw:1865
 				}
 			}
 		}
 	}
 
-//line gbbasic.gw:1794
-	for i := int64(0); i < n; i++ {
-		v := &ng.Vertices[i]
-		v.U.V, v.Z.A, v.V.I, v.W.I = nil, nil, 0, 0
+//line gbbasic.gw:1837
+
+//line gbbasic.gw:1713
+	for i := range newGraph.Vertices[:n] {
+		v := &newGraph.Vertices[i]
+		v.U.V, v.V.I, v.W.I, v.Z.A = nil, 0, 0, nil
 	}
-	return ng, nil
+
+//line gbbasic.gw:1838
+	return newGraph, nil
 }
 
-//line gbbasic.gw:1903
-func Lines(g *Graph, directed bool) (*Graph, error) {
+//line gbbasic.gw:1929
+func Lines(g *Graph, // graph whose lines will become vertices
+	directed bool) (*Graph, error) { // should the graph be directed?
 	if g == nil {
-		return nil, gbgraph.MissingOperand
+		return nil, gbgraph.MissingOperand // where is |g|?
 	}
-	m := g.M
-	if !directed {
-		m = g.M / 2
-	}
-	ng := gbgraph.NewGraph(m)
-	idTail := ",0)"
-	if directed {
-		idTail = ",1)"
-	}
-	ng.MakeCompoundID("lines(", g, idTail)
 
-//line gbbasic.gw:1933
-	restore := func(cnt int64) {
-		var prev *Vertex
-		for ui := int64(0); ui < cnt; ui++ {
-			u := &ng.Vertices[ui]
-			if u.U.V != prev {
-				prev = u.U.V
-				prev.Z.V = u.Z.V // |v.Z|의 원래 값을 되돌린다
+//line gbbasic.gw:1983
+	m := g.M // the number of lines
+	if !directed {
+		m /= 2
+	}
+	newGraph := gbgraph.NewGraph(m)
+	newGraph.MakeCompoundID("lines(", g, fmt.Sprintf(",%d)", bit(directed)))
+	t := int64(0) // the number of lines found so far
+	bad := false  // have we detected a violation of the rules?
+scan:
+	for i := g.N - 1; i >= 0; i-- {
+		v := &g.Vertices[i]
+		mapped := false // has |v.Z.V| been set?
+		for a := v.Arcs; a != nil; a = a.Next {
+			vv := a.Tip
+
+//line gbbasic.gw:2010
+			j := g.Index(vv)
+			if !directed && j < i {
+				continue
+			}
+			if t >= m || !directed && (j >= g.N || a.Partner == nil || a.Partner.Tip != v) {
+				bad = true // original graph not undirected
+				break scan
+			}
+
+//line gbbasic.gw:1998
+
+//line gbbasic.gw:2037
+			u := &newGraph.Vertices[t]
+			u.U.V, u.V.V, u.W.A = v, vv, a
+			if directed {
+				u.Name = procrustes(v.Name, (bufSize-3)/2) + "->" + procrustes(vv.Name, bufSize/2-1)
+			} else {
+				u.Name = procrustes(v.Name, (bufSize-3)/2) + "--" + procrustes(vv.Name, bufSize/2-1)
+				if v == vv && a.Next == a.Partner {
+					a = a.Next // skip second half of self-loop
+				} else {
+					a.Partner.Tip = u
+				}
+			}
+
+//line gbbasic.gw:1999
+
+//line gbbasic.gw:2020
+			if !mapped {
+				v.Z.V, u.Z.V = u, v.Z.V
+				mapped = true
+			}
+
+//line gbbasic.gw:2000
+			t++
+		}
+	}
+	if bad || t != m {
+
+//line gbbasic.gw:2026
+		m = t
+
+//line gbbasic.gw:1964
+		var v *Vertex // the vertex of |g| that was most recently restored
+		for i := range m {
+			u := &newGraph.Vertices[i]
+			if u.U.V != v {
+				v = u.U.V     // original vertex of |g|
+				v.Z.V = u.Z.V // restore original value of |v.Z.V|
 				u.Z.V = nil
 			}
 			if !directed {
-				u.W.A.Partner.Tip = prev
+				u.W.A.Partner.Tip = v
 			}
 		}
-	}
-
-//line gbbasic.gw:1918
-
-//line gbbasic.gw:1953
-	ui := int64(0)
-	for vidx := g.N - 1; vidx >= 0; vidx-- {
-		v := &g.Vertices[vidx]
-		mapped := false
-		for a := v.Arcs; a != nil; a = a.Next {
-			vv := a.Tip
-			if !directed {
-				if ptrLess(vv, v) {
-					continue
-				}
-				if !inArray(vv, g.Vertices[:g.N]) {
-					restore(ui)
-					return nil, gbgraph.InvalidOperand // |g|가 무향이 아니다
-				}
-			}
-
-//line gbbasic.gw:1981
-			if ui >= m {
-				restore(ui)
-				return nil, gbgraph.InvalidOperand
-			}
-			u := &ng.Vertices[ui]
-			u.U.V, u.V.V, u.W.A = v, vv, a
-			if !directed {
-				if a.Partner == nil || a.Partner.Tip != v {
-					restore(ui)
-					return nil, gbgraph.InvalidOperand
-				}
-				if v == vv && a.Next == a.Partner {
-					a = a.Partner // 자기 고리의 뒤 짝을 건너뛴다
-				} else {
-					a.Partner.Tip = u // 짝호의 |Tip|을 선그래프 정점으로
-				}
-			}
-			u.Name = lineName(v.Name, vv.Name, directed)
-			if !mapped {
-				u.Z.V = v.Z.V
-				v.Z.V = u
-				mapped = true
-			}
-			ui++
-
-//line gbbasic.gw:1969
-		}
-	}
-	if ui != m {
-		restore(ui)
-		return nil, gbgraph.InvalidOperand
-	}
-
-//line gbbasic.gw:1919
-	if directed {
 
 //line gbbasic.gw:2028
-		for ui := int64(0); ui < m; ui++ {
-			u := &ng.Vertices[ui]
-			v := u.V.V
-			if v.Arcs != nil {
-				li := ng.Index(v.Z.V)
-				for {
-					ng.NewArc(u, &ng.Vertices[li], 1)
-					li++
-					if ng.Vertices[li].U.V != v {
-						break
-					}
+		return nil, gbgraph.InvalidOperand
+		// |g| did not obey the conventions for an undirected graph
+
+//line gbbasic.gw:2005
+	}
+
+//line gbbasic.gw:1935
+	if directed {
+
+//line gbbasic.gw:2056
+		for i := range m {
+			u := &newGraph.Vertices[i]
+			if v := u.V.V; v.Arcs != nil { // |v.Z.V| has been set up
+				for j := newGraph.Index(v.Z.V); newGraph.Vertices[j].U.V == v; j++ {
+					newGraph.NewArc(u, &newGraph.Vertices[j], 1)
 				}
 			}
 		}
 
-//line gbbasic.gw:1921
+//line gbbasic.gw:1937
 	} else {
 
-//line gbbasic.gw:2047
-		for ui := int64(0); ui < m; ui++ {
-			u := &ng.Vertices[ui]
-			mapped := false
-			v := u.U.V // 첫 끝점에 닿는 앞선 선들
-			for li := ng.Index(v.Z.V); li < ui; li++ {
-				ng.NewEdge(u, &ng.Vertices[li], 1)
+//line gbbasic.gw:2074
+		for i := range m {
+			u := &newGraph.Vertices[i]
+			v := u.U.V // we look first for prior lines that touch the first vertex
+			for j := newGraph.Index(v.Z.V); j < i; j++ {
+				newGraph.NewEdge(u, &newGraph.Vertices[j], 1)
 			}
-			v = u.V.V // 이어서 둘째 끝점에 닿는 앞선 선들
+			v = u.V.V // then we look for prior lines that touch the other one
+			k := g.Index(v)
+			mapped := false
 			for a := range v.AllArcs() {
-				vv := a.Tip
-				if inArray(vv, ng.Vertices[:m]) && ptrLess(vv, u) {
-					ng.NewEdge(u, vv, 1)
-				} else if inArray(vv, g.Vertices[:g.N]) && ptrGeq(vv, v) {
+				if newGraph.Index(a.Tip) < i {
+					newGraph.NewEdge(u, a.Tip, 1)
+				} else if j := g.Index(a.Tip); j >= k && j < g.N {
 					mapped = true
 				}
 			}
-			if mapped && ptrLess(u.U.V, v) && v.Z.V != nil {
-				for li := ng.Index(v.Z.V); ng.Vertices[li].U.V == v; li++ {
-					ng.NewEdge(u, &ng.Vertices[li], 1)
+			if mapped && k > g.Index(u.U.V) {
+				for j := newGraph.Index(v.Z.V); newGraph.Vertices[j].U.V == v; j++ {
+					newGraph.NewEdge(u, &newGraph.Vertices[j], 1)
 				}
 			}
 		}
 
-//line gbbasic.gw:1923
+//line gbbasic.gw:1939
 	}
-	restore(m)
-	return ng, nil
-}
 
-// 곱의 종류.
-//
-//line gbbasic.gw:2097
-//line gbbasic.gw:2098
-const (
-	Cartesian = 0
-	Direct    = 1
-	Strong    = 2
-
-//line gbbasic.gw:2102
-)
-
-func Product(g, gg *Graph, typ int64, directed bool) (*Graph, error) {
-	if g == nil || gg == nil {
-		return nil, gbgraph.MissingOperand
-	}
-	if float64(g.N)*float64(gg.N) > maxNNN {
-		return nil, gbgraph.VeryBadSpecs // 정점이 너무 많다
-	}
-	gn := gg.N
-	n := g.N * gn
-	ng := gbgraph.NewGraph(n)
-
-//line gbbasic.gw:2128
-	for i := int64(0); i < g.N; i++ {
-		for j := int64(0); j < gn; j++ {
-			ng.Vertices[i*gn+j].Name = pairName(g.Vertices[i].Name, gg.Vertices[j].Name)
+//line gbbasic.gw:1964
+	var v *Vertex // the vertex of |g| that was most recently restored
+	for i := range m {
+		u := &newGraph.Vertices[i]
+		if u.U.V != v {
+			v = u.U.V     // original vertex of |g|
+			v.Z.V = u.Z.V // restore original value of |v.Z.V|
+			u.Z.V = nil
+		}
+		if !directed {
+			u.W.A.Partner.Tip = v
 		}
 	}
-	tf := 0
-	if typ != 0 {
-		tf = 2
-	}
-	tf -= int(typ & 1)
-	ng.MakeDoubleCompoundID("product(", g, ",", gg,
-		fmt.Sprintf(",%d,%d)", tf, boolInt(directed)))
 
-//line gbbasic.gw:2115
+//line gbbasic.gw:1941
+	return newGraph, nil
+}
+
+//line gbbasic.gw:2051
+func procrustes(s string, n int) string {
+	return s[:min(len(s), n)]
+}
+
+//line gbbasic.gw:2133
+func Product(g, gg *Graph, // graphs to be multiplied
+	typ int64, // |Cartesian|, |Direct|, or |Strong|
+	directed bool) (*Graph, error) { // should the graph be directed?
+	if g == nil || gg == nil {
+		return nil, gbgraph.MissingOperand // where are |g| and |gg|?
+	}
+
+//line gbbasic.gw:2157
+	if float64(g.N)*float64(gg.N) > maxNNN {
+		return nil, gbgraph.VeryBadSpecs // way too many vertices
+	}
+	newGraph := gbgraph.NewGraph(g.N * gg.N)
+	pair := func(i, j int64) *Vertex { // the vertex $(v_i,v_j')$
+		return &newGraph.Vertices[i*gg.N+j]
+	}
+	for i := range g.N {
+		for j := range gg.N {
+			pair(i, j).Name = procrustes(g.Vertices[i].Name, bufSize/2-1) + "," +
+				procrustes(gg.Vertices[j].Name, (bufSize-1)/2)
+		}
+	}
+	tt := typ & 1
+	if typ != 0 {
+		tt = 2 - tt
+	}
+	newGraph.MakeDoubleCompoundID("product(", g, ",", gg,
+		fmt.Sprintf(",%d,%d)", tt, bit(directed)))
+
+//line gbbasic.gw:2140
 	if typ&1 == 0 {
 
-//line gbbasic.gw:2156
-		for ju := int64(0); ju < gn; ju++ {
-			for a := gg.Vertices[ju].Arcs; a != nil; a = a.Next {
-				jv := gg.Index(a.Tip)
-				if !directed {
-					if ju > jv {
-						continue
-					}
-					if ju == jv && a.Next == a.Partner {
-						a = a.Partner
-					}
+//line gbbasic.gw:2178
+		for i := range gg.N {
+			for a := gg.Vertices[i].Arcs; a != nil; a = a.Next {
+				j := gg.Index(a.Tip)
+				if !directed && i > j {
+					continue
 				}
-				for i := int64(0); i < g.N; i++ {
+				for k := range g.N {
+					u, v, l := pair(k, i), pair(k, j), a.Len
 
-//line gbbasic.gw:2190
+//line gbbasic.gw:2194
 					if directed {
-						ng.NewArc(&ng.Vertices[i*gn+ju], &ng.Vertices[i*gn+jv], a.Len)
+						newGraph.NewArc(u, v, l)
 					} else {
-						ng.NewEdge(&ng.Vertices[i*gn+ju], &ng.Vertices[i*gn+jv], a.Len)
+						newGraph.NewEdge(u, v, l)
 					}
 
-//line gbbasic.gw:2169
+//line gbbasic.gw:2187
 				}
-			}
-		}
-		for iu := int64(0); iu < g.N; iu++ {
-			for a := g.Vertices[iu].Arcs; a != nil; a = a.Next {
-				iv := g.Index(a.Tip)
-				if !directed {
-					if iu > iv {
-						continue
-					}
-					if iu == iv && a.Next == a.Partner {
-						a = a.Partner
-					}
-				}
-				for j := int64(0); j < gn; j++ {
 
-//line gbbasic.gw:2197
-					if directed {
-						ng.NewArc(&ng.Vertices[iu*gn+j], &ng.Vertices[iv*gn+j], a.Len)
-					} else {
-						ng.NewEdge(&ng.Vertices[iu*gn+j], &ng.Vertices[iv*gn+j], a.Len)
-					}
-
-//line gbbasic.gw:2185
+//line gbbasic.gw:1822
+				if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+					a = a.Next
 				}
+
+//line gbbasic.gw:2189
 			}
 		}
 
-//line gbbasic.gw:2117
+//line gbbasic.gw:2201
+		for i := range g.N {
+			for a := g.Vertices[i].Arcs; a != nil; a = a.Next {
+				j := g.Index(a.Tip)
+				if !directed && i > j {
+					continue
+				}
+				for k := range gg.N {
+					u, v, l := pair(i, k), pair(j, k), a.Len
+
+//line gbbasic.gw:2194
+					if directed {
+						newGraph.NewArc(u, v, l)
+					} else {
+						newGraph.NewEdge(u, v, l)
+					}
+
+//line gbbasic.gw:2210
+				}
+
+//line gbbasic.gw:1822
+				if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+					a = a.Next
+				}
+
+//line gbbasic.gw:2212
+			}
+		}
+
+//line gbbasic.gw:2142
 	}
 	if typ != 0 {
 
-//line gbbasic.gw:2206
-		for iu := int64(0); iu < g.N; iu++ {
-			for a := g.Vertices[iu].Arcs; a != nil; a = a.Next {
-				iv := g.Index(a.Tip)
-				if !directed {
-					if iu > iv {
-						continue
-					}
-					if iu == iv && a.Next == a.Partner {
-						a = a.Partner
-					}
+//line gbbasic.gw:2216
+		for i := range g.N {
+			for a := g.Vertices[i].Arcs; a != nil; a = a.Next {
+				j := g.Index(a.Tip)
+				if !directed && i > j {
+					continue
 				}
-				for ju := int64(0); ju < gn; ju++ {
-					for aa := gg.Vertices[ju].Arcs; aa != nil; aa = aa.Next {
-						length := a.Len
-						if length > aa.Len {
-							length = aa.Len
-						}
-						jv := gg.Index(aa.Tip)
-						pu := &ng.Vertices[iu*gn+ju]
-						pv := &ng.Vertices[iv*gn+jv]
+				for k := range gg.N {
+					for aa := range gg.Vertices[k].AllArcs() {
+						u, v, l := pair(i, k), pair(j, gg.Index(aa.Tip)), min(a.Len, aa.Len)
+
+//line gbbasic.gw:2194
 						if directed {
-							ng.NewArc(pu, pv, length)
+							newGraph.NewArc(u, v, l)
 						} else {
-							ng.NewEdge(pu, pv, length)
+							newGraph.NewEdge(u, v, l)
 						}
+
+//line gbbasic.gw:2226
 					}
 				}
+
+//line gbbasic.gw:1822
+				if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+					a = a.Next
+				}
+
+//line gbbasic.gw:2229
 			}
 		}
 
-//line gbbasic.gw:2120
+//line gbbasic.gw:2145
 	}
-	return ng, nil
+	return newGraph, nil
 }
 
-//line gbbasic.gw:2285
-func Induced(g *Graph, description string, self, multi, directed bool) (*Graph, error) {
-	if g == nil {
-		return nil, gbgraph.MissingOperand
+//line gbbasic.gw:2282
+func BiComplete(n1 int64, // size of first part
+	n2 int64, // size of second part
+	directed bool) (*Graph, error) { // should all arcs go from first part to second?
+	g, err := Board(2, 0, 0, 0, 1, 0, directed) // trivial 2-vertex graph
+	if err != nil {
+		return nil, err
 	}
-	var n, nneg int64
-
-//line gbbasic.gw:2301
-	for i := int64(0); i < g.N; i++ {
-		ind := g.Vertices[i].Z.I
-		if ind > 0 {
-			if n > indGraph {
-				return nil, gbgraph.VeryBadSpecs
-			}
-			if ind >= indGraph {
-				if g.Vertices[i].Y.G == nil {
-					return nil, gbgraph.MissingOperand + 1 // 치환 그래프가 없다
-				}
-				n += g.Vertices[i].Y.G.N
-			} else {
-				n += ind
-			}
-		} else if ind < -nneg {
-			nneg = -ind
-		}
+	g.Vertices[0].Z.I = n1
+	g.Vertices[1].Z.I = n2
+	newGraph, err := Induced(g, "", false, false, directed)
+	if err != nil {
+		return nil, err
 	}
-	if n > indGraph || nneg > indGraph {
-		return nil, gbgraph.VeryBadSpecs + 1 // 거대하다
+	newGraph.ID = fmt.Sprintf("bi_complete(%d,%d,%d)", n1, n2, bit(directed))
+	newGraph.MarkBipartite(n1)
+	return newGraph, nil
+}
+
+//line gbbasic.gw:2331
+func Wheel(n int64, // size of the rim
+	n1 int64, // number of center points
+	directed bool) (*Graph, error) { // should all arcs go from center to rim and around?
+	g, err := Board(2, 0, 0, 0, 1, 0, directed) // trivial 2-vertex graph
+	if err != nil {
+		return nil, err
 	}
-	n += nneg
-
-//line gbbasic.gw:2291
-	ng := gbgraph.NewGraph(n)
-
-//line gbbasic.gw:2329
-	ui := int64(0)
-	for k := int64(1); k <= nneg; k++ {
-		ng.Vertices[ui].V.I = -k
-		ng.Vertices[ui].Name = strconv.FormatInt(-k, 10)
-		ui++
+	rim, err := Board(n, 0, 0, 0, 1, 1, directed) // cycle or circuit
+	if err != nil {
+		return nil, err
 	}
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		k := v.Z.I
-		if k < 0 {
-			v.Z.V = &ng.Vertices[-(k + 1)]
-		} else if k > 0 {
-			u := &ng.Vertices[ui]
-			u.V.I = k
-			v.Z.V = u
-			if k <= 2 {
-				u.Name = v.Name
-				ui++
-				if k == 2 {
-					ng.Vertices[ui].Name = v.Name + "'"
-					ui++
-				}
-			} else if k >= indGraph {
-
-//line gbbasic.gw:2466
-				gg := v.Y.G
-				base := ui
-				for j := int64(0); j < gg.N; j++ {
-					fromV := &ng.Vertices[ui]
-					sv := &gg.Vertices[j]
-					fromV.Name = fmt.Sprintf("%s:%s", v.Name, sv.Name)
-					for a := sv.Arcs; a != nil; a = a.Next {
-						svv := a.Tip
-						toV := &ng.Vertices[base+gg.Index(svv)]
-
-//line gbbasic.gw:2484
-						if svv == sv && !self {
-							continue
-						}
-						if toV.U.V == fromV && !multi {
-							bb := toV.Z.A
-							if a.Len < bb.Len {
-								bb.Len = a.Len
-								if !directed {
-									bb.Partner.Len = a.Len
-								}
-							}
-							continue
-						}
-						if !directed {
-							if ptrLess(svv, sv) {
-								continue
-							}
-							if svv == sv && a.Next == a.Partner {
-								a = a.Partner
-							}
-							ng.NewEdge(fromV, toV, a.Len)
-						} else {
-							ng.NewArc(fromV, toV, a.Len)
-						}
-						toV.U.V = fromV
-						if directed || ptrGeq(toV, fromV) {
-							toV.Z.A = fromV.Arcs
-						} else {
-							toV.Z.A = toV.Arcs
-						}
-
-//line gbbasic.gw:2476
-					}
-					ui++
-				}
+	g.Vertices[0].Z.I = n1
+	g.Vertices[1].Z.I, g.Vertices[1].Y.G = IndGraph, rim
+	newGraph, err := Induced(g, "", false, false, directed)
+	if err != nil {
+		return nil, err
+	}
+	newGraph.ID = fmt.Sprintf("wheel(%d,%d,%d)", n, n1, bit(directed))
+	return newGraph, nil
+}
 
 //line gbbasic.gw:2353
-			} else {
-				for j := int64(0); j < k; j++ {
-					ng.Vertices[ui].Name = fmt.Sprintf("%s:%d", v.Name, j)
-					ui++
-				}
-			}
-		}
+func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
+	description string, // string to be mentioned in |newGraph.ID|
+	self bool, // should self-loops be permitted?
+	multi bool, // should multiple arcs be permitted?
+	directed bool) (*Graph, error) { // should the graph be directed?
+	if g == nil {
+		return nil, gbgraph.MissingOperand // where is |g|?
 	}
 
-//line gbbasic.gw:2293
-	ng.MakeCompoundID("induced(", g,
-		fmt.Sprintf(",%s,%d,%d,%d)", description, boolInt(self), boolInt(multi), boolInt(directed)))
+//line gbbasic.gw:2375
+	var n int64  // total number of vertices in induced graph
+	var nn int64 // number of negative vertices in induced graph
+	for v := range g.AllVertices() {
+		if n > IndGraph {
+			return nil, gbgraph.VeryBadSpecs // way too big
+		}
+		if v.Z.I >= IndGraph && v.Y.G == nil {
+			return nil, gbgraph.MissingOperand + 1 // substitute graph is missing
+		}
+		if v.Z.I > 0 {
+			n += clones(v)
+		} else {
+			nn = max(nn, -v.Z.I)
+		}
+	}
+	if n > IndGraph || nn > IndGraph {
+		return nil, gbgraph.VeryBadSpecs + 1 // gigantic
+	}
+	n += nn
 
-//line gbbasic.gw:2367
-	for i := int64(0); i < g.N; i++ {
+//line gbbasic.gw:2369
+	newGraph := gbgraph.NewGraph(n)
+
+//line gbbasic.gw:2427
+	t := nn // the number of vertices named so far
+	for k := range nn {
+		newGraph.Vertices[k].Name = strconv.FormatInt(-k-1, 10)
+	}
+	for v := range g.AllVertices() {
+		switch k := v.Z.I; {
+		case k == 0:
+			v.Z.V = nil
+			continue
+		case k < 0:
+			v.Z.V = &newGraph.Vertices[-k-1]
+			continue
+		case k <= 2:
+			newGraph.Vertices[t].Name = v.Name
+			newGraph.Vertices[t+k-1].Name = v.Name + "'"[:k-1]
+		case k < IndGraph:
+			for j := range k {
+				newGraph.Vertices[t+j].Name = fmt.Sprintf("%s:%d", procrustes(v.Name, bufSize-12), j)
+			}
+		default:
+
+//line gbbasic.gw:2554
+			gg := v.Y.G
+			for i := range gg.N {
+				u := &newGraph.Vertices[t+i]
+				u.Name = procrustes(v.Name, bufSize/2-1) + ":" +
+					procrustes(gg.Vertices[i].Name, (bufSize-1)/2)
+				for a := gg.Vertices[i].Arcs; a != nil; a = a.Next {
+					j := gg.Index(a.Tip)
+					if i == j && !self || !directed && j < i {
+						continue
+					}
+					uu := &newGraph.Vertices[t+j]
+
+//line gbbasic.gw:2534
+					if uu.U.V == u && !multi {
+						b := uu.Z.A // existing arc or edge from |u| to |uu|
+						if a.Len < b.Len {
+							l := a.Len // remember the minimum length
+
+//line gbbasic.gw:1812
+							b.Len = l
+							if !directed {
+								b.Partner.Len = l
+							}
+
+//line gbbasic.gw:2539
+						}
+					} else {
+						if directed {
+							newGraph.NewArc(u, uu, a.Len)
+						} else {
+							newGraph.NewEdge(u, uu, a.Len)
+						}
+						uu.U.V = u
+						uu.Z.A = u.Arcs
+					}
+
+//line gbbasic.gw:2566
+
+//line gbbasic.gw:1822
+					if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+						a = a.Next
+					}
+
+//line gbbasic.gw:2567
+				}
+			}
+
+//line gbbasic.gw:2448
+		}
+		v.Z.V = &newGraph.Vertices[t]
+		t += clones(v)
+	}
+
+//line gbbasic.gw:2371
+	newGraph.MakeCompoundID("induced(", g,
+		fmt.Sprintf(",%s,%d,%d,%d)", description, bit(self), bit(multi), bit(directed)))
+
+//line gbbasic.gw:2362
+
+//line gbbasic.gw:2480
+	for i := range g.N {
 		v := &g.Vertices[i]
-		u0 := v.Z.V
-		if u0 == nil {
+		if v.Z.V == nil {
 			continue
 		}
-		k := u0.V.I // |v|의 복제본 수
-		if k < 0 {
-			k = 1
-		} else if k >= indGraph {
-			k = v.Y.G.N
-		}
-		ci := ng.Index(u0)
-		for ; k > 0; k, ci = k-1, ci+1 {
-			u := &ng.Vertices[ci]
+		first := newGraph.Index(v.Z.V)
+		last := first + clones(v) // one more than the last clone of |v|
+		for ui := first; ui < last; ui++ {
+			u := &newGraph.Vertices[ui]
 			if !multi {
 
-//line gbbasic.gw:2392
+//line gbbasic.gw:2524
 				for a := range u.AllArcs() {
-					tip := a.Tip
-					tip.U.V = u
-					if directed || ptrLess(u, tip) || a.Next == a.Partner {
-						tip.Z.A = a
-					} else {
-						tip.Z.A = a.Partner
-					}
+					a.Tip.U.V, a.Tip.Z.A = u, a
 				}
 
-//line gbbasic.gw:2384
+//line gbbasic.gw:2491
 			}
 			for a := v.Arcs; a != nil; a = a.Next {
 
-//line gbbasic.gw:2403
+//line gbbasic.gw:2499
 				vv := a.Tip
-				vvmap := vv.Z.V
-				if vvmap == nil {
+				j := g.Index(vv)
+				if vv.Z.V == nil || !directed && j < i {
 					continue
 				}
-				j := vvmap.V.I // |vv|의 복제본 수
-				if j < 0 {
-					j = 1
-				} else if j >= indGraph {
-					j = vv.Y.G.N
+				k := newGraph.Index(vv.Z.V)
+				l := k + clones(vv)
+				if i == j && !directed {
+					k = ui // skip duplicate edges generated by self-loop
 				}
-				uui := ng.Index(vvmap)
-				if !directed {
-					if ptrLess(vv, v) {
-						continue
-					}
-					if vv == v {
-						if a.Next == a.Partner {
-							a = a.Partner
-						}
-						j, uui = k, ci // 자기 고리의 중복 간선도 건너뛴다
-					}
-				}
-
-//line gbbasic.gw:2431
-				for ; j > 0; j, uui = j-1, uui+1 {
-					uu := &ng.Vertices[uui]
+				for ; k < l; k++ {
+					uu := &newGraph.Vertices[k]
 					if u == uu && !self {
 						continue
 					}
+
+//line gbbasic.gw:2534
 					if uu.U.V == u && !multi {
+						b := uu.Z.A // existing arc or edge from |u| to |uu|
+						if a.Len < b.Len {
+							l := a.Len // remember the minimum length
 
-//line gbbasic.gw:2453
-						bb := uu.Z.A
-						if a.Len < bb.Len {
-							bb.Len = a.Len
+//line gbbasic.gw:1812
+							b.Len = l
 							if !directed {
-								bb.Partner.Len = a.Len
+								b.Partner.Len = l
 							}
-						}
-						continue
 
-//line gbbasic.gw:2438
-					}
-					if directed {
-						ng.NewArc(u, uu, a.Len)
+//line gbbasic.gw:2539
+						}
 					} else {
-						ng.NewEdge(u, uu, a.Len)
-					}
-					uu.U.V = u
-					if directed || ptrGeq(uu, u) {
+						if directed {
+							newGraph.NewArc(u, uu, a.Len)
+						} else {
+							newGraph.NewEdge(u, uu, a.Len)
+						}
+						uu.U.V = u
 						uu.Z.A = u.Arcs
-					} else {
-						uu.Z.A = uu.Arcs
 					}
+
+//line gbbasic.gw:2515
 				}
 
-//line gbbasic.gw:2387
+//line gbbasic.gw:1822
+				if i == j && !directed && a.Next != nil && a.Next == a.Partner {
+					a = a.Next
+				}
+
+//line gbbasic.gw:2494
 			}
 		}
 	}
 
-//line gbbasic.gw:2296
+//line gbbasic.gw:2363
 
-//line gbbasic.gw:2520
+//line gbbasic.gw:2457
 	for v := range g.AllVertices() {
-		if v.Z.V != nil {
-			v.Z.I = v.Z.V.V.I // |ind|를 되살린다
-			v.Z.V = nil
-		}
-	}
-	for i := int64(0); i < n; i++ {
-		v := &ng.Vertices[i]
-		v.U.V, v.V.I, v.Z.A = nil, 0, nil
+		v.Z.V = nil
 	}
 
-//line gbbasic.gw:2297
-	return ng, nil
+//line gbbasic.gw:1713
+	for i := range newGraph.Vertices[:n] {
+		v := &newGraph.Vertices[i]
+		v.U.V, v.V.I, v.W.I, v.Z.A = nil, 0, 0, nil
+	}
+
+//line gbbasic.gw:2364
+	return newGraph, nil
 }
 
-// |BiComplete|는 크기 |n1|, |n2|의 완전 이분 그래프다.
-//
-//line gbbasic.gw:2544
-//line gbbasic.gw:2545
-func BiComplete(n1, n2 int64, directed bool) (*Graph, error) {
-	ng, err := Board(2, 0, 0, 0, 1, 0, directed)
-	if err != nil {
-		return nil, err
+//line gbbasic.gw:2399
+func clones(v *Vertex) int64 {
+	switch k := v.Z.I; {
+	case k < 0:
+		return 1
+	case k >= IndGraph:
+		return v.Y.G.N
+	default:
+		return k
 	}
-	ng.Vertices[0].Z.I = n1
-	ng.Vertices[1].Z.I = n2
-	ng, err = Induced(ng, "", false, false, directed)
-	if err != nil {
-		return nil, err
-	}
-	ng.ID = fmt.Sprintf("bi_complete(%d,%d,%d)", n1, n2, boolInt(directed))
-	ng.MarkBipartite(n1)
-	return ng, nil
-}
-
-// |Wheel|은 |n1|개 중심점에 이어진 |n|개 정점의 바퀴다.
-//
-//line gbbasic.gw:2564
-//line gbbasic.gw:2565
-func Wheel(n, n1 int64, directed bool) (*Graph, error) {
-	ng, err := Board(2, 0, 0, 0, 1, 0, directed)
-	if err != nil {
-		return nil, err
-	}
-	ng.Vertices[0].Z.I = n1
-	ng.Vertices[1].Z.I = indGraph
-	cyc, err := Board(n, 0, 0, 0, 1, 1, directed) // 순환 또는 회로
-	if err != nil {
-		return nil, err
-	}
-	ng.Vertices[1].Y.G = cyc
-	ng, err = Induced(ng, "", false, false, directed)
-	if err != nil {
-		return nil, err
-	}
-	ng.ID = fmt.Sprintf("wheel(%d,%d,%d)", n, n1, boolInt(directed))
-	return ng, nil
 }

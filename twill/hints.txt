@@ -143,14 +143,18 @@ restore_graph "gb_save.w" =RestoreGraph
 vertices "gb_graph.w" =Vertices
 
 == gbbasic
-arcs "gb_graph.w" =Arcs
+BUF_SIZE "gb_basic.w" =bufSize
+Econ - aux:gbecon
+Roget - aux:gbroget
+SaveGraph - aux:gbsave
 imap - aux:gbio
+ind § =Z.I
 minlen § =W.I
 mult § =V.I
-subst "gb_basic.w" -
+save_graph "gb_save.w" =SaveGraph
+subst "gb_basic.w" =Y.G
 tlen § =Z.A
 tmp § =U.V
-vert_offset "gb_basic.w" -
 
 == gbbooks
 MAX_CODE "gb_books.w" -
@@ -314,10 +318,7 @@ rsib "miles_span.w" =W.V
 westWeight - aux:gbmiles
 
 == queen
-panic_code "gb_graph.w" =PanicCode
-piece - aux:gbbasic
 wrap - aux:gbbasic
-util_types "gb_graph.w" =UtilTypes
 
 == book_components
 active_stack "book_components.w" -
