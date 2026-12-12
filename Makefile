@@ -80,8 +80,7 @@ TWILL_TEX = rm -f $$j.smref; \
 	  if [ -s $$j.pdf ]; then echo "$$j.pdf: `grep -ac $(WARNS) $$j.log` warnings"; \
 	  else echo "$$j.pdf: NOT PRODUCED (see $$j.log)"; fi
 
-# We leave chain_bound out. Its PDF, which is committed, was made with gweave; and
-# it cannot be typeset without decoframe.pdf, a picture that is not in the repository.
+# We leave chain_bound out, because its PDF, which is committed, was made with gweave.
 TWILL_DEMOS := $(filter-out demos/chain_bound,$(DEMOS))
 
 # Before gtwill processes a web, twill/bux.py writes two files into the web's
