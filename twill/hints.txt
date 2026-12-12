@@ -212,118 +212,8 @@ sscanf "C" =fmt.Sscanf
 == gbecon
 Next - aux:gbgraph
 SIC_codes § =Z.A
-calloc "C" -
-econ "gb_econ.w" =Econ
-node_index "gb_econ.w" -
+flow § =A.I
 sector_total § =Y.I
-
-== gbplane
-extraN - aux:gbgraph
-ez "gb_plane.w" -
-gb_flip "gb_flip.w" -
-gb_next_rand "gb_flip.w" =Next
-insFinite § -
-long "C" =int64
-maxDistance - aux:gbmiles
-miles_distance "gb_miles.w" -
-node "gb_plane.w" -
-plane_miles "gb_plane.w" =PlaneMiles
-x_coord § =X.I
-y_coord § =Y.I
-z_coord § =Z.I
-
-== gbgates
-alt § =Z.V
-avail_arc "gb_gates.w" -
-bar § =W.V
-do2 "gb_gates.w" -
-do5 "gb_gates.w" -
-done "gb_gates.w" -
-foo § =X.V
-is_boolean "gb_gates.w" -
-lnk § =W.V
-long "C" =int64
-make_v_0 "gb_gates.w" -
-out_vec "gb_gates.w" -
-outs § =ZZ.A
-tip "gb_graph.w" =Tip
-typ § =Y.I
-unsigned "C" -
-val § =X.I
-
-== gbraman
-h § -
-panic_code "gb_graph.w" =PanicCode
-ref § =A.I
-sb "gb_raman.w" -
-
-== word_components
-link "word_components.w" =Z.V
-master "word_components.w" =Y.V
-size "word_components.w" =X.I
-
-== ladders
-gb_recycle "gb_graph.w" -
-loc "gb_words.w" =A.I
-restart "ladders.w" -
-sscanf "C" -
-weight "gb_words.w" =U.I
-
-== miles_span
-backlink "miles_span.w" =Y.V
-child "miles_span.w" =X.V
-clink "miles_span.w" =Z.V
-comp "miles_span.w" =Y.V
-csize "miles_span.w" =X.I
-dist "miles_span.w" =Z.I
-e § -
-findex "miles_span.w" =X.I
-from "miles_span.w" =A.V
-heap_elt "miles_span.w" =gv[i].U.V
-heap_index "miles_span.w" =V.I
-klink "miles_span.w" =B.A
-lsib "miles_span.w" =V.V
-maxDegree - aux:gbmiles
-miles "gb_miles.w" =Miles
-next "gb_graph.w" =Next
-northWeight - aux:gbmiles
-o "miles_span.w" =mems++
-oo "miles_span.w" =mems+=2
-ooo "miles_span.w" =mems+=3
-oooo "miles_span.w" =mems+=4
-parent "miles_span.w" =U.V
-popWeight - aux:gbmiles
-pq "miles_span.w" =U.A
-qchild "miles_span.w" =A.A
-qcount "miles_span.w" =A.I
-qsib "miles_span.w" =B.A
-rank_tag "miles_span.w" =X.I
-rsib "miles_span.w" =W.V
-westWeight - aux:gbmiles
-
-== queen
-wrap - aux:gbbasic
-
-== book_components
-link § =W.V
-parent § =Y.V
-rank § =Z.I
-short_code § =U.I
-untagged § =X.A
-w § -
-
-== football
-Area "gb_graph.w" -
-blocked § =U.I
-date § =B.I
-del § =A.I
-link § =W.V
-n § -
-node_storage "football.w" -
-parent § =U.V
-rank § =Z.I
-untagged § =X.A
-valid § =V.V
 
 == roget_components
 arc_from § =X.V
@@ -343,7 +233,6 @@ oo "assign_lisa.w" -
 ooo "assign_lisa.w" -
 
 == econ_order
-flow "gb_econ.w" =A.I
 u § -
 
 == take_risc

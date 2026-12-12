@@ -1,366 +1,305 @@
-//line gbecon.gw:148
+//line gbecon.gw:183
 package gbecon
 
 import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbio"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // and of course we'll use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
 )
 
+//line gbecon.gw:138
 const (
-	maxN   = 81 // 만드는 그래프의 최대 정점 수
-	normN  = 79 // 보통 SIC 부문의 수 (|maxN-2|)
-	adjSec = 80 // \.{Adjustments} 부문의 부호 번호 (|maxN-1|)
+	maxN   = 81       // maximum number of vertices in constructed graph
+	normN  = maxN - 2 // the number of normal SIC sectors
+	adjSec = maxN - 1 // code number for the \.{Adjustments} sector
 )
 
-//line gbecon.gw:177
-type node struct {
-	idx     int             // |nodeBlock| 안의 전위 순회 위치
-	rchild  *node           // 거시 부문의 오른쪽 자식
-	title   string          // 부문 이름
-	table   [maxN + 1]int64 // 이 부문의 산출들
-	total   int64           // 이 부문의 총투입 (= 총산출)
-	thresh  int64           // 이 부문으로 오는 호의 |flow| 문턱
-	SIC     int64           // SIC 부호 번호; 거시 부문은 처음엔 0
-	tag     int64           // 이 노드가 그래프 정점이 되면 1 (또는 잎 수)
-	link    *node           // 아직 안 살핀 다음 부문
-	sicList *gbgraph.Arc    // SIC 부호 목록의 첫 항목
+//line gbecon.gw:246
+type node struct { // records for micro- and macro-sectors
+	lchild, rchild *node           // pointers to the children of a macro-sector
+	title          string          // |"Sector name"|
+	table          [maxN + 1]int64 // outputs from this sector
+	total          int64           // total input to this sector ($=$ total output)
+	thresh         int64           // |flow| must exceed |thresh| in arcs to this sector
+	SIC            int64           // SIC code number; initially zero in macro-sectors
+	tag            int64           // 1 if this node will be a vertex in the graph
+	link           *node           // next smallest unexplored sector
+	sicList        *gbgraph.Arc    // first item on list of SIC codes
 }
 
-//line gbecon.gw:193
-type builder struct {
-	rng             *gbflip.RNG
-	f               *gbio.File
-	g               *gbgraph.Graph
-	n, omit, thresh int64
-	nodeBlock       []node                    // 전위 순회로 트리를 나타내는 노드 배열
-	nodeIndex       [maxN + 1]*node           // 주어진 SIC 부호를 가진 노드
-	vertIndex       [maxN + 1]*gbgraph.Vertex // SIC 부호에 배정된 정점
-	stack           [normN + normN]*node      // 오른쪽 자식을 채울 노드들
-	stackPtr        int
-}
+//line gbecon.gw:196
+func Econ(n int64, // number of vertices desired
+	omit int64, // number of special vertices to omit
+	threshold int64, // minimum per-64K-age in arcs leading in
+	seed int64, // random number seed
+	dir string) (*gbgraph.Graph, error) {
+	rng := gbflip.New(seed)
 
-//line gbecon.gw:209
-func (b *builder) left(p *node) *node {
-	return &b.nodeBlock[p.idx+1]
-}
-
-//line gbecon.gw:217
-func Econ(n, omit, threshold, seed int64, dir string) (*gbgraph.Graph, error) {
-	b := &builder{rng: gbflip.New(seed)}
-
-//line gbecon.gw:236
-	if omit > 2 {
+//line gbecon.gw:214
+	if omit < 0 || omit > 2 {
 		omit = 2
 	}
-	if n == 0 || n > maxN-omit {
+	if n <= 0 || n > maxN-omit {
 		n = maxN - omit
 	} else if n+omit < 3 {
-		omit = 3 - n // 보통 부문이 적어도 하나는 있어야 한다
+		omit = 3 - n // we need at least one normal sector
 	}
-	if threshold > 65536 {
+	if threshold < 0 || threshold > 65536 {
 		threshold = 65536
 	}
 
-//line gbecon.gw:220
-	b.n, b.omit, b.thresh = n, omit, threshold
+//line gbecon.gw:203
 
-//line gbecon.gw:249
-	b.g = gbgraph.NewGraph(n)
-	b.g.ID = fmt.Sprintf("econ(%d,%d,%d,%d)", n, omit, threshold, seed)
-	b.g.UtilTypes = "ZZZZIAIZZZZZZZ"
+//line gbecon.gw:227
+	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Econ|
+	newGraph.ID = fmt.Sprintf("econ(%d,%d,%d,%d)", n, omit, threshold, seed)
+	newGraph.UtilTypes = "ZZZZIAIZZZZZZZ"
 
-//line gbecon.gw:222
-	if err := b.readData(dir); err != nil {
-		return nil, err
-	}
-	b.chooseSectors(seed)
-	if err := b.makeArcs(); err != nil {
-		return nil, err
-	}
-	if b.f.Close() != nil {
-		return nil, gbgraph.LateDataFault // \.{econ.dat}에 탈이 있다
-	}
-	return b.g, nil
-}
+//line gbecon.gw:204
 
-//line gbecon.gw:268
-func (b *builder) readData(dir string) error {
-	b.nodeBlock = make([]node, 2*maxN-3)
-	for i := range b.nodeBlock {
-		b.nodeBlock[i].idx = i
-	}
-	f, err := gbio.Open(filepath.Join(dir, "econ.dat"))
+//line gbecon.gw:266
+	df, err := gbio.Open(filepath.Join(dir, "econ.dat"))
 	if err != nil {
-		return gbgraph.EarlyDataFault // \.{econ.dat}을 열 수 없다
+		return nil, gbgraph.EarlyDataFault // couldn't open |"econ.dat"| using GraphBase conventions
 	}
-	b.f = f
+	defer df.RawClose() // this has no effect if we succeed
+	var (
+		nodeBlock [2*maxN - 3]node // array of nodes, specifies the tree in preorder
+		nodeIndex [maxN + 1]*node  // which node has a given SIC code
+	)
 
-//line gbecon.gw:291
-	b.stackPtr = 0
-	for pi := 0; pi < normN+normN-1; pi++ {
-		p := &b.nodeBlock[pi]
-		p.title = b.f.String(':')
-		if len(p.title) > 43 {
-			return gbgraph.SyntaxError // 부문 이름이 너무 길다
+//line gbecon.gw:300
+	var stack []*node // macro-sectors whose |rchild| isn't yet known
+	for i := range 2*normN - 1 {
+		p := &nodeBlock[i]
+		if p.title = df.String(':'); len(p.title) > 43 {
+			return nil, gbgraph.SyntaxError // sector name too long
 		}
-		if b.f.Char() != ':' {
-			return gbgraph.SyntaxError + 1 // 콜론이 없다
+		if df.Char() != ':' {
+			return nil, gbgraph.SyntaxError + 1 // missing colon
 		}
-		c := b.f.Number(10)
+		c := df.Number(10)
 		p.SIC = c
-		if c == 0 { // 거시 부문
-			b.stack[b.stackPtr] = p
-			b.stackPtr++
-		} else { // 미시 부문; |p+1|은 누군가의 오른쪽 자식이 된다
-			b.nodeIndex[c] = p
-			if b.stackPtr > 0 {
-				b.stackPtr--
-				b.stack[b.stackPtr].rchild = &b.nodeBlock[pi+1]
+		if c == 0 { // macro-sector
+			p.lchild = &nodeBlock[i+1]
+			stack = append(stack, p) // we'll know |rchild| later
+		} else { // micro-sector; the next node will be somebody's right child
+
+//line gbecon.gw:325
+			if c > normN {
+				return nil, gbgraph.SyntaxError + 4 // no such SIC code
 			}
+			nodeIndex[c] = p
+			if top := len(stack) - 1; top >= 0 {
+				stack[top].rchild = &nodeBlock[i+1]
+				stack = stack[:top]
+			} else if i < 2*normN-2 {
+				return nil, gbgraph.SyntaxError + 3 // tree malformed
+			}
+
+//line gbecon.gw:316
 		}
-		if b.f.Char() != '\n' {
-			return gbgraph.SyntaxError + 2 // 줄에 군더더기가 있다
+		if df.Char() != '\n' {
+			return nil, gbgraph.SyntaxError + 2 // garbage on the line
 		}
-		b.f.NextLine()
+		df.NextLine()
 	}
 
-//line gbecon.gw:321
-	if b.stackPtr != 0 {
-		return gbgraph.SyntaxError + 3 // 트리가 뒤틀렸다
+//line gbecon.gw:337
+	if len(stack) > 0 {
+		return nil, gbgraph.SyntaxError + 3 // tree malformed
 	}
-	for k := normN; k >= 1; k-- {
-		if b.nodeIndex[k] == nil {
-			return gbgraph.SyntaxError + 4 // 트리에 없는 SIC 부호
+	for k := 1; k <= normN; k++ {
+		if nodeIndex[k] == nil {
+			return nil, gbgraph.SyntaxError + 4 // SIC code not mentioned in the tree
 		}
 	}
-	adj := &b.nodeBlock[normN+normN-1]
-	adj.title = "Adjustments"
-	adj.SIC = adjSec
-	b.nodeIndex[adjSec] = adj
-	users := &b.nodeBlock[normN+normN]
+	adjustments, users := &nodeBlock[2*normN-1], &nodeBlock[2*normN]
+	adjustments.title, adjustments.SIC = "Adjustments", adjSec
 	users.title = "Users"
-	b.nodeIndex[maxN] = users
+	nodeIndex[adjSec], nodeIndex[maxN] = adjustments, users
 
-//line gbecon.gw:279
-	for k := int64(1); k <= maxN; k++ {
+//line gbecon.gw:276
+	for k := 1; k <= maxN; k++ {
 
-//line gbecon.gw:348
-		if b.f.Char() != '\n' {
-			return gbgraph.SyntaxError + 5 // 행 사이 빈 줄이 없다
+//line gbecon.gw:361
+		if df.Char() != '\n' {
+			return nil, gbgraph.SyntaxError + 5 // blank line missing between rows
 		}
-		b.f.NextLine()
-		p := b.nodeIndex[k]
-		s := int64(0) // 행 합
-		for j := int64(1); j < maxN; j++ {
-			x := b.f.Number(10)
+		df.NextLine()
+		p := nodeIndex[k]
+		s := int64(0) // row sum
+		for j := 1; j < maxN; j++ {
+			x := df.Number(10) // entry read from \.{econ.dat}
 			p.table[j] = x
 			s += x
-			b.nodeIndex[j].total += x
-
-//line gbecon.gw:364
+			nodeIndex[j].total += x
 			if j%10 == 0 {
-				if b.f.Char() != '\n' {
-					return gbgraph.SyntaxError + 6 // 입력 파일의 동기가 어긋났다
+				if df.Char() != '\n' {
+					return nil, gbgraph.SyntaxError + 6 // out of synch in input file
 				}
-				b.f.NextLine()
-			} else if b.f.Char() != ',' {
-				return gbgraph.SyntaxError + 7 // 항목 뒤에 쉼표가 없다
+				df.NextLine()
+			} else if df.Char() != ',' {
+				return nil, gbgraph.SyntaxError + 7 // missing comma after entry
 			}
-
-//line gbecon.gw:360
 		}
-		p.table[maxN] = s // |table[1]|부터 |table[80]|까지의 합
+		p.table[maxN] = s // sum of |table[1]| through |table[80]|
 
-//line gbecon.gw:281
+//line gbecon.gw:278
 	}
-	return nil
-}
 
-//line gbecon.gw:380
-func (b *builder) chooseSectors(seed int64) {
-	l := b.n + b.omit - 2 // 원하는 부분트리의 잎 수
-	switch {
-	case l == normN:
-		for k := normN; k >= 1; k-- {
-			b.nodeIndex[k].tag = 1 // 모든 부문 선택
-		}
-	case seed != 0:
-		b.growRandom(l)
-	default:
-		b.growLargest(l)
-	}
-}
+//line gbecon.gw:205
 
-//line gbecon.gw:407
-func (b *builder) growLargest(l int64) {
-	special := b.nodeIndex[maxN]
-	for i := b.nodeIndex[adjSec].idx - 1; i >= 0; i-- { // 아래에서 위로
-		if p := &b.nodeBlock[i]; p.rchild != nil {
-			p.total = b.nodeBlock[i+1].total + p.rchild.total
-		}
-	}
-	special.link = &b.nodeBlock[0] // 뿌리에서 시작한다
-	b.nodeBlock[0].link = special
-	k := int64(1) // 태그했거나 리스트에 얹은 노드 수
-	for k < l {
+//line gbecon.gw:390
+	l := n + omit - 2 // the number of leaves in the desired subtree
+	if l == normN {
 
-//line gbecon.gw:426
-		p := special.link // |total|이 가장 큰 |p|를 뗀다
-		special.link = p.link
-		if p.rchild == nil {
-			p.tag = 1 // |p|는 잎이다
-		} else {
-			pl, pr := b.left(p), p.rchild
-			q := special
-			for q.link.total > pl.total {
-				q = q.link
-			}
-			pl.link, q.link = q.link, pl // 왼쪽 자식을 제자리에 끼운다
-			q = special
-			for q.link.total > pr.total {
-				q = q.link
-			}
-			pr.link, q.link = q.link, pr // 오른쪽 자식을 제자리에 끼운다
-			k++
+//line gbecon.gw:403
+		for k := 1; k <= normN; k++ {
+			nodeIndex[k].tag = 1
 		}
 
-//line gbecon.gw:419
-	}
-	for p := special.link; p != special; p = p.link {
-		p.tag = 1 // 리스트에 남은 것을 모두 태그한다
-	}
-}
+//line gbecon.gw:393
+	} else if seed != 0 {
 
-//line gbecon.gw:472
-func (b *builder) growRandom(l int64) {
-	b.nodeBlock[0].tag = l
-	adjIdx := b.nodeIndex[adjSec].idx
-	for i := adjIdx - 1; i > 0; i-- { // 뿌리만 빼고 아래에서 위로
-		if p := &b.nodeBlock[i]; p.rchild != nil {
-			b.computeTL(p)
-		}
-	}
-	for i := 0; i < adjIdx; i++ { // 뿌리부터 위에서 아래로
-		if p := &b.nodeBlock[i]; p.tag > 1 {
+//line gbecon.gw:484
+		nodeBlock[0].tag = l
+		for i := 2*normN - 2; i > 0; i-- { // bottom up, except root
+			if p := &nodeBlock[i]; p.rchild != nil {
+
+//line gbecon.gw:509
+				pl, pr := p.lchild, p.rchild
+				p.table[1], p.table[2] = 1, 1 // $T(1)$ and $T(2)$ are always 1
+				if pl.rchild == nil {         // left child is a leaf
+					if pr.rchild == nil {
+						p.table[0] = 2 // and so is the right child
+					} else { // no, it isn't
+						copy(p.table[3:], pr.table[2:pr.table[0]+1])
+						p.table[0] = pr.table[0] + 1
+					}
+				} else if pr.rchild == nil { // right child is a leaf
+					copy(p.table[3:], pl.table[2:pl.table[0]+1])
+					p.table[0] = pl.table[0] + 1
+				} else { // neither child is a leaf
+
+//line gbecon.gw:530
+					p.table[2] = 0
+					for j := pl.table[0]; j > 0; j-- {
+						for k := pr.table[0]; k > 0; k-- {
+							p.table[j+k] += pl.table[j] * pr.table[k]
+						}
+					}
+
+//line gbecon.gw:523
+					p.table[0] = pl.table[0] + pr.table[0]
+				}
 
 //line gbecon.gw:488
-			l := p.tag
-			pl, pr := b.left(p), p.rchild
-			switch {
-			case pl.rchild == nil:
-				pl.tag, pr.tag = 1, l-1
-			case pr.rchild == nil:
-				pl.tag, pr.tag = l-1, 1
-			default:
+			}
+		}
+		for i := range 2*normN - 1 { // top down, from root
+			if p := &nodeBlock[i]; p.tag > 1 {
+				l, pl, pr := p.tag, p.lchild, p.rchild
+				if pl.rchild == nil {
+					pl.tag, pr.tag = 1, l-1
+				} else if pr.rchild == nil {
+					pl.tag, pr.tag = l-1, 1
+				} else {
 
 //line gbecon.gw:542
-				var ss int64
-				scale := false
-				if p.idx == 0 { // 뿌리
-					if l > 29 && l < 67 {
-						scale = true // $2^{31}$을 넘는 경우
-					}
-					for k := max(l-pr.table[0], 1); k <= pl.table[0] && k < l; k++ {
-
-//line gbecon.gw:566
-						if scale {
-							ss += ((pl.table[k] + 0x3ff) >> 10) * pr.table[l-k]
-						} else {
-							ss += pl.table[k] * pr.table[l-k]
+					term := func(k int64) int64 { return pl.table[k] * pr.table[l-k] }
+					first := max(1, l-pr.table[0])
+					ss := p.table[l]
+					if i == 0 { // the root
+						if l > 29 && l < 67 { // more than $2^{31}$ possibilities exist
+							term = func(k int64) int64 { // scale with $d_0=1024$, $d_1=1$
+								return ((pl.table[k] + 0x3ff) >> 10) * pr.table[l-k]
+							}
 						}
-
-//line gbecon.gw:550
+						ss = 0
+						for k := first; k <= pl.table[0] && k < l; k++ {
+							ss += term(k)
+						}
 					}
-				} else {
-					ss = p.table[l]
-				}
-				rr := b.rng.Unif(ss)
-				ss = 0
-				var k int64
-				for k = max(l-pr.table[0], 1); ss <= rr; k++ {
-
-//line gbecon.gw:566
-					if scale {
-						ss += ((pl.table[k] + 0x3ff) >> 10) * pr.table[l-k]
-					} else {
-						ss += pl.table[k] * pr.table[l-k]
+					r := rng.Unif(ss)
+					m := first
+					for ss = term(m); ss <= r; ss += term(m) {
+						m++
 					}
+					pl.tag, pr.tag = m, l-m
 
-//line gbecon.gw:559
+//line gbecon.gw:499
 				}
-				pl.tag, pr.tag = k-1, l-k+1
-
-//line gbecon.gw:497
-			}
-
-//line gbecon.gw:483
-		}
-	}
-}
-
-//line gbecon.gw:506
-func (b *builder) computeTL(p *node) {
-	pl, pr := b.left(p), p.rchild
-	p.table[1], p.table[2] = 1, 1 // $T(1)$과 $T(2)$는 늘 1
-	switch {
-	case pl.rchild == nil && pr.rchild == nil:
-		p.table[0] = 2 // 두 자식 다 잎
-	case pl.rchild == nil:
-		for k := int64(2); k <= pr.table[0]; k++ {
-			p.table[1+k] = pr.table[k]
-		}
-		p.table[0] = pr.table[0] + 1
-	case pr.rchild == nil:
-		for k := int64(2); k <= pl.table[0]; k++ {
-			p.table[1+k] = pl.table[k]
-		}
-		p.table[0] = pl.table[0] + 1
-	default:
-
-//line gbecon.gw:529
-		p.table[2] = 0
-		for j := pl.table[0]; j >= 1; j-- {
-			t := pl.table[j]
-			for k := pr.table[0]; k >= 1; k-- {
-				p.table[j+k] += t * pr.table[k]
 			}
 		}
 
-//line gbecon.gw:524
-		p.table[0] = pl.table[0] + pr.table[0]
+//line gbecon.gw:395
+	} else {
+
+//line gbecon.gw:420
+		for i := 2*normN - 2; i >= 0; i-- { // bottom up
+			if p := &nodeBlock[i]; p.rchild != nil {
+				p.total = p.lchild.total + p.rchild.total
+			}
+		}
+		special := users                                         // the \.{Users} node at the end of |nodeBlock|
+		special.link, nodeBlock[0].link = &nodeBlock[0], special // start at the root
+		k := int64(1)                                            // |k| is the number of nodes we have tagged or put onto the list
+		for k < l {
+
+//line gbecon.gw:437
+			p := special.link // remove |p|, the node with greatest |total|
+			special.link = p.link
+			if p.rchild == nil {
+				p.tag = 1 // |p| is a leaf
+			} else {
+				for _, c := range []*node{p.lchild, p.rchild} {
+					q := special
+					for q.link.total > c.total {
+						q = q.link
+					}
+					c.link, q.link = q.link, c // insert child |c| in its proper place
+				}
+				k++
+			}
+
+//line gbecon.gw:430
+		}
+		for p := special.link; p != special; p = p.link {
+			p.tag = 1 // tag everything on the list
+		}
+
+//line gbecon.gw:397
 	}
-}
 
-//line gbecon.gw:586
-func (b *builder) makeArcs() error {
+//line gbecon.gw:206
 
-//line gbecon.gw:599
-	for i := b.nodeIndex[adjSec].idx; i >= 0; i-- { // 아래에서 위로
-		p := &b.nodeBlock[i]
-		if p.SIC != 0 { // 원래 잎
-			p.sicList = b.g.VirginArc()
+//line gbecon.gw:639
+	for i := 2*normN - 1; i >= 0; i-- { // bottom up
+		p := &nodeBlock[i]
+		if p.SIC != 0 { // original leaf
+			p.sicList = newGraph.VirginArc()
 			p.sicList.Len = p.SIC
 		} else {
-			pl, pr := b.left(p), p.rchild
+			pl, pr := p.lchild, p.rchild
 			if p.tag == 0 {
 				p.tag = pl.tag + pr.tag
 			}
 			if p.tag <= 1 {
 
-//line gbecon.gw:618
-				a := pl.sicList
+//line gbecon.gw:656
 				jj, kk := pl.SIC, pr.SIC
-				p.sicList = a
+				p.sicList = pl.sicList
+				a := p.sicList
 				for a.Next != nil {
 					a = a.Next
 				}
 				a.Next = pr.sicList
-				for k := maxN; k >= 1; k-- {
-					if q := b.nodeIndex[k]; q != nil {
+				for k, q := range nodeIndex {
+					if q != nil {
 						if q != pl && q != pr {
 							q.table[jj] += q.table[kk]
 						}
@@ -370,85 +309,73 @@ func (b *builder) makeArcs() error {
 				p.total = pl.total + pr.total
 				p.SIC = jj
 				p.table[jj] += p.table[kk]
-				b.nodeIndex[jj] = p
-				b.nodeIndex[kk] = nil
+				nodeIndex[jj], nodeIndex[kk] = p, nil
 
-//line gbecon.gw:611
+//line gbecon.gw:651
 			}
 		}
 	}
 
-//line gbecon.gw:588
-
-//line gbecon.gw:650
-	switch b.omit {
-	case 2:
-		b.nodeIndex[adjSec], b.nodeIndex[maxN] = nil, nil
-	case 1:
-		b.nodeIndex[maxN] = nil
-	default:
-		for k := int64(adjSec); k >= 1; k-- {
-			if p := b.nodeIndex[k]; p != nil {
+//line gbecon.gw:693
+	if omit == 2 {
+		nodeIndex[adjSec], nodeIndex[maxN] = nil, nil
+	} else if omit == 1 {
+		nodeIndex[maxN] = nil
+	} else {
+		for _, p := range nodeIndex[:maxN] {
+			if p != nil {
 				p.table[maxN] = p.total - p.table[maxN]
 			}
 		}
-		p := b.nodeIndex[maxN] // 특별 노드
-		p.total = p.table[maxN]
-		p.table[maxN] = 0
+		users.total, users.table[maxN] = users.table[maxN], 0
 	}
 
-//line gbecon.gw:589
-
-//line gbecon.gw:678
-	for k := maxN; k >= 1; k-- {
-		if p := b.nodeIndex[k]; p != nil {
-			if b.thresh == 0 {
+//line gbecon.gw:627
+	for _, p := range nodeIndex {
+		if p != nil {
+			if threshold == 0 {
 				p.thresh = -99999999
 			} else {
-				p.thresh = ((p.total >> 16) * b.thresh) +
-					(((p.total & 0xffff) * b.thresh) >> 16)
+				p.thresh = (p.total>>16)*threshold + ((p.total&0xffff)*threshold)>>16
 			}
 		}
 	}
 
-//line gbecon.gw:590
-
-//line gbecon.gw:692
-	vi := b.n
-	for k := maxN; k >= 1; k-- {
-		if p := b.nodeIndex[k]; p != nil {
-			vi--
-			v := &b.g.Vertices[vi]
-			b.vertIndex[k] = v
+//line gbecon.gw:598
+	var vertIndex [maxN + 1]*gbgraph.Vertex // the vertex assigned to an SIC code
+	i := n
+	for k := maxN; k > 0; k-- {
+		if p := nodeIndex[k]; p != nil {
+			if i == 0 {
+				return nil, gbgraph.Impossible // bug in algorithm; this can't happen
+			}
+			i--
+			v := &newGraph.Vertices[i]
+			vertIndex[k] = v
 			v.Name = p.title
 			v.Z.A = p.sicList // |SIC_codes|
 			v.Y.I = p.total   // |sector_total|
-		} else {
-			b.vertIndex[k] = nil
 		}
 	}
-	if vi != 0 {
-		return gbgraph.Impossible // 알고리즘 버그; 있을 수 없다
+	if i != 0 {
+		return nil, gbgraph.Impossible // and neither can this
 	}
 
-//line gbecon.gw:591
-
-//line gbecon.gw:712
-	for j := maxN; j >= 1; j-- {
-		p := b.nodeIndex[j]
-		if p == nil {
-			continue
-		}
-		u := b.vertIndex[j]
-		for k := maxN; k >= 1; k-- {
-			v := b.vertIndex[k]
-			if v != nil && p.table[k] != 0 && p.table[k] > b.nodeIndex[k].thresh {
-				b.g.NewArc(u, v, 1)
-				u.Arcs.A.I = p.table[k] // |flow|
+//line gbecon.gw:585
+	for j := maxN; j > 0; j-- {
+		if p := nodeIndex[j]; p != nil {
+			for k := maxN; k > 0; k-- {
+				if q := nodeIndex[k]; q != nil && p.table[k] != 0 && p.table[k] > q.thresh {
+					newGraph.NewArc(vertIndex[j], vertIndex[k], 1)
+					vertIndex[j].Arcs.A.I = p.table[k] // |flow|
+				}
 			}
 		}
 	}
 
-//line gbecon.gw:592
-	return nil
+//line gbecon.gw:207
+	if df.Close() != nil {
+		return nil, gbgraph.LateDataFault // something's wrong with |"econ.dat"|
+	}
+	return newGraph, nil
 }

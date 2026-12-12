@@ -1,255 +1,178 @@
-//line gbecon.gw:731
+//line gbecon.gw:710
 package gbecon
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-const dataDir = "../data"
+//line gbecon.gw:723
+func must(n, omit, threshold, seed int64) *gbgraph.Graph {
+	g, err := Econ(n, omit, threshold, seed, "../data")
+	if err != nil {
+		panic(err)
+	}
+	return g
+}
 
-func TestEconDefaults(t *testing.T) {
-	for _, c := range []struct {
-		n, omit, want int64
-	}{
-		{0, 0, 81}, {81, 0, 81}, {0, 2, 79}, {79, 2, 79}, {0, 1, 80},
-	} {
-		g, err := Econ(c.n, c.omit, 0, 0, dataDir)
-		if err != nil {
-			t.Fatal(err)
+func names(g *gbgraph.Graph) (list []string) {
+	for v := range g.AllVertices() {
+		list = append(list, v.Name)
+	}
+	return
+}
+
+func flow(g *gbgraph.Graph, from, to string) int64 {
+	list := names(g)
+	u, v := &g.Vertices[slices.Index(list, from)], &g.Vertices[slices.Index(list, to)]
+	for a := range u.AllArcs() {
+		if a.Tip == v {
+			return a.A.I
 		}
-		if g.N != c.want {
-			t.Errorf("Econ(%d,%d,0,0).N = %d, 원함 %d", c.n, c.omit, g.N, c.want)
+	}
+	return 0
+}
+
+//line gbecon.gw:750
+func TestApparel(t *testing.T) {
+	g := must(0, 0, 0, 0)
+	for _, c := range []struct {
+		from, to string
+		flow     int64
+	}{
+		{"Apparel", "Apparel", 9259},
+		{"Apparel", "Household furniture", 44},
+		{"Apparel", "Users", 42172},
+		{"Users", "Apparel", 19409},
+		{"Petroleum and natural gas production", "Users", -27032},
+	} {
+		if f := flow(g, c.from, c.to); f != c.flow {
+			t.Errorf("the flow from %s to %s is %d, not %d", c.from, c.to, f, c.flow)
+		}
+	}
+	for i, total := range map[int]int64{
+		slices.Index(names(g), "Apparel"): 54031, 79: 457090, 80: 3999362} {
+		if v := g.Vertices[i]; v.Y.I != total {
+			t.Errorf("the total for %s is %d, not %d", v.Name, v.Y.I, total)
+		}
+	}
+	if list := names(g)[79:]; !slices.Equal(list, []string{"Adjustments", "Users"}) {
+		t.Errorf("the special vertices are called %q", list)
+	}
+}
+
+//line gbecon.gw:781
+func TestCirculation(t *testing.T) {
+	for n := int64(3); n <= 81; n++ {
+		g := must(n, 0, 0, n%3)
+		in, out := make([]int64, g.N), make([]int64, g.N)
+		for v := range g.AllVertices() {
+			for a := range v.AllArcs() {
+				in[g.Index(a.Tip)] += a.A.I
+				out[g.Index(v)] += a.A.I
+				if a.A.I < 0 && a.Tip.Name != "Users" || a.A.I == 0 || a.Len != 1 {
+					t.Errorf("%s: flow from %s to %s is %d", g.ID, v.Name, a.Tip.Name, a.A.I)
+				}
+			}
+		}
+		sum := int64(0)
+		for i, v := range g.Vertices[:g.N] {
+			sum += out[i]
+			if in[i] != v.Y.I || out[i] != v.Y.I {
+				t.Errorf("%s: %s has %d in, %d out, total %d",
+					g.ID, v.Name, in[i], out[i], v.Y.I)
+			}
+		}
+		if n == 81 && sum != 7198847+3999362 {
+			t.Errorf("the sum of all flows is %d", sum)
 		}
 	}
 }
 
-//line gbecon.gw:763
-func TestEconSample(t *testing.T) {
-	g, err := Econ(40, 0, 400, -111, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbecon.gw:809
+func TestParameters(t *testing.T) {
+	for _, c := range []struct{ n, omit, threshold, n1, m int64 }{
+		{0, 2, 0, 79, 4602}, {79, 2, 1, 79, 4473}, {0, 2, 6000, 79, 72},
+		{0, 0, 0, 81, 4902}, {81, 0, 0, 81, 4902}, {0, 1, 0, 80, 4742},
+	} {
+		if g := must(c.n, c.omit, c.threshold, 0); g.N != c.n1 || g.M != c.m {
+			t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
+		}
 	}
+}
 
-//line gbecon.gw:774
-	if g.ID != "econ(40,0,400,-111)" {
-		t.Errorf("ID = %q", g.ID)
+//line gbecon.gw:823
+func TestGrowth(t *testing.T) {
+	if list := names(must(2, 2, 0, 0)); !slices.Equal(list, []string{"Goods", "Services"}) {
+		t.Errorf("two sectors are %q", list)
 	}
-	if g.N != 40 || g.M != 512 {
-		t.Fatalf("N=%d M=%d, 원함 N=40 M=512", g.N, g.M)
+	a := []string{"Goods", "Indirect services", "Direct services"}
+	b := []string{"Natural resources", "Services", "Manufacturing"}
+	count := 0
+	for seed := range int64(100) {
+		list := names(must(3, 2, 0, seed))
+		if slices.Equal(list, a) {
+			count++
+		} else if seed == 0 || !slices.Equal(list, b) {
+			t.Errorf("three sectors are %q when the seed is %d", list, seed)
+		}
 	}
-	if g.UtilTypes != "ZZZZIAIZZZZZZZ" {
-		t.Errorf("UtilTypes = %q", g.UtilTypes)
+	if count < 30 || count > 70 {
+		t.Errorf("services were subdivided %d times in 100", count)
 	}
+}
 
-//line gbecon.gw:769
+//line gbecon.gw:844
+func TestSICCodes(t *testing.T) {
+	for v := range must(80, 1, 0, 0).AllVertices() {
+		a := v.Z.A
+		if a == nil || a.Next != nil || a.Len < 1 || a.Len > 80 {
+			t.Errorf("%s has a bad list of SIC codes", v.Name)
+		}
+	}
+	for n := int64(3); n < 81; n++ {
+		g := must(n, 0, 0, n%4)
+		var codes []int64
+		for v := range g.AllVertices() {
+			if (v.Z.A == nil) != (v.Name == "Users") {
+				t.Errorf("%s: %s has a bad list of SIC codes", g.ID, v.Name)
+			}
+			for a := v.Z.A; a != nil; a = a.Next {
+				codes = append(codes, a.Len)
+			}
+		}
+		slices.Sort(codes)
+		if len(codes) != 80 || len(slices.Compact(codes)) != 80 || codes[79] != 80 {
+			t.Errorf("%s: the codes are %d", g.ID, codes)
+		}
+	}
+}
 
-//line gbecon.gw:785
+//line gbecon.gw:874
+func TestPrinting(t *testing.T) {
+	g := must(40, 0, 400, -111)
 	v := &g.Vertices[11]
-	if v.Name != "Printing and publishing" || v.Y.I != 69451 {
-		t.Fatalf("정점 11 = %q[%d], 원함 Printing and publishing[69451]",
-			v.Name, v.Y.I)
+	if g.ID != "econ(40,0,400,-111)" || g.M != 512 ||
+		v.Name != "Printing and publishing" || v.Y.I != 69451 {
+		t.Errorf("%s has %d arcs, and vertex 11 is %s", g.ID, g.M, v.Name)
 	}
-	type arc struct {
+	type fact struct {
 		name        string
 		total, flow int64
 	}
-	var got []arc
+	var facts []fact
 	for a := range v.AllArcs() {
-		got = append(got, arc{a.Tip.Name, a.Tip.Y.I, a.A.I})
+		facts = append(facts, fact{a.Tip.Name, a.Tip.Y.I, a.A.I})
 	}
-	want := []arc{
+	if !slices.Equal(facts, []fact{
 		{"Food, liquor, and candy", 300724, 1863},
 		{"Cigarettes, cigars, tobacco", 24445, 195},
 		{"Printing and publishing", 69451, 6089},
 		{"Business support services", 463594, 8369},
 		{"Personal services", 827615, 9073},
-		{"Users", 3999362, 30676},
-	}
-
-//line gbecon.gw:809
-	if len(got) != len(want) {
-		t.Fatalf("정점 11의 호 %d개, 원함 %d개", len(got), len(want))
-	}
-	for i, a := range want {
-		if got[i] != a {
-			t.Errorf("호 %d = %v, 원함 %v", i, got[i], a)
-		}
-	}
-
-//line gbecon.gw:770
-
-//line gbecon.gw:821
-	users := &g.Vertices[g.N-1]
-	if users.Name != "Users" {
-		t.Fatalf("마지막 정점 = %q, 원함 Users", users.Name)
-	}
-	if users.Z.A != nil {
-		t.Errorf("Users의 SIC_codes가 비어 있지 않다")
-	}
-	if v.Z.A == nil {
-		t.Errorf("정점 11의 SIC_codes가 비어 있다")
-	}
-
-//line gbecon.gw:771
-}
-
-//line gbecon.gw:839
-func find(g *gbgraph.Graph, name string) *gbgraph.Vertex {
-	for i := int64(0); i < g.N; i++ {
-		if g.Vertices[i].Name == name {
-			return &g.Vertices[i]
-		}
-	}
-	return nil
-}
-
-func flowTo(u *gbgraph.Vertex, name string) (int64, bool) {
-	for a := range u.AllArcs() {
-		if a.Tip.Name == name {
-			return a.A.I, true
-		}
-	}
-	return 0, false
-}
-
-//line gbecon.gw:858
-func TestApparelExample(t *testing.T) {
-	g, err := Econ(0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ap, users := find(g, "Apparel"), find(g, "Users")
-	if ap == nil || users == nil {
-		t.Fatal("Apparel이나 Users 정점이 없다")
-	}
-	if ap.Y.I != 54031 {
-		t.Errorf("Apparel 총액 = %d, 원함 54031", ap.Y.I)
-	}
-
-//line gbecon.gw:883
-	for _, c := range []struct {
-		to   string
-		want int64
-	}{
-		{"Apparel", 9259},
-		{"Household furniture", 44},
-		{"Users", 42172},
-	} {
-		if f, ok := flowTo(ap, c.to); !ok || f != c.want {
-			t.Errorf("Apparel->%s = %d, 원함 %d", c.to, f, c.want)
-		}
-	}
-
-//line gbecon.gw:871
-	if f, ok := flowTo(users, "Apparel"); !ok || f != 19409 {
-		t.Errorf("Users->Apparel = %d, 원함 19409", f)
-	}
-	if users.Y.I != 3999362 {
-		t.Errorf("GNP = %d, 원함 3999362", users.Y.I)
-	}
-	if adj := find(g, "Adjustments"); adj.Y.I != 457090 {
-		t.Errorf("Adjustments = %d, 원함 457090", adj.Y.I)
-	}
-}
-
-//line gbecon.gw:901
-func TestNegativeFlowsAndTotal(t *testing.T) {
-	g, err := Econ(0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-//line gbecon.gw:920
-	var neg, sum int64
-	for i := int64(0); i < g.N; i++ {
-		for a := range g.Vertices[i].AllArcs() {
-			sum += a.A.I
-			if a.A.I < 0 {
-				neg++
-				if a.Tip.Name != "Users" {
-					t.Errorf("음의 호가 %q로 간다", a.Tip.Name)
-				}
-			}
-		}
-	}
-	if f, _ := flowTo(find(g, "Petroleum and natural gas production"),
-		"Users"); f != -27032 {
-		t.Errorf("석유·천연가스 -> Users = %d, 원함 -27032", f)
-	}
-
-//line gbecon.gw:907
-	if neg != 10 {
-		t.Errorf("음의 호 = %d개, 원함 10개", neg)
-	}
-	if sum != 11198209 {
-		t.Errorf("전체 호 흐름 = %d, 원함 11198209", sum)
-	}
-	if sum-g.Vertices[g.N-1].Y.I != 7198847 {
-		t.Errorf("Users 나가는 호를 뺀 합 = %d, 원함 7198847",
-			sum-g.Vertices[g.N-1].Y.I)
-	}
-}
-
-//line gbecon.gw:942
-func TestThresholdAndPruning(t *testing.T) {
-	for _, c := range []struct{ thresh, want int64 }{
-		{0, 4602}, {1, 4473}, {6000, 72},
-	} {
-		g, err := Econ(79, 2, c.thresh, 0, dataDir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if g.M != c.want {
-			t.Errorf("Econ(79,2,%d,0).M = %d, 원함 %d", c.thresh, g.M, c.want)
-		}
-	}
-
-//line gbecon.gw:961
-	for _, c := range []struct {
-		n     int64
-		names []string
-	}{
-		{2, []string{"Goods", "Services"}},
-		{3, []string{"Goods", "Indirect services", "Direct services"}},
-	} {
-		g, err := Econ(c.n, 2, 0, 0, dataDir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i, want := range c.names {
-			if got := g.Vertices[i].Name; got != want {
-				t.Errorf("Econ(%d,2,0,0) 정점 %d = %q, 원함 %q", c.n, i, got, want)
-			}
-		}
-	}
-
-//line gbecon.gw:955
-}
-
-//line gbecon.gw:983
-func TestSICLists(t *testing.T) {
-	g, err := Econ(80, 1, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := int64(0); i < g.N; i++ {
-		a := g.Vertices[i].Z.A
-		if a == nil || a.Next != nil {
-			t.Fatalf("정점 %d(%q)의 SIC 목록 길이가 1이 아니다",
-				i, g.Vertices[i].Name)
-		}
-		if a.Len < 1 || a.Len > 80 {
-			t.Errorf("SIC 부호 %d가 범위 밖이다", a.Len)
-		}
-	}
-	for name, want := range map[string]int64{
-		"Paper products, except containers": 24,
-		"Paperboard containers and boxes":   25,
-	} {
-		if v := find(g, name); v == nil || v.Z.A.Len != want {
-			t.Errorf("%q의 SIC 부호가 %d가 아니다", name, want)
-		}
+		{"Users", 3999362, 30676}}) {
+		t.Errorf("the arcs from vertex 11 are %v", facts)
 	}
 }
