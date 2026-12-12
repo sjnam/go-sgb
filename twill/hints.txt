@@ -302,12 +302,5 @@ dist § =V.I
 link § =W.V
 
 == test_sample
-char "C" -
-dir § :string
-gbio gbio§ :package
-panic_code "gb_graph.w" =PanicCode
-reduce - aux:gbgates
-risc "gb_gates.w" =Risc
-util_types "gb_graph.w" =UtilTypes
 vert_offset "gb_basic.w" -
-w § -
+w "gb_basic.w" -
