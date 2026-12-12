@@ -1,89 +1,52 @@
-//line gbmiles.gw:71
+//line gbmiles.gw:101
 package gbmiles
 
 import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbio"
-	"github.com/sjnam/go-sgb/gbsort"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
+	"github.com/sjnam/go-sgb/gbsort"  // and the linksort routine
 )
 
-//line gbmiles.gw:100
-const maxN = 128 // 도시의 최대이자 기본 수
+//line gbmiles.gw:63
+const MaxN = 128 // maximum and default number of cities
 
-const (
-	minLat = 2672 // 자료 항목들의 빠듯한 경계
+//line gbmiles.gw:200
+type cityInfo struct {
+	kk            int64  // index of city in the original database
+	lat, lon, pop int64  // latitude, longitude, population
+	name          string // |"City Name, ST"|
+}
+
+//line gbmiles.gw:210
+const ( // tight bounds on data entries
+	minLat = 2672
 	maxLat = 5042
 	minLon = 7180
 	maxLon = 12312
 	minPop = 2521
 	maxPop = 875538
 
-//line gbmiles.gw:109
+//line gbmiles.gw:217
 )
 
-type cityInfo struct {
-	kk       int64  // 원래 데이터베이스에서의 도시 번호(0..127)
-	lat, lon int64  // 위도, 경도
-	pop      int64  // 인구
-	name     string // |"City Name, ST"|
+//line gbmiles.gw:117
+func Miles(n int64, // number of vertices desired
+	northWeight int64, // coefficient of latitude in the weight function
+	westWeight int64, // coefficient of longitude in the weight function
+	popWeight int64, // coefficient of population in the weight function
+	maxDistance int64, // maximum distance in an edge, if nonzero
+	maxDegree int64, // maximum number of edges per vertex, if nonzero
+	seed int64, // random number seed
+	dir string) (*gbgraph.Graph, error) {
+	return MilesRNG(n, northWeight, westWeight, popWeight,
+		maxDistance, maxDegree, seed, gbflip.New(seed), dir)
 }
 
-//line gbmiles.gw:221
-func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
-	northWeight, westWeight, popWeight int64) error {
-	for k := int64(maxN - 1); k >= 0; k-- {
-
-//line gbmiles.gw:234
-		p := &nodes[k]
-		p.Data.kk = k
-		if k > 0 {
-			p.Link = &nodes[k-1]
-		}
-		p.Data.name = f.String('[')
-		if f.Char() != '[' {
-			return gbgraph.SyntaxError // \.{miles.dat}과 어긋났다
-		}
-		p.Data.lat = f.Number(10)
-		if p.Data.lat < minLat || p.Data.lat > maxLat || f.Char() != ',' {
-			return gbgraph.SyntaxError + 1 // 위도 자료가 망가졌다
-		}
-		p.Data.lon = f.Number(10)
-		if p.Data.lon < minLon || p.Data.lon > maxLon || f.Char() != ']' {
-			return gbgraph.SyntaxError + 2 // 경도 자료가 망가졌다
-		}
-		p.Data.pop = f.Number(10)
-		if p.Data.pop < minPop || p.Data.pop > maxPop {
-			return gbgraph.SyntaxError + 3 // 인구 자료가 망가졌다
-		}
-		p.Key = northWeight*(p.Data.lat-minLat) + westWeight*(p.Data.lon-minLon) +
-			popWeight*(p.Data.pop-minPop) + (1 << 30)
-
-//line gbmiles.gw:265
-		for j := k + 1; j < maxN; j++ {
-			if f.Char() != ' ' {
-				f.NextLine()
-			}
-			dd := f.Number(10)
-			dist[maxN*j+k] = dd
-			dist[maxN*k+j] = dd
-		}
-
-//line gbmiles.gw:258
-		f.NextLine()
-
-//line gbmiles.gw:225
-	}
-	return nil
-}
-
-// |MilesRNG|는 |Miles|와 같되 난수 생성기 |rng|를 직접 받는다.
-//
-//line gbmiles.gw:124
-//line gbmiles.gw:125
+//line gbmiles.gw:137
 func MilesRNG(n, northWeight, westWeight, popWeight, maxDistance, maxDegree, seed int64,
 	rng *gbflip.RNG, dir string) (*gbgraph.Graph, error) {
 	g, _, err := MilesRNGDist(n, northWeight, westWeight, popWeight,
@@ -91,147 +54,187 @@ func MilesRNG(n, northWeight, westWeight, popWeight, maxDistance, maxDegree, see
 	return g, err
 }
 
-// |MaxN|은 도시의 최대 수(거리 행렬의 변)다.
-//
-//line gbmiles.gw:138
-//line gbmiles.gw:139
-const MaxN = maxN
-
+//line gbmiles.gw:161
 func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree, seed int64,
 	rng *gbflip.RNG, dir string) (*gbgraph.Graph, []int64, error) {
 
-//line gbmiles.gw:162
-	if n == 0 || n > maxN {
-		n = maxN
+//line gbmiles.gw:173
+	if n == 0 || n > MaxN {
+		n = MaxN
 	}
 	if maxDegree == 0 || maxDegree >= n {
 		maxDegree = n - 1
 	}
 	if northWeight > 100000 || westWeight > 100000 || popWeight > 100 ||
 		northWeight < -100000 || westWeight < -100000 || popWeight < -100 {
-		return nil, nil, gbgraph.BadSpecs // 무게 하나의 크기가 너무 크다
+		return nil, nil, gbgraph.BadSpecs // the magnitude of at least one weight is too big
 	}
 
-//line gbmiles.gw:144
+//line gbmiles.gw:164
+
+//line gbmiles.gw:185
 	g := gbgraph.NewGraph(n)
 	g.ID = fmt.Sprintf("miles(%d,%d,%d,%d,%d,%d,%d)",
 		n, northWeight, westWeight, popWeight, maxDistance, maxDegree, seed)
 	g.UtilTypes = "ZZIIIIZZZZZZZZ"
-	nodes := make([]gbsort.Node[cityInfo], maxN)
-	dist := make([]int64, maxN*maxN)
 
-//line gbmiles.gw:204
+//line gbmiles.gw:165
+
+//line gbmiles.gw:254
+	nodes := make([]gbsort.Node[cityInfo], MaxN) // array of nodes holding city info
+	dist := make([]int64, MaxN*MaxN)             // array of distances
 	f, err := gbio.Open(filepath.Join(dir, "miles.dat"))
 	if err != nil {
 		return nil, nil, gbgraph.EarlyDataFault
+		// couldn't open |"miles.dat"| using GraphBase conventions
+		//
+//line gbmiles.gw:259
+//line gbmiles.gw:260
 	}
 	err = readCities(f, nodes, dist, northWeight, westWeight, popWeight)
 	if cerr := f.Close(); err == nil && cerr != nil {
-		err = gbgraph.LateDataFault
+		err = gbgraph.LateDataFault // something's wrong with |"miles.dat"|
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 
-//line gbmiles.gw:151
+//line gbmiles.gw:166
 
-//line gbmiles.gw:279
-	sorted := gbsort.LinkSort(&nodes[maxN-1], rng)
-	var filled int64
+//line gbmiles.gw:335
+	sorted := gbsort.LinkSort(&nodes[MaxN-1], rng)
+	var filled int64 // the number of vertices already filled
 	for j := 127; j >= 0; j-- {
-		for p := sorted[j]; p != nil; p = p.Link {
+		for p := sorted[j]; p != nil; p = p.Link { // the current node being considered
 			if filled < n {
 
-//line gbmiles.gw:297
+//line gbmiles.gw:365
 				v := &g.Vertices[filled]
-				v.X.I = maxLon - p.Data.lon // |x| 좌표는 경도의 여값
+				v.X.I = maxLon - p.Data.lon // |x| coordinate is complement of longitude
 				y := p.Data.lat - minLat
-				v.Y.I = y + (y >> 1) // |y| 좌표는 위도의 1.5배
+				v.Y.I = y + (y >> 1) // |y| coordinate is 1.5 times latitude
 				v.Z.I = p.Data.kk
 				v.W.I = p.Data.pop
 				v.Name = p.Data.name
 
-//line gbmiles.gw:285
+//line gbmiles.gw:341
 				filled++
 			} else {
-				p.Data.pop = 0 // 이 도시는 안 쓴다
+				p.Data.pop = 0 // this city is not being used
 			}
 		}
 	}
 
-//line gbmiles.gw:152
-	origDist := append([]int64(nil), dist...) // 가지치기로 바뀌기 전의 스냅샷
+//line gbmiles.gw:167
+	origDist := append([]int64(nil), dist...) // the distances, all positive
 
-//line gbmiles.gw:324
+//line gbmiles.gw:381
 	if maxDistance > 0 || maxDegree > 0 {
 
-//line gbmiles.gw:343
-		pruneDeg := maxDegree
-		if pruneDeg == 0 {
-			pruneDeg = maxN
+//line gbmiles.gw:397
+		if maxDegree == 0 {
+			maxDegree = MaxN
 		}
-		pruneDist := maxDistance
-		if pruneDist == 0 {
-			pruneDist = 30000
+		if maxDistance == 0 {
+			maxDistance = 30000
 		}
-		for i := int64(0); i < maxN; i++ {
+		for i := range nodes {
 			p := &nodes[i]
-			if p.Data.pop != 0 {
-
-//line gbmiles.gw:366
+			if p.Data.pop != 0 { // this city not deleted
 				k := p.Data.kk
-				var s *gbsort.Node[cityInfo]
-				for jj := int64(0); jj < maxN; jj++ {
-					q := &nodes[jj]
-					if q.Data.pop == 0 || q == p {
-						continue
-					}
-					dd := dist[maxN*k+q.Data.kk] // |p|에서 |q|까지의 거리
-					if dd > pruneDist {
-						dist[maxN*k+q.Data.kk] = -dd
-					} else {
-						q.Key = pruneDist - dd
-						q.Link = s
-						s = q
+
+//line gbmiles.gw:417
+				var s *gbsort.Node[cityInfo] // list of nodes containing edges from city |k|
+				for ii := range nodes {
+					q := &nodes[ii]
+					if q.Data.pop != 0 && q != p { // another city not deleted
+						j := dist[MaxN*k+q.Data.kk] // distance from |p| to |q|
+						if j > maxDistance {
+							dist[MaxN*k+q.Data.kk] = -j
+						} else {
+							q.Key = maxDistance - j
+							q.Link = s
+							s = q
+						}
 					}
 				}
 				sorted := gbsort.LinkSort(s, rng)
-				var cnt int64
+				// now all the surviving edges from |p| are in the list |sorted[0]|
+				j := int64(0) // |j| counts how many edges have been accepted
 				for q := sorted[0]; q != nil; q = q.Link {
-					cnt++
-					if cnt > pruneDeg {
-						dist[maxN*k+q.Data.kk] = -dist[maxN*k+q.Data.kk]
+					j++
+					if j > maxDegree {
+						dist[MaxN*k+q.Data.kk] = -dist[MaxN*k+q.Data.kk]
 					}
 				}
 
-//line gbmiles.gw:355
+//line gbmiles.gw:408
 			}
 		}
 
-//line gbmiles.gw:326
+//line gbmiles.gw:383
 	}
-	for ui := int64(0); ui < n; ui++ {
-		u := &g.Vertices[ui]
+	for i := int64(0); i < n; i++ {
+		u := &g.Vertices[i]
 		j := u.Z.I
-		for vi := ui + 1; vi < n; vi++ {
-			v := &g.Vertices[vi]
+		for ii := i + 1; ii < n; ii++ {
+			v := &g.Vertices[ii]
 			k := v.Z.I
-			if dist[maxN*j+k] > 0 && dist[maxN*k+j] > 0 {
-				g.NewEdge(u, v, dist[maxN*j+k])
+			if dist[MaxN*j+k] > 0 && dist[MaxN*k+j] > 0 {
+				g.NewEdge(u, v, dist[MaxN*j+k])
 			}
 		}
 	}
 
-//line gbmiles.gw:154
+//line gbmiles.gw:169
 	return g, origDist, nil
 }
 
-// |Miles|는 씨앗 |seed|로 난수 스트림을 열어 도시 그래프를 짓는다.
-//
-//line gbmiles.gw:87
-//line gbmiles.gw:88
-func Miles(n, northWeight, westWeight, popWeight,
-	maxDistance, maxDegree, seed int64, dir string) (*gbgraph.Graph, error) {
-	return MilesRNG(n, northWeight, westWeight, popWeight,
-		maxDistance, maxDegree, seed, gbflip.New(seed), dir)
+//line gbmiles.gw:274
+func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
+	northWeight, westWeight, popWeight int64) error {
+	for k := int64(MaxN - 1); k >= 0; k-- {
+
+//line gbmiles.gw:286
+		p := &nodes[k]
+		p.Data.kk = k
+		if k > 0 {
+			p.Link = &nodes[k-1]
+		}
+		p.Data.name = f.String('[')
+		if f.Char() != '[' {
+			return gbgraph.SyntaxError // out of sync in \.{miles.dat}
+		}
+		p.Data.lat = f.Number(10)
+		if p.Data.lat < minLat || p.Data.lat > maxLat || f.Char() != ',' {
+			return gbgraph.SyntaxError + 1 // latitude data was clobbered
+		}
+		p.Data.lon = f.Number(10)
+		if p.Data.lon < minLon || p.Data.lon > maxLon || f.Char() != ']' {
+			return gbgraph.SyntaxError + 2 // longitude data was clobbered
+		}
+		p.Data.pop = f.Number(10)
+		if p.Data.pop < minPop || p.Data.pop > maxPop {
+			return gbgraph.SyntaxError + 3 // population data was clobbered
+		}
+		p.Key = northWeight*(p.Data.lat-minLat) +
+			westWeight*(p.Data.lon-minLon) +
+			popWeight*(p.Data.pop-minPop) + 0x40000000
+
+//line gbmiles.gw:316
+		for j := k + 1; j < MaxN; j++ {
+			if f.Char() != ' ' {
+				f.NextLine()
+			}
+			d := f.Number(10)
+			dist[MaxN*j+k] = d
+			dist[MaxN*k+j] = d
+		}
+
+//line gbmiles.gw:311
+		f.NextLine()
+
+//line gbmiles.gw:278
+	}
+	return nil
 }

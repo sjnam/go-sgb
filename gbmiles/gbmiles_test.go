@@ -1,4 +1,4 @@
-//line gbmiles.gw:396
+//line gbmiles.gw:446
 package gbmiles
 
 import (
@@ -9,19 +9,18 @@ import (
 
 const dataDir = "../data"
 
-//line gbmiles.gw:417
 func TestPopulationOrder(t *testing.T) {
 	g, err := Miles(100, 0, 0, 1, 0, 0, 0, dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.ID != "miles(100,0,0,1,0,99,0)" {
+	if g.ID != "miles(100,0,0,1,0,99,0)" { // notice that |maxDegree| has been changed
 		t.Errorf("ID = %q", g.ID)
 	}
 	if g.UtilTypes != "ZZIIIIZZZZZZZZ" {
 		t.Errorf("UtilTypes = %q", g.UtilTypes)
 	}
-	want := []struct {
+	for i, w := range []struct {
 		name string
 		pop  int64
 	}{
@@ -29,71 +28,80 @@ func TestPopulationOrder(t *testing.T) {
 		{"San Antonio, TX", 786023},
 		{"San Francisco, CA", 678974},
 		{"Washington, DC", 638432},
-	}
-	for i, w := range want {
-		if g.Vertices[i].Name != w.name || g.Vertices[i].W.I != w.pop {
-			t.Errorf("정점 %d = %q(%d), 원함 %q(%d)",
-				i, g.Vertices[i].Name, g.Vertices[i].W.I, w.name, w.pop)
+	} {
+		if v := &g.Vertices[i]; v.Name != w.name || v.W.I != w.pop {
+			t.Errorf("Vertex %d is %s (%d), not %s (%d)", i, v.Name, v.W.I, w.name, w.pop)
 		}
 	}
 }
 
-//line gbmiles.gw:449
-func TestCompleteGraph(t *testing.T) {
+//line gbmiles.gw:486
+func completeGraph(t *testing.T) *gbgraph.Graph {
 	g, err := Miles(0, 0, 0, 0, 0, 0, 0, dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return g
+}
+
+func TestCompleteGraph(t *testing.T) {
+	g := completeGraph(t)
 	if g.N != 128 {
-		t.Fatalf("정점 수 = %d, 원함 128", g.N)
+		t.Fatalf("%d vertices, not 128", g.N)
 	}
 	if g.M != 2*8128 {
-		t.Errorf("호 수 = %d, 원함 %d", g.M, 2*8128)
+		t.Errorf("%d arcs, not %d", g.M, 2*8128)
 	}
 	for v := range g.AllVertices() {
 		for a := range v.AllArcs() {
 			if a.Len <= 0 {
-				t.Fatalf("간선 길이 = %d", a.Len)
+				t.Fatalf("The length of an arc is %d", a.Len)
 			}
 			if a.Len != a.Partner.Len {
-				t.Fatalf("짝 호 길이가 다름: %d != %d", a.Len, a.Partner.Len)
+				t.Fatalf("The arcs of an edge have lengths %d and %d", a.Len, a.Partner.Len)
 			}
 		}
 	}
 }
 
-//line gbmiles.gw:476
-func vertexNamed(g *gbgraph.Graph, name string) *gbgraph.Vertex {
-	for v := range g.AllVertices() {
-		if v.Name == name {
-			return v
-		}
-	}
-	return nil
-}
-
+//line gbmiles.gw:517
 func TestKnownDistance(t *testing.T) {
-	g, err := Miles(0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := vertexNamed(g, "Worcester, MA")
-	y := vertexNamed(g, "Youngstown, OH")
-	if w == nil || y == nil {
-		t.Fatal("Worcester나 Youngstown을 찾지 못함")
-	}
-	for a := range w.AllArcs() {
-		if a.Tip == y {
-			if a.Len != 604 {
-				t.Errorf("Worcester-Youngstown = %d, 원함 604", a.Len)
+	g := completeGraph(t)
+	for v := range g.AllVertices() {
+		for a := range v.AllArcs() {
+			if v.Name == "Worcester, MA" && a.Tip.Name == "Youngstown, OH" {
+				if a.Len != 604 {
+					t.Errorf("From Worcester to Youngstown it is %d miles, not 604", a.Len)
+				}
+				return
 			}
-			return
 		}
 	}
-	t.Error("Worcester-Youngstown 간선이 없다")
+	t.Error("There's no edge between Worcester and Youngstown")
 }
 
-//line gbmiles.gw:511
+//line gbmiles.gw:535
+func TestTriangleInequality(t *testing.T) {
+	g := completeGraph(t)
+	var d [MaxN][MaxN]int64 // the distances between vertices
+	for u := range g.N {
+		for a := range g.Vertices[u].AllArcs() {
+			d[u][g.Index(a.Tip)] = a.Len
+		}
+	}
+	for u := range g.N {
+		for v := range g.N {
+			for w := range g.N {
+				if d[u][v]+d[v][w] < d[u][w] {
+					t.Fatalf("It's shorter to go from %s to %s via %s",
+						g.Vertices[u].Name, g.Vertices[w].Name, g.Vertices[v].Name)
+				}
+			}
+		}
+	}
+}
+
+//line gbmiles.gw:559
 func TestMutualNearest(t *testing.T) {
 	g, err := Miles(50, 0, 0, 0, 0, 1, 0, dataDir)
 	if err != nil {
@@ -102,75 +110,38 @@ func TestMutualNearest(t *testing.T) {
 	if g.ID != "miles(50,0,0,0,0,1,0)" {
 		t.Errorf("ID = %q", g.ID)
 	}
-	if g.M/2 >= 50 { // 성긴 그래프: 간선이 정점 수보다 적다
-		t.Errorf("간선 수 = %d, 너무 많다", g.M/2)
+	for v := range g.AllVertices() {
+		if v.Arcs != nil && v.Arcs.Next != nil {
+			t.Errorf("%s has more than one neighbor", v.Name)
+		}
 	}
 	if g.M == 0 {
-		t.Error("간선이 하나도 없다")
+		t.Error("There are no edges at all")
 	}
 }
 
-//line gbmiles.gw:530
+//line gbmiles.gw:581
+func TestCoordinateRanges(t *testing.T) {
+	g := completeGraph(t)
+	minX, maxX, minY, maxY := int64(9999), int64(-1), int64(9999), int64(-1)
+	for v := range g.AllVertices() {
+		minX, maxX = min(minX, v.X.I), max(maxX, v.X.I)
+		minY, maxY = min(minY, v.Y.I), max(maxY, v.Y.I)
+		if v.Z.I < 0 || v.Z.I >= MaxN {
+			t.Errorf("The index number of %s is %d", v.Name, v.Z.I)
+		}
+	}
+	if minX != 0 || maxX != 5132 || minY != 0 || maxY != 3555 {
+		t.Errorf("The coordinates satisfy %d<=x<=%d, %d<=y<=%d", minX, maxX, minY, maxY)
+	}
+}
+
+//line gbmiles.gw:599
 func TestMilesBadSpecs(t *testing.T) {
 	if _, err := Miles(10, 200000, 0, 0, 0, 0, 0, dataDir); err != gbgraph.BadSpecs {
-		t.Errorf("err = %v, 원함 BadSpecs", err)
+		t.Errorf("The error is %v, not BadSpecs", err)
 	}
 	if _, err := Miles(10, 0, 0, 200, 0, 0, 0, dataDir); err != gbgraph.BadSpecs {
-		t.Errorf("err = %v, 원함 BadSpecs", err)
-	}
-}
-
-//line gbmiles.gw:544
-func TestTriangleInequality(t *testing.T) {
-	g, err := Miles(40, 0, 0, 1, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-//line gbmiles.gw:569
-	d := make([][]int64, g.N)
-	for i := range d {
-		d[i] = make([]int64, g.N)
-	}
-	for u := int64(0); u < g.N; u++ {
-		for a := range g.Vertices[u].AllArcs() {
-			d[u][g.Index(a.Tip)] = a.Len
-		}
-	}
-
-//line gbmiles.gw:550
-	for u := int64(0); u < g.N; u++ {
-		for v := int64(0); v < g.N; v++ {
-			for w := int64(0); w < g.N; w++ {
-				if u == v || v == w || u == w {
-					continue
-				}
-				if d[u][v]+d[v][w] < d[u][w] {
-					t.Fatalf("삼각 부등식 위반: %s→%s→%s (%d+%d < %d)",
-						g.Vertices[u].Name, g.Vertices[v].Name, g.Vertices[w].Name,
-						d[u][v], d[v][w], d[u][w])
-				}
-			}
-		}
-	}
-}
-
-//line gbmiles.gw:584
-func TestCoordinateRanges(t *testing.T) {
-	g, err := Miles(0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		if v.X.I < 0 || v.X.I > 5132 {
-			t.Errorf("%s: x = %d, 범위 밖", v.Name, v.X.I)
-		}
-		if v.Y.I < 0 || v.Y.I > 3555 {
-			t.Errorf("%s: y = %d, 범위 밖", v.Name, v.Y.I)
-		}
-		if v.Z.I < 0 || v.Z.I >= maxN {
-			t.Errorf("%s: 도시 번호 = %d, 범위 밖", v.Name, v.Z.I)
-		}
+		t.Errorf("The error is %v, not BadSpecs", err)
 	}
 }

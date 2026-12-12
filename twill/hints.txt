@@ -116,16 +116,18 @@ k § -
 verbose "gb_graph.w" -
 
 == gbmiles
-PlaneMiles - aux:gbplane
 aux_data "gb_graph.w" -
 b § -
 c § -
-gb_flip "gb_flip.w" -
+index_no "gb_miles.w" =Z.I
 m § -
 miles "gb_miles.w" =Miles
 miles_distance "gb_miles.w" -
+people "gb_miles.w" =W.I
 plane_miles "gb_plane.w" =PlaneMiles
 x "gb_graph.w" =X
+x_coord "gb_miles.w" =X.I
+y_coord "gb_miles.w" =Y.I
 z "gb_graph.w" =Z
 
 == gbsave
@@ -277,54 +279,36 @@ sscanf "C" -
 weight "gb_words.w" =U.I
 
 == miles_span
-F_heap "miles_span.w" -
-INF "miles_span.w" -
-KNOWN "miles_span.w" -
-NULL "C" =nil
-arcs "gb_graph.w" =Arcs
-b § -
-backlink § =Y.V
-child § =X.V
-clink § =Z.V
-comp § =Y.V
-csize § =X.I
-dist § =Z.I
+backlink "miles_span.w" =Y.V
+child "miles_span.w" =X.V
+clink "miles_span.w" =Z.V
+comp "miles_span.w" =Y.V
+csize "miles_span.w" =X.I
+dist "miles_span.w" =Z.I
 e § -
-fin "miles_span.w" -
-findex § =X.I
-flag "flag" :package
-from § =A.V
-heapElt § =gv[i].U.V
+findex "miles_span.w" =X.I
+from "miles_span.w" =A.V
+heap_elt "miles_span.w" =gv[i].U.V
 heap_index "miles_span.w" =V.I
-klink § =B.A
-large_list "miles_span.w" =largeList
-lsib § =V.V
+klink "miles_span.w" =B.A
+lsib "miles_span.w" =V.V
 maxDegree - aux:gbmiles
 miles "gb_miles.w" =Miles
-new_roots "miles_span.w" =newRoots
-new_size "miles_span.w" =newSize
 next "gb_graph.w" =Next
 northWeight - aux:gbmiles
-note_edge "miles_span.w" -
 o "miles_span.w" =mems++
-old_size "miles_span.w" =oldSize
 oo "miles_span.w" =mems+=2
 ooo "miles_span.w" =mems+=3
 oooo "miles_span.w" =mems+=4
-parent § =U.V
+parent "miles_span.w" =U.V
 popWeight - aux:gbmiles
-qchild § =A.A
-qcount § =A.I
-qsib § =B.A
-rank "miles_span.w" -
-rank_tag § =X.I
-rsib § =W.V
-tag "miles_span.w" -
-tip "gb_graph.w" =Tip
-tot_len "miles_span.w" =totLen
-vertices "gb_graph.w" =Vertices
+pq "miles_span.w" =U.A
+qchild "miles_span.w" =A.A
+qcount "miles_span.w" =A.I
+qsib "miles_span.w" =B.A
+rank_tag "miles_span.w" =X.I
+rsib "miles_span.w" =W.V
 westWeight - aux:gbmiles
-z "gb_graph.w" =Z
 
 == queen
 panic_code "gb_graph.w" =PanicCode
