@@ -1,103 +1,116 @@
-//line gbroget.gw:254
+//line gbroget.gw:228
 package gbroget
 
 import (
-	"reflect"
+	"slices"
 	"testing"
+
+	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-const dataDir = "../data"
-
-func TestRogetDefault(t *testing.T) {
-	g, err := Roget(0, 0, 0, 0, dataDir)
+//line gbroget.gw:241
+func must(n, minDistance, prob, seed int64) *gbgraph.Graph {
+	g, err := Roget(n, minDistance, prob, seed, "../data")
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	if g.N != maxN {
-		t.Fatalf("N = %d, 원함 %d", g.N, maxN)
-	}
-	if g.UtilTypes[0] != 'I' {
-		t.Errorf("UtilTypes = %q, 첫 자가 I라야 한다", g.UtilTypes)
-	}
+	return g
 }
 
-//line gbroget.gw:284
-func TestRogetSample(t *testing.T) {
-	g, err := Roget(1000, 3, 1009, 1009, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.ID != "roget(1000,3,1009,1009)" {
-		t.Errorf("ID = %q", g.ID)
-	}
-	if g.N != 1000 || g.M != 3573 {
-		t.Fatalf("N=%d M=%d, 원함 N=1000 M=3573", g.N, g.M)
-	}
-	v := &g.Vertices[40]
-	if v.Name != "thought" || v.U.I != 461 {
-		t.Fatalf("정점 40 = %q[%d], 원함 thought[461]", v.Name, v.U.I)
-	}
-	type arc struct {
-		name string
-		cat  int64
-	}
-	var got []arc
-	for a := range v.AllArcs() {
-		got = append(got, arc{a.Tip.Name, a.Tip.U.I})
-	}
-	want := []arc{
-		{"imagination", 527}, {"memory", 517}, {"inquiry", 471},
-		{"inattention", 468}, {"attention", 467},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("정점 40의 호 = %v, 원함 %v", got, want)
-	}
-}
-
-//line gbroget.gw:323
-func TestArcCounts(t *testing.T) {
-	full, err := Roget(0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if full.M != 5075 {
-		t.Errorf("M = %d, 원함 5075", full.M)
-	}
-
-//line gbroget.gw:344
-	var d0, d1, d2, isolated int64
-	for i := int64(0); i < full.N; i++ {
-		v := &full.Vertices[i]
-		if v.Arcs == nil {
-			isolated++
+func category(g *gbgraph.Graph, name string) *gbgraph.Vertex {
+	for v := range g.AllVertices() {
+		if v.Name == name {
+			return v
 		}
-		for a := range v.AllArcs() {
-			switch d := v.U.I - a.Tip.U.I; {
-			case d == 0:
-				d0++
-				if v.Name != "pungency" {
-					t.Errorf("자기 고리가 %q에 있다", v.Name)
-				}
-			case d == 1 || d == -1:
-				d1++
-			case d == 2 || d == -2:
-				d2++
+	}
+	return nil
+}
+
+func references(v *gbgraph.Vertex) (list []int64) {
+	for a := range v.AllArcs() {
+		list = append(list, a.Tip.U.I)
+	}
+	slices.Sort(list)
+	return
+}
+
+//line gbroget.gw:267
+func TestAscent(t *testing.T) {
+	g := must(0, 0, 0, 0)
+	if g.N != 1022 || g.ID != "roget(1022,0,0,0)" {
+		t.Errorf("%s has %d vertices", g.ID, g.N)
+	}
+	v := category(g, "ascent")
+	if v.U.I != 312 || !slices.Equal(references(v), []int64{224, 313, 316}) {
+		t.Errorf("category %d is related to %v", v.U.I, references(v))
+	}
+	for _, d := range []int64{2, 3} {
+		v = category(must(0, d, 0, 0), "ascent")
+		if !slices.Equal(references(v), []int64{224, 316}) {
+			t.Errorf("category 312 is related to %v when the minimum distance is %d",
+				references(v), d)
+		}
+	}
+}
+
+//line gbroget.gw:291
+func TestDistances(t *testing.T) {
+	g := must(0, 0, 0, 0)
+	count := make(map[int64]int64)
+	silent := 0
+	for v := range g.AllVertices() {
+		if v.Arcs == nil {
+			silent++
+		}
+		for _, j := range references(v) {
+			count[max(j-v.U.I, v.U.I-j)]++
+		}
+	}
+	if g.M != 5075 || count[0] != 1 || count[1] != 887 || count[2] != 364 || silent != 25 {
+		t.Errorf("of %d arcs, %d+%d+%d are short; %d categories have none",
+			g.M, count[0], count[1], count[2], silent)
+	}
+	if v := category(g, "pungency"); !slices.Contains(references(v), v.U.I) {
+		t.Error("pungency doesn't refer to itself")
+	}
+	if h := must(0, 3, 0, 0); h.M != 5075-1-887-364 {
+		t.Errorf("%s has %d arcs", h.ID, h.M)
+	}
+}
+
+//line gbroget.gw:318
+func TestProbability(t *testing.T) {
+	g, h := must(1000, 3, 0, 50), must(1000, 3, 32768, 50)
+	for i := range g.Vertices[:1000] {
+		u, v := &g.Vertices[i], &h.Vertices[i]
+		if u.Name != v.Name || u.U.I != v.U.I {
+			t.Errorf("vertex %d is either %s or %s", i, u.Name, v.Name)
+		}
+		all := references(u)
+		for _, j := range references(v) {
+			if !slices.Contains(all, j) {
+				t.Errorf("%s doesn't refer to category %d", v.Name, j)
 			}
 		}
 	}
-	if d0 != 1 || d1 != 887 || d2 != 364 {
-		t.Errorf("거리 0·1·2인 호 = %d·%d·%d, 원함 1·887·364", d0, d1, d2)
+	if h.M < g.M*2/5 || h.M > g.M*3/5 {
+		t.Errorf("%d of %d arcs survived", h.M, g.M)
 	}
-	if isolated != 25 {
-		t.Errorf("호가 없는 범주 = %d, 원함 25", isolated)
-	}
+}
 
-//line gbroget.gw:332
-	far, err := Roget(0, 3, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbroget.gw:342
+func TestThought(t *testing.T) {
+	g := must(1000, 3, 1009, 1009)
+	v := &g.Vertices[40]
+	if g.M != 3573 || v.Name != "thought" || v.U.I != 461 {
+		t.Errorf("%s has %d arcs, and vertex 40 is %s", g.ID, g.M, v.Name)
 	}
-	if far.M != 5075-1252 {
-		t.Errorf("minDistance=3일 때 M = %d, 원함 %d", far.M, 5075-1252)
+	var tips []string
+	for a := range v.AllArcs() {
+		tips = append(tips, a.Tip.Name)
+	}
+	if !slices.Equal(tips, []string{"imagination", "memory", "inquiry",
+		"inattention", "attention"}) {
+		t.Errorf("thought leads to %v", tips)
 	}
 }

@@ -188,13 +188,8 @@ random_graph "gb_rand.w" =RandomGraph
 s § -
 
 == gbroget
-Next - aux:gbflip
-alloc_fault "gb_graph.w" =AllocFault
-calloc "C" -
 cat_no § =U.I
 gb_string "gb_io.w" =String
-roget "gb_roget.w" =Roget
-u "gb_graph.w" =U
 
 == gblisa
 area "gb_lisa.w" -
@@ -332,14 +327,11 @@ untagged § =X.A
 valid § =V.V
 
 == roget_components
-arcFrom § =X.V
-arc_from "roget_components.w" =X.V
-arcs "gb_graph.w" =Arcs
+arc_from § =X.V
 cat_no "gb_roget.w" =U.I
 link § =W.V
 parent § =Y.V
 rank § =Z.I
-roget "gb_roget.w" =Roget
 untagged § =X.A
 
 == assign_lisa
