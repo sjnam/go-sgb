@@ -1,55 +1,59 @@
-//line gbplane.gw:45
+//line gbplane.gw:64
 package gbplane
 
 import (
 	"fmt"
 	"strconv"
 
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbmiles"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbmiles" // and we might use {\sc GB\_\,MILES} for mileage data
 )
 
-const (
-	infty    = 0x10000000 // ``무한'' 길이, $2^{28}$
-	maxCoord = 16384      // 좌표의 상한, $2^{14}$
-)
+//line gbplane.gw:53
+const Infty = 0x10000000 // ``infinite'' length
 
-//line gbplane.gw:234
-func boolInt(b bool) int64 {
-	if b {
-		return 1
-	}
-	return 0
+//line gbplane.gw:511
+type arc struct {
+	vert *gbgraph.Vertex // |v|, if this arc goes from |u| to |v|
+	next *arc            // the arc from |v| that shares a triangle with this one
+	inst *node           // instruction to change when the triangle is modified
+	mate *arc            // the arc from |v| to |u|
 }
 
-//line gbplane.gw:242
+//line gbplane.gw:552
+type node struct {
+	u   *gbgraph.Vertex // first vertex, or |nil| if this is a terminal node
+	v   *gbgraph.Vertex // second vertex
+	l   *node           // go here if |w| lies to the left of $uv$
+	r   *node           // go here if |w| lies to the right of $uv$
+	tri *arc            // pointer to the triangle corresponding to a terminal node
+}
+
+//line gbplane.gw:269
 func intSqrt(x int64) int64 {
 	if x <= 0 {
 		return 0
 	}
-	var y, m, k int64
-	q := int64(2)
-	for k, m = 25, 0x20000000; x < m; k, m = k-1, m>>2 {
+	var y, q int64 = 0, 2
+	k, m := 25, int64(0x20000000)
+	for x < m {
+		k, m = k-1, m>>2 // find the range
 	}
 	if x >= m+m {
 		y = 1
-	} else {
-		y = 0
 	}
-	for {
+	for k > 0 {
 
-//line gbplane.gw:265
+//line gbplane.gw:289
+		y += y
 		if x&m != 0 {
-			y += y + 1
-		} else {
-			y += y
+			y++
 		}
 		m >>= 1
+		y += y - q
 		if x&m != 0 {
-			y += y - q + 1
-		} else {
-			y += y - q
+			y++
 		}
 		q += q
 		if y > q {
@@ -62,119 +66,44 @@ func intSqrt(x int64) int64 {
 		m >>= 1
 		k--
 
-//line gbplane.gw:257
-		if k == 0 {
-			break
-		}
+//line gbplane.gw:283
 	}
 	return q >> 1
 }
 
-//line gbplane.gw:293
-func signTest(x1, x2, x3, y1, y2, y3 int64) int64 {
-	var s1, s2, s3 int64
-	var a, b, c int64
+//line gbplane.gw:329
+func signTest(x1, x2, x3, y1, y2, y3 int64) int64 { return x1*y1 + x2*y2 + x3*y3 }
 
-//line gbplane.gw:303
-	if x1 == 0 || y1 == 0 {
-		s1 = 0
-	} else if x1 > 0 {
-		s1 = 1
-	} else {
-		x1, s1 = -x1, -1
-	}
-	if x2 == 0 || y2 == 0 {
-		s2 = 0
-	} else if x2 > 0 {
-		s2 = 1
-	} else {
-		x2, s2 = -x2, -1
-	}
-	if x3 == 0 || y3 == 0 {
-		s3 = 0
-	} else if x3 > 0 {
-		s3 = 1
-	} else {
-		x3, s3 = -x3, -1
-	}
-
-//line gbplane.gw:297
-
-//line gbplane.gw:328
-	if (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0) {
-		return s1 + s2 + s3
-	}
-	if s3 == 0 || s3 == s1 {
-		s2, s3 = s3, s2
-		x2, x3 = x3, x2
-		y2, y3 = y3, y2
-	} else if s3 == s2 {
-		s1, s3 = s3, s1
-		x1, x3 = x3, x1
-		y1, y3 = y3, y1
-	}
-
-//line gbplane.gw:298
-
-//line gbplane.gw:345
-	{
-		var lx, rx, ly, ry int64
-		lx, rx = x1/0x4000, x1%0x4000 // 아래 14비트를 떼낸다
-		ly, ry = y1/0x4000, y1%0x4000
-		a, b, c = lx*ly, lx*ry+ly*rx, rx*ry
-		lx, rx = x2/0x4000, x2%0x4000
-		ly, ry = y2/0x4000, y2%0x4000
-		a, b, c = a+lx*ly, b+lx*ry+ly*rx, c+rx*ry
-		lx, rx = x3/0x4000, x3%0x4000
-		ly, ry = y3/0x4000, y3%0x4000
-		a, b, c = a-lx*ly, b-lx*ry-ly*rx, c-rx*ry
-	}
-
-//line gbplane.gw:299
-
-//line gbplane.gw:362
-	if a != 0 {
-		if a < 0 {
-			a, b, c, s3 = -a, -b, -c, -s3
-		}
-		cZero := false
-		for c < 0 {
-			a--
-			c += 0x10000000
-			if a == 0 {
-				cZero = true
-				break
-			}
-		}
-		if !cZero {
-			if b >= 0 {
-				return -s3 // |a>0 && b>=0 && c>=0|이면 답은 분명하다
-			}
-			b = -b
-			a -= b / 0x4000
-			if a > 0 {
-				return -s3
-			}
-			if a <= -2 {
-				return s3
-			}
-			return -s3 * ((a*0x4000-b%0x4000)*0x4000 + c)
-		}
-	}
-	if b >= 0x8000 {
-		return -s3
-	}
-	if b <= -0x8000 {
-		return s3
-	}
-	return -s3 * (b*0x4000 + c)
-
-//line gbplane.gw:300
+//line gbplane.gw:459
+func ff(t, u, v, w *gbgraph.Vertex) int64 {
+	wx, wy := w.X.I, w.Y.I       // $x_w$, $y_w$
+	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
+	ux, uy := u.X.I-wx, u.Y.I-wy // $x_u-x_w$, $y_u-y_w$
+	vx, vy := v.X.I-wx, v.Y.I-wy // $x_v-x_w$, $y_v-y_w$
+	return signTest(ux-tx, vx-ux, tx-vx, vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
 }
 
-//line gbplane.gw:418
+func gg(t, u, v, w *gbgraph.Vertex) int64 {
+	wx, wy := w.X.I, w.Y.I       // $x_w$, $y_w$
+	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
+	ux, uy := u.X.I-wx, u.Y.I-wy // $x_u-x_w$, $y_u-y_w$
+	vx, vy := v.X.I-wx, v.Y.I-wy // $x_v-x_w$, $y_v-y_w$
+	return signTest(uy-ty, vy-uy, ty-vy, vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
+}
+
+func hh(t, u, v, w *gbgraph.Vertex) int64 {
+	return (u.X.I - t.X.I) * (v.Y.I - w.Y.I)
+}
+
+func jj(t, u, v, w *gbgraph.Vertex) int64 {
+	vx, wy := v.X.I, w.Y.I
+	return (u.X.I-vx)*(u.X.I-vx) + (u.Y.I-wy)*(u.Y.I-wy) -
+		(t.X.I-vx)*(t.X.I-vx) - (t.Y.I-wy)*(t.Y.I-wy)
+}
+
+//line gbplane.gw:357
 func ccw(u, v, w *gbgraph.Vertex) bool {
-	wx, wy := w.X.I, w.Y.I
+	wx, wy := w.X.I, w.Y.I // $x_w$, $y_w$
 	det := (u.X.I-wx)*(v.Y.I-wy) - (u.Y.I-wy)*(v.X.I-wx)
 	if det == 0 {
 		det = 1
@@ -187,30 +116,25 @@ func ccw(u, v, w *gbgraph.Vertex) bool {
 		if u.Z.I > v.Z.I {
 			u, v, det = v, u, -det
 		}
-
-//line gbplane.gw:438
-		if u.X.I > v.X.I || (u.X.I == v.X.I && (u.Y.I > v.Y.I ||
-			(u.Y.I == v.Y.I && (w.X.I > u.X.I ||
-				(w.X.I == u.X.I && w.Y.I >= u.Y.I))))) {
+		if u.X.I > v.X.I || (u.X.I == v.X.I && (u.Y.I > v.Y.I || (u.Y.I == v.Y.I &&
+			(w.X.I > u.X.I || (w.X.I == u.X.I && w.Y.I >= u.Y.I))))) {
 			det = -det
 		}
-
-//line gbplane.gw:433
 	}
 	return det > 0
 }
 
-//line gbplane.gw:462
+//line gbplane.gw:396
 func incircle(t, u, v, w *gbgraph.Vertex) bool {
-	wx, wy := w.X.I, w.Y.I
-	tx, ty := t.X.I-wx, t.Y.I-wy
-	ux, uy := u.X.I-wx, u.Y.I-wy
-	vx, vy := v.X.I-wx, v.Y.I-wy
+	wx, wy := w.X.I, w.Y.I       // $x_w$, $y_w$
+	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
+	ux, uy := u.X.I-wx, u.Y.I-wy // $x_u-x_w$, $y_u-y_w$
+	vx, vy := v.X.I-wx, v.Y.I-wy // $x_v-x_w$, $y_v-y_w$
 	det := signTest(tx*uy-ty*ux, ux*vy-uy*vx, vx*ty-vy*tx,
 		vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
 	if det == 0 {
 
-//line gbplane.gw:477
+//line gbplane.gw:411
 		det = 1
 		if t.Z.I > u.Z.I {
 			t, u, det = u, t, -det
@@ -228,18 +152,14 @@ func incircle(t, u, v, w *gbgraph.Vertex) bool {
 			u, v, det = v, u, -det
 		}
 
-//line gbplane.gw:471
+//line gbplane.gw:405
 
-//line gbplane.gw:500
-		for _, dd := range [...]int64{
-			ff(t, u, v, w), gg(t, u, v, w),
-			ff(u, t, w, v), gg(u, t, w, v),
-			ff(v, w, t, u), gg(v, w, t, u),
-			hh(t, u, v, w), jj(t, u, v, w),
-			hh(v, t, u, w), jj(v, t, u, w),
-			jj(t, w, u, v),
-		} {
-			if dd != 0 {
+//line gbplane.gw:446
+		for _, dd := range []int64{
+			ff(t, u, v, w), gg(t, u, v, w), ff(u, t, w, v), gg(u, t, w, v),
+			ff(v, w, t, u), gg(v, w, t, u), hh(t, u, v, w), jj(t, u, v, w),
+			hh(v, t, u, w), jj(v, t, u, w), jj(t, w, u, v)} {
+			if dd != 0 { // the first nonzero value decides
 				if dd < 0 {
 					det = -det
 				}
@@ -247,71 +167,13 @@ func incircle(t, u, v, w *gbgraph.Vertex) bool {
 			}
 		}
 
-//line gbplane.gw:472
+//line gbplane.gw:406
 	}
 	return det > 0
 }
 
-//line gbplane.gw:519
-func ff(t, u, v, w *gbgraph.Vertex) int64 {
-	wx, wy := w.X.I, w.Y.I
-	tx, ty := t.X.I-wx, t.Y.I-wy
-	ux, uy := u.X.I-wx, u.Y.I-wy
-	vx, vy := v.X.I-wx, v.Y.I-wy
-	return signTest(ux-tx, vx-ux, tx-vx, vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
-}
-
-func gg(t, u, v, w *gbgraph.Vertex) int64 {
-	wx, wy := w.X.I, w.Y.I
-	tx, ty := t.X.I-wx, t.Y.I-wy
-	ux, uy := u.X.I-wx, u.Y.I-wy
-	vx, vy := v.X.I-wx, v.Y.I-wy
-	return signTest(uy-ty, vy-uy, ty-vy, vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
-}
-
-func hh(t, u, v, w *gbgraph.Vertex) int64 {
-	return (u.X.I - t.X.I) * (v.Y.I - w.Y.I)
-}
-
-func jj(t, u, v, w *gbgraph.Vertex) int64 {
-	vx, wy := v.X.I, w.Y.I
-	return (u.X.I-vx)*(u.X.I-vx) + (u.Y.I-wy)*(u.Y.I-wy) -
-		(t.X.I-vx)*(t.X.I-vx) - (t.Y.I-wy)*(t.Y.I-wy)
-}
-
-//line gbplane.gw:552
-type darc struct {
-	idx  int             // |arcBlock| 안의 자리; 짝을 찾는 데 쓴다
-	vert *gbgraph.Vertex // 이 호가 가는 정점
-	next *darc           // 같은 삼각형을 공유하는 다음 호
-	inst *bnode          // 삼각형이 바뀔 때 고칠 지시
-}
-
-//line gbplane.gw:567
-type bnode struct {
-	u, v *gbgraph.Vertex // 분기 노드의 두 정점 (|u==nil|이면 끝 노드)
-	l, r *bnode          // |w|가 $uv$의 왼쪽·오른쪽일 때 갈 곳
-	tri  *darc           // 끝 노드: 삼각형의 한 호
-}
-
-//line gbplane.gw:578
-type dtri struct {
-	arcBlock []darc // 모든 호
-	maxIdx   int    // |arcBlock|의 마지막 자리, $6n-7$
-	nextIdx  int    // 아직 안 쓴 첫 호
-	root     bnode  // 삼각형을 찾기 시작하는 뿌리
-}
-
-func (dt *dtri) mate(a *darc) *darc { return &dt.arcBlock[dt.maxIdx-a.idx] }
-
-//line gbplane.gw:586
-func (dt *dtri) off(a *darc, k int) *darc { return &dt.arcBlock[a.idx+k] }
-
-//line gbplane.gw:587
-func (dt *dtri) terminal(a *darc) *bnode { return &bnode{tri: a} }
-
-//line gbplane.gw:593
-func flip(c, d, e *darc, t, tp, tpp, p *gbgraph.Vertex, xp, xpp *bnode) {
+//line gbplane.gw:755
+func flip(c, d, e *arc, tpp, p *gbgraph.Vertex, xp, xpp *node) {
 	ep, cp := e.next, c.next
 	cpp := cp.next
 	e.next, c.next, cpp.next = c, cpp, e
@@ -322,266 +184,272 @@ func flip(c, d, e *darc, t, tp, tpp, p *gbgraph.Vertex, xp, xpp *bnode) {
 	d.vert = tpp
 }
 
-//line gbplane.gw:610
-func Delaunay(g *gbgraph.Graph, f func(u, v *gbgraph.Vertex)) {
+//line gbplane.gw:220
+func Delaunay(g *gbgraph.Graph, // vertices in the plane
+	f func(u, v *gbgraph.Vertex)) { // procedure that absorbs the triangulated edges
 	if g.N < 2 {
-		return // 정점이 둘은 있어야 간선이 있다
+		return // no edges unless there are at least 2 vertices
 	}
-	dt := &dtri{}
-	var a, aa, b, c, d, e *darc
-	var p, q, r, s, t, tp, tpp, u, v *gbgraph.Vertex
-	var x, y, yp, ypp *bnode
 
-//line gbplane.gw:632
-	m := 6*g.N - 6
-	dt.arcBlock = make([]darc, m)
-	for i := range dt.arcBlock {
-		dt.arcBlock[i].idx = i
+//line gbplane.gw:527
+	arcBlock := make([]arc, 6*g.N-6)
+	for i := range arcBlock {
+		arcBlock[i].mate = &arcBlock[len(arcBlock)-1-i]
 	}
-	dt.maxIdx = int(m) - 1
-	u = &g.Vertices[0]
-	v = &g.Vertices[1]
+	nextArc := 0 // the first arc record that hasn't yet been used
 
-//line gbplane.gw:643
-	dt.root.u, dt.root.v = u, v
-	a = &dt.arcBlock[dt.nextIdx]
-	x = dt.terminal(dt.off(a, 1))
-	dt.root.l = x
-	a.vert, a.next, a.inst = v, dt.off(a, 1), x
-	dt.off(a, 1).next, dt.off(a, 1).inst = dt.off(a, 2), x // |(a+1).vert=nil|, 곧 $\infty$
-	dt.off(a, 2).vert, dt.off(a, 2).next, dt.off(a, 2).inst = u, a, x
-	b = dt.mate(a)
-	x = dt.terminal(dt.off(b, -2))
-	dt.root.r = x
-	b.vert, b.next, b.inst = u, dt.off(b, -2), x
-	dt.off(b, -2).next, dt.off(b, -2).inst = dt.off(b, -1), x // |(b-2).vert=nil|
-	dt.off(b, -1).vert, dt.off(b, -1).next, dt.off(b, -1).inst = v, b, x
-	dt.nextIdx += 3
+//line gbplane.gw:580
+	root := new(node) // start here to locate a vertex in its triangle
 
-//line gbplane.gw:619
-	for pi := int64(2); pi < g.N; pi++ {
-		p = &g.Vertices[pi]
+//line gbplane.gw:587
+	u, v := &g.Vertices[0], &g.Vertices[1]
+	uv, vinf, infu := &arcBlock[0], &arcBlock[1], &arcBlock[2]
+	vu, infv, uinf := uv.mate, vinf.mate, infu.mate
+	root.u, root.v = u, v
+	root.l, root.r = &node{tri: vinf}, &node{tri: uinf}
+	uv.vert, uv.next, uv.inst = v, vinf, root.l
+	vinf.next, vinf.inst = infu, root.l
+	infu.vert, infu.next, infu.inst = u, uv, root.l
+	vu.vert, vu.next, vu.inst = u, uinf, root.r
+	uinf.next, uinf.inst = infv, root.r
+	infv.vert, infv.next, infv.inst = v, vu, root.r
+	nextArc += 3
 
-//line gbplane.gw:662
-		x = &dt.root
-		for {
+//line gbplane.gw:609
+	for i := int64(2); i < g.N; i++ {
+		p := &g.Vertices[i]
+
+//line gbplane.gw:620
+		x := root
+		for x.u != nil {
 			if ccw(x.u, x.v, p) {
 				x = x.l
 			} else {
 				x = x.r
 			}
-			if x.u == nil {
-				break // 끝 노드에 이르렀다
-			}
 		}
-		a = x.tri
+		a := x.tri // terminal node points to the arc we want
 
-//line gbplane.gw:622
+//line gbplane.gw:612
 
-//line gbplane.gw:680
-		b = a.next
-		c = b.next
-		q, r, s = a.vert, b.vert, c.vert
+//line gbplane.gw:657
+		b := a.next
+		c := b.next
+		q, r, s := a.vert, b.vert, c.vert
 
-//line gbplane.gw:700
-		na := &dt.arcBlock[dt.nextIdx]
-		yp = dt.terminal(a)
-		ypp = dt.terminal(na)
-		y = dt.terminal(c)
-		c.inst, a.inst, b.inst = y, yp, ypp
-		e = dt.mate(na)
-		a.next, b.next, c.next = e, dt.off(e, -1), dt.off(e, -2)
-		na.vert, na.next, na.inst = q, b, ypp
-		dt.off(na, 1).vert, dt.off(na, 1).next, dt.off(na, 1).inst = r, c, y
-		dt.off(na, 2).vert, dt.off(na, 2).next, dt.off(na, 2).inst = s, a, yp
-		e.vert, dt.off(e, -1).vert, dt.off(e, -2).vert = p, p, p
-		e.next, dt.off(e, -1).next, dt.off(e, -2).next = dt.off(na, 2), na, dt.off(na, 1)
-		e.inst, dt.off(e, -1).inst, dt.off(e, -2).inst = yp, ypp, y
-		dt.nextIdx += 3
+//line gbplane.gw:677
+		pq, pr, ps := &arcBlock[nextArc], &arcBlock[nextArc+1], &arcBlock[nextArc+2]
+		qp, rp, sp := pq.mate, pr.mate, ps.mate
+		nextArc += 3
+		y, yp, ypp := &node{tri: c}, &node{tri: a}, &node{tri: pq}
+		pq.vert, pr.vert, ps.vert = q, r, s
+		qp.vert, rp.vert, sp.vert = p, p, p
+		pr.next, c.next, sp.next = c, sp, pr // $\Delta prs$
+		pr.inst, c.inst, sp.inst = y, y, y
+		ps.next, a.next, qp.next = a, qp, ps // $\Delta psq$
+		ps.inst, a.inst, qp.inst = yp, yp, yp
+		pq.next, b.next, rp.next = b, rp, pq // $\Delta pqr$
+		pq.inst, b.inst, rp.inst = ypp, ypp, ypp
 
-//line gbplane.gw:684
+//line gbplane.gw:661
 		if q == nil {
 
-//line gbplane.gw:720
-			xp := new(bnode)
-			x.u, x.v, x.l = r, p, ypp
-			xp.u, xp.v, xp.l, xp.r = s, p, y, yp
-			x.r = xp
-			aa = dt.mate(a)
-			d = aa.next
-			t = d.vert
+//line gbplane.gw:702
+			xp := &node{u: s, v: p, l: y, r: yp}
+			*x = node{u: r, v: p, l: ypp, r: xp}
+			d := a.mate.next
+			t := d.vert
 			for t != r && ccw(p, s, t) {
-
-//line gbplane.gw:737
-				xpp := dt.terminal(d)
+				xpp := &node{tri: d}
 				xp.r = d.inst
 				xp = d.inst
-				xp.u, xp.v, xp.l, xp.r = t, p, xpp, yp
-				flip(a, aa, d, s, nil, t, p, xpp, yp)
+				*xp = node{u: t, v: p, l: xpp, r: yp}
+				aa := a.mate
+				flip(a, aa, d, t, p, xpp, yp)
 				a = aa.next
-				aa = dt.mate(a)
-				d = aa.next
+				d = a.mate.next
 				s, t = t, d.vert
 				yp.tri = a
-
-//line gbplane.gw:729
 			}
-			xp = dt.terminal(d.next)
-			x = d.inst
-			x.u, x.v, x.l, x.r = s, p, xp, yp
+			xp = &node{tri: d.next}
+			*d.inst = node{u: s, v: p, l: xp, r: yp}
 			d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
-			r = s // 이 |r| 값은 뒤따르는 탐색 단계를 줄여 준다
+			r = s // this value of |r| shortens the exploration step that follows
 
-//line gbplane.gw:686
+//line gbplane.gw:663
 		} else {
-			x.u, x.v = r, p
-			xp := new(bnode)
-			xp.u, xp.v, xp.l, xp.r = q, p, yp, ypp // 지시 $x''$
-			x.l = xp
-			xp = new(bnode)
-			xp.u, xp.v, xp.l, xp.r = s, p, y, yp // 지시 $x'$
-			x.r = xp
+			*x = node{u: r, v: p,
+				l: &node{u: q, v: p, l: yp, r: ypp}, // instruction $x''$ above
+				r: &node{u: s, v: p, l: y, r: yp}}   // instruction $x'$ above
 		}
 
-//line gbplane.gw:623
+//line gbplane.gw:613
 
-//line gbplane.gw:752
+//line gbplane.gw:729
 		for {
-			d = dt.mate(c)
-			e = d.next
-			t, tp, tpp = d.vert, c.vert, e.vert
-			if tpp != nil && incircle(tpp, tp, t, p) {
-
-//line gbplane.gw:768
-				xp := dt.terminal(e)
-				xpp := dt.terminal(d)
-				x = c.inst
-				x.u, x.v, x.l, x.r = tpp, p, xp, xpp
-				x = d.inst
-				x.u, x.v, x.l, x.r = tpp, p, xp, xpp
-				flip(c, d, e, t, tp, tpp, p, xp, xpp)
-
-//line gbplane.gw:758
+			d := c.mate
+			e := d.next
+			t, tp, tpp := d.vert, c.vert, e.vert
+			if tpp != nil && incircle(tpp, tp, t, p) { // triangle $tt''t'$ no longer Delaunay
+				xp, xpp := &node{tri: e}, &node{tri: d}
+				*c.inst = node{u: tpp, v: p, l: xp, r: xpp}
+				*d.inst = node{u: tpp, v: p, l: xp, r: xpp}
+				flip(c, d, e, tpp, p, xp, xpp)
 				c = e
 			} else if tp == r {
 				break
 			} else {
-				aa = dt.mate(c.next)
-				c = aa.next
+				c = c.next.mate.next
 			}
 		}
 
-//line gbplane.gw:624
+//line gbplane.gw:614
 	}
 
-//line gbplane.gw:780
-	for i := 0; i < dt.nextIdx; i++ {
-		ai := &dt.arcBlock[i]
-		f(ai.vert, dt.mate(ai).vert)
+//line gbplane.gw:226
+
+//line gbplane.gw:534
+	for i := range nextArc {
+		f(arcBlock[i].vert, arcBlock[i].mate.vert)
 	}
 
-//line gbplane.gw:626
+//line gbplane.gw:227
 }
 
-//line gbplane.gw:70
-func Plane(n, xRange, yRange int64, extend bool, prob, seed int64) (*gbgraph.Graph, error) {
+//line gbplane.gw:83
+func Plane(n int64, // number of vertices desired
+	xRange, yRange int64, // upper bounds on rectangular coordinates
+	extend bool, // should a point at infinity be included?
+	prob int64, // probability of rejecting a Delaunay edge
+	seed int64) (*gbgraph.Graph, error) { // random number seed
 	rng := gbflip.New(seed)
-	if xRange > maxCoord || yRange > maxCoord {
-		return nil, gbgraph.BadSpecs // 범위가 너무 크다
+	if xRange < 0 || yRange < 0 || xRange > 16384 || yRange > 16384 {
+		return nil, gbgraph.BadSpecs // range too large
 	}
 	if n < 2 {
-		return nil, gbgraph.VeryBadSpecs // |n|이 너무 작다
+		return nil, gbgraph.VeryBadSpecs // don't make |n| so small, you fool
 	}
 	if xRange == 0 {
-		xRange = maxCoord
+		xRange = 16384 // default
 	}
 	if yRange == 0 {
-		yRange = maxCoord
+		yRange = 16384 // default
 	}
 
-//line gbplane.gw:98
-	g := gbgraph.NewGraph(n)
-	g.ID = fmt.Sprintf("plane(%d,%d,%d,%d,%d,%d)",
-		n, xRange, yRange, boolInt(extend), prob, seed)
-	g.UtilTypes = "ZZZIIIZZZZZZZZ"
-	for k := int64(0); k < n; k++ {
-		v := &g.Vertices[k]
+//line gbplane.gw:123
+	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Plane|
+
+//line gbplane.gw:140
+	ext := 0                      // the value of |extend|, as it appears in the |ID|
+	var infVertex *gbgraph.Vertex // pointer to the vertex $\infty$, or |nil|
+	if extend {
+		ext = 1
+		newGraph.AllocVertex("")
+		infVertex = &newGraph.Vertices[newGraph.N]
+		infVertex.Name = "INF"
+		infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
+	}
+
+//line gbplane.gw:125
+	newGraph.ID = fmt.Sprintf("plane(%d,%d,%d,%d,%d,%d)", n, xRange, yRange, ext, prob, seed)
+	newGraph.UtilTypes = "ZZZIIIZZZZZZZZ"
+	for k := range n {
+		v := &newGraph.Vertices[k]
 		v.X.I = rng.Unif(xRange)
 		v.Y.I = rng.Unif(yRange)
-		v.Z.I = (rng.Next()/n)*n + k
+		v.Z.I = rng.Next()/n*n + k
 		v.Name = strconv.FormatInt(k, 10)
 	}
-	var infVertex *gbgraph.Vertex
-	if extend {
-		infVertex = &g.Vertices[n]
-		infVertex.Name = "INF"
-		infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
-	}
 
-//line gbplane.gw:85
+//line gbplane.gw:102
 
-//line gbplane.gw:121
-	newEuclidEdge := func(u, v *gbgraph.Vertex) {
-		if (rng.Next() >> 15) >= prob {
-			if u != nil {
-				if v != nil {
-					dx := u.X.I - v.X.I
-					dy := u.Y.I - v.Y.I
-					g.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
-				} else if infVertex != nil {
-					g.NewEdge(u, infVertex, infty)
-				}
-			} else if infVertex != nil {
-				g.NewEdge(infVertex, v, infty)
-			}
+//line gbplane.gw:234
+	Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
+		if rng.Next()>>15 < prob {
+			return
 		}
-	}
-	Delaunay(g, newEuclidEdge)
+		if u != nil && v != nil {
+			dx, dy := u.X.I-v.X.I, u.Y.I-v.Y.I
+			newGraph.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
+		} else if extend {
 
-//line gbplane.gw:86
+//line gbplane.gw:247
+			if u == nil {
+				newGraph.NewEdge(infVertex, v, Infty)
+			} else {
+				newGraph.NewEdge(u, infVertex, Infty)
+			}
+
+//line gbplane.gw:243
+		}
+	})
+
+//line gbplane.gw:103
 	if extend {
-		g.N++ // ``무한'' 정점을 정식 정점으로 만든다
+		newGraph.N++ // make the ``infinite'' vertex legitimate
 	}
-	return g, nil
+	return newGraph, nil
 }
 
-//line gbplane.gw:802
-func PlaneMiles(n, northWeight, westWeight, popWeight int64, extend bool,
-	prob, seed int64, dir string) (*gbgraph.Graph, error) {
+//line gbplane.gw:806
+func PlaneMiles(n int64, // number of vertices desired
+	northWeight int64, // coefficient of latitude in the weight function
+	westWeight int64, // coefficient of longitude in the weight function
+	popWeight int64, // coefficient of population in the weight function
+	extend bool, // should a point at infinity be included?
+	prob int64, // probability of rejecting a Delaunay edge
+	seed int64, // random number seed
+	dir string) (*gbgraph.Graph, error) {
 	rng := gbflip.New(seed)
-	g, dist, err := gbmiles.MilesRNGDist(
-		n, northWeight, westWeight, popWeight, 1, 0, seed, rng, dir)
-	if err != nil {
-		return nil, err // |MilesRNGDist|가 이미 사정을 알렸다
-	}
-	g.ID = fmt.Sprintf("plane_miles(%d,%d,%d,%d,%d,%d,%d)",
-		n, northWeight, westWeight, popWeight, boolInt(extend), prob, seed)
 
-//line gbplane.gw:820
-	var infVertex *gbgraph.Vertex
+//line gbplane.gw:834
+	newGraph, dist, err := gbmiles.MilesRNGDist(n, northWeight, westWeight, popWeight,
+		1, 0, seed, rng, dir)
+	if err != nil {
+		return nil, err // |MilesRNGDist| has explained the problem
+	}
+	n = newGraph.N // compute true number of vertices
+
+//line gbplane.gw:140
+	ext := 0                      // the value of |extend|, as it appears in the |ID|
+	var infVertex *gbgraph.Vertex // pointer to the vertex $\infty$, or |nil|
 	if extend {
-		infVertex = &g.Vertices[g.N]
+		ext = 1
+		newGraph.AllocVertex("")
+		infVertex = &newGraph.Vertices[newGraph.N]
 		infVertex.Name = "INF"
 		infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
 	}
-	newMileEdge := func(u, v *gbgraph.Vertex) {
-		if (rng.Next() >> 15) >= prob {
-			if u != nil {
-				if v != nil {
-					g.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
-				} else if infVertex != nil {
-					g.NewEdge(u, infVertex, infty)
-				}
-			} else if infVertex != nil {
-				g.NewEdge(infVertex, v, infty)
-			}
-		}
-	}
-	Delaunay(g, newMileEdge)
 
-//line gbplane.gw:813
+//line gbplane.gw:841
+	newGraph.ID = fmt.Sprintf("plane_miles(%d,%d,%d,%d,%d,%d,%d)",
+		n, northWeight, westWeight, popWeight, ext, prob, seed)
+
+//line gbplane.gw:816
+
+//line gbplane.gw:848
+	Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
+		if rng.Next()>>15 < prob {
+			return
+		}
+		if u != nil && v != nil {
+			newGraph.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
+		} else if extend {
+
+//line gbplane.gw:247
+			if u == nil {
+				newGraph.NewEdge(infVertex, v, Infty)
+			} else {
+				newGraph.NewEdge(u, infVertex, Infty)
+			}
+
+//line gbplane.gw:856
+		}
+	})
+
+//line gbplane.gw:817
 	if extend {
-		g.N++ // ``무한'' 정점을 정식 정점으로 만든다
+		newGraph.N++ // make the ``infinite'' vertex legitimate
 	}
-	return g, nil
+	return newGraph, nil
 }

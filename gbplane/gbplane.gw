@@ -1,45 +1,64 @@
-% go-sgb: 커누스의 Stanford GraphBase를 한글 GWEB로 옮긴 것.
-% 이 파일은 gb_plane.w를 Go로 이식한다.
+% This is a GWEB (Go) version of gb_plane.w, (c) 1993 Stanford University.
+% It is not part of the Stanford GraphBase.
+@i ../boilerplate.gw
 @i ../gbtypes.gw
 
-\input kotexgweb
 \def\title{GB\_\,PLANE}
 
-@* 들어가며. 이 모듈은 직사각형 안에 무작위로 놓인 정점들로 무향 평면 그래프를
-짓는 |Plane| 서브루틴과, \.{miles.dat}의 거리·좌표 자료에 바탕한 평면 그래프를
-짓는 |PlaneMiles| 서브루틴을 담는다. 둘 다 주어진 점 집합의 델로네(Delaunay)
-삼각분할을 계산하는 범용 |Delaunay| 서브루틴을 쓴다.
+\prerequisite{GB\_\,MILES}
+@* Introduction. This GraphBase module contains the |Plane| subroutine,
+which constructs undirected planar graphs from vertices located randomly
+in a rectangle,
+as well as the |PlaneMiles| routine, which constructs planar graphs
+based on the mileage and coordinate data in \.{miles.dat}. Both
+routines use a general-purpose |Delaunay| subroutine,
+which computes the Delaunay triangulation of a given set of points.
 
-@ 함수 |Plane(n, xRange, yRange, extend, prob, seed)|는 정수 좌표가
-$$\{\,(x,y)\mid 0\le x<|xRange|,\ 0\le y<|yRange|\,\}$$
-에 고르게 흩어진 정점을 가진 평면 그래프를 짓는다. 인자 |xRange|·|yRange|는 많아야
-$2^{14}=16384$이고, 0으로 주면 그 기본값이 쓰인다. 인자 |extend|가 참이면 정점이
-|n+1|개가 되어 마지막 정점은 좌표 $(-1,-1)$인 무한원점 $\infty$다.
+@ The subroutine call |Plane(n,xRange,yRange,extend,prob,seed)| constructs
+a planar graph whose vertices have integer coordinates
+uniformly distributed in the rectangle
+$$\{\,(x,y)\;\mid\;0\le x<|xRange|, \;0\le y<|yRange|\,\}\,.$$
+The values of |xRange| and |yRange| must be at most $2^{14}=16384$; the
+latter value is the default, which is substituted if |xRange| or |yRange|
+is given as zero. If |extend| is false, the graph will have |n| vertices; otherwise
+it will have |n+1| vertices, where the $(n+1)$st is assigned the coordinates
+$(-1,-1)$ and may be regarded as a point at~$\infty$.
+Some of the |n|~finite vertices might have identical coordinates, particularly
+if the point density |n/(xRange*yRange)| is not very small.
 
-유한 정점 |n|개 가운데 좌표가 똑같은 것이 있을 수도 있다. 점의 밀도
-|n/(xRange*yRange)|가 그리 작지 않을 때 특히 그렇다.
+The subroutine works by first constructing the Delaunay triangulation
+of the points, then discarding
+each edge of the resulting graph with probability |prob/65536|. Thus,
+for example, if |prob| is zero the full Delaunay triangulation will be
+returned; if |prob==32768|, about half of the Delaunay edges will remain.
+Each finite edge is assigned a length equal to the Euclidean distance between
+points, multiplied by $2^{10}$ and
+rounded to the nearest integer. If |extend| is true, the
+Delaunay triangulation will also contain edges between $\infty$ and
+all points of the convex hull; such edges, if not discarded, are
+assigned length $2^{28}$, otherwise known as |Infty|.
 
-먼저 점들의 델로네 삼각분할을 짓고, 그 결과 그래프의 각 간선을 |prob|/65536의
-확률로 버린다. 그러니 |prob|이 0이면 델로네 삼각분할이 통째로 나오고,
-|prob|이 32768이면 델로네 간선의 절반쯤이 남는다. 살아남은 유한 간선의 길이는
-두 점의 유클리드 거리에 $2^{10}$을 곱해 반올림한 값이다. 인자 |extend|이면 $\infty$와
-볼록 껍질의 모든 점 사이 간선(버려지지 않으면 길이 |infty|$=2^{28}$)도
-삼각분할에 든다.
+If |extend| is true and |prob==0|, the graph will have $n+1$ vertices and
+$3(n-1)$ edges; this is the maximum number of edges that a planar graph
+on $n+1$ vertices can have. In such a case the average degree of a vertex will
+be $6(n-1)/(n+1)$, slightly less than~6; hence, if |prob==32768|,
+the average degree of a vertex will usually be near~3.
 
-@ 인자 |extend|가 참이고 |prob|이 0이면, 그래프는 정점 $n+1$개와 간선 $3(n-1)$개를
-갖는다. 이것은 정점 $n+1$개짜리 평면 그래프가 가질 수 있는 {\it 최대\/}
-간선 수다. 그런 경우 정점의 평균 차수는
-$$6(n-1)/(n+1)$$
-로 6보다 조금 작다. 따라서 |prob|이 32768이면 평균 차수가 대개 3 언저리가 된다.
+As with all other GraphBase routines that rely on random numbers,
+different values of |seed| will produce different graphs, in a
+machine-independent fashion that is reproducible on many different
+computers. Any |seed| value between 0 and $2^{31}-1$ is permissible.
 
-난수에 기대는 다른 GraphBase 루틴들처럼, |seed|를 달리하면 다른 그래프가
-나오되 그 방식은 기계에 무관해 여러 컴퓨터에서 똑같이 재현된다. 인자 |seed|는 0과
-$2^{31}-1$ 사이면 무엇이든 좋다.
+@<Declarations@>=
+const Infty = 0x10000000 // ``infinite'' length
 
-@ 유틸리티 필드 |x_coord|·|y_coord|·|z_coord|는 각각 |X.I|·|Y.I|·|Z.I|다.
-함수 |Plane|은 좌표를 여기에 두고, |z_coord|에는 |Delaunay|가 퇴화(점이 같거나
-일직선·한 원 위에 있음)를 가를 때 쓸 유일한 ID 번호를 둔다. 문제가 생기면 |nil|과
-|error|(곧 |gbgraph.PanicCode|)를 돌려준다.
+@ If the |Plane| routine encounters a problem, it returns |nil| and an error,
+namely a |gbgraph.PanicCode| that identifies the type of failure.
+Otherwise |Plane| returns a pointer to the newly created graph, which
+will be represented with the data structures explained in {\sc GB\_\,GRAPH},
+and the error is~|nil|.
+
+@ Here is the overall shape of the \GO/ file \.{gbplane.go}\kern.2em:
 
 @c
 package gbplane
@@ -48,230 +67,233 @@ import (
 	"fmt"
 	"strconv"
 	@#
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbmiles"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbmiles" // and we might use {\sc GB\_\,MILES} for mileage data
 )
 
-const (
-	infty    = 0x10000000 // ``무한'' 길이, $2^{28}$
-	maxCoord = 16384      // 좌표의 상한, $2^{14}$
-)
+@<Declarations@>
+@<Subroutines for arithmetic@>
+@<Other subroutines@>
+@<The |Delaunay| routine@>
+@<The |Plane| routine@>
+@<The |PlaneMiles| routine@>
 
-@<산술 서브루틴@>
-@<행렬식 판정 서브루틴@>
-@<Delaunay 자료 구조@>
-@<Delaunay 서브루틴@>
-@<Plane 서브루틴@>
-@<PlaneMiles 서브루틴@>
-
-@ 직사각형 안에 무작위로 놓인 정점들로 무향 평면 그래프를 짓는 서브루틴이다.
-@<Plane 서브루틴@>=
-func Plane(n, xRange, yRange int64, extend bool, prob, seed int64) (*gbgraph.Graph, error) {
+@ @<The |Plane| routine@>=
+func Plane(n int64, // number of vertices desired
+	xRange, yRange int64, // upper bounds on rectangular coordinates
+	extend bool, // should a point at infinity be included?
+	prob int64, // probability of rejecting a Delaunay edge
+	seed int64) (*gbgraph.Graph, error) { // random number seed
 	rng := gbflip.New(seed)
-	if xRange > maxCoord || yRange > maxCoord {
-		return nil, gbgraph.BadSpecs // 범위가 너무 크다
+	if xRange < 0 || yRange < 0 || xRange > 16384 || yRange > 16384 {
+		return nil, gbgraph.BadSpecs // range too large
 	}
 	if n < 2 {
-		return nil, gbgraph.VeryBadSpecs // |n|이 너무 작다
+		return nil, gbgraph.VeryBadSpecs // don't make |n| so small, you fool
 	}
 	if xRange == 0 {
-		xRange = maxCoord
+		xRange = 16384 // default
 	}
 	if yRange == 0 {
-		yRange = maxCoord
+		yRange = 16384 // default
 	}
-	@<정점 |n|개를 고르게 흩어 그래프를 세운다@>
-	@<델로네 삼각분할을 구해, 간선을 |prob|/65536로 버리며 유클리드 길이로 잇는다@>
+	@<Set up a graph with |n| uniformly distributed vertices@>
+	@<Append Delaunay edges with Euclidean length, rejecting with probability |prob/65536|@>
 	if extend {
-		g.N++ // ``무한'' 정점을 정식 정점으로 만든다
+		newGraph.N++ // make the ``infinite'' vertex legitimate
 	}
-	return g, nil
+	return newGraph, nil
 }
 
-@ 필드 |z_coord|에는 무작위 ID를 둔다. \CEE/처럼 |gb_next_rand()/n*n+k| 꼴이라 정점마다
-다른 값이 되고, 좌표가 같은 점들의 순위를 유일하게 정한다. 무한 정점은 그래프가
-|n+1|개를 담을 자리를 요구하는데, {\sc GB\_\,GRAPH}의 |NewGraph|가 늘 |extraN=4|개의
-여분 정점을 더 잡으므로 자리는 넉넉하다.
+@ The coordinates are placed into utility fields |x_coord| and |y_coord|.
+A random ID number is also stored in utility field~|z_coord|; this number is
+used by the |Delaunay| subroutine to break ties when points are equal or
+collinear or cocircular. No two vertices have the same ID number.
 
-@<정점 |n|개를 고르게 흩어 그래프를 세운다@>=
-g := gbgraph.NewGraph(n)
-g.ID = fmt.Sprintf("plane(%d,%d,%d,%d,%d,%d)",
-	n, xRange, yRange, boolInt(extend), prob, seed)
-g.UtilTypes = "ZZZIIIZZZZZZZZ"
-for k := int64(0); k < n; k++ {
-	v := &g.Vertices[k]
+The original program gave those names to the utility fields in question. (And
+{\sc GB\_\,MILES} uses the same fields, although it calls the third one
+|index_no|.) In \GO/ we must say what the names stand for:
+$$\vcenter{\halign{#\hfil&\quad#\hfil\cr
+|v.x_coord|& means |v.X.I|;\cr
+|v.y_coord|& means |v.Y.I|;\cr
+|v.z_coord|& means |v.Z.I|.\cr}}$$
+
+@<Set up a graph with |n| uniform...@>=
+newGraph := gbgraph.NewGraph(n) // the graph constructed by |Plane|
+@<Prepare a vertex called \.{INF}, if |extend| is true@>
+newGraph.ID = fmt.Sprintf("plane(%d,%d,%d,%d,%d,%d)", n, xRange, yRange, ext, prob, seed)
+newGraph.UtilTypes = "ZZZIIIZZZZZZZZ"
+for k := range n {
+	v := &newGraph.Vertices[k]
 	v.X.I = rng.Unif(xRange)
 	v.Y.I = rng.Unif(yRange)
-	v.Z.I = (rng.Next()/n)*n + k
+	v.Z.I = rng.Next()/n*n + k
 	v.Name = strconv.FormatInt(k, 10)
 }
-var infVertex *gbgraph.Vertex
+
+@ The \.{INF} vertex comes just after the others, and it remains a ``shadow vertex'' until we
+have finished. We allocate one more vertex than usual, so that the number of shadow vertices will
+be the same afterwards as it is in other graphs.
+
+@<Prepare a vertex called \.{INF}, if |extend| is true@>=
+ext := 0 // the value of |extend|, as it appears in the |ID|
+var infVertex *gbgraph.Vertex // pointer to the vertex $\infty$, or |nil|
 if extend {
-	infVertex = &g.Vertices[n]
+	ext = 1
+	newGraph.AllocVertex("")
+	infVertex = &newGraph.Vertices[newGraph.N]
 	infVertex.Name = "INF"
 	infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
 }
 
-@ 함수 |Delaunay|가 부를 콜백은 유한 간선에 유클리드 길이를, 무한 간선에 |infty|를
-매긴다. 간선마다 난수를 하나 뽑아 |prob| 문턱을 넘을 때만 잇는다 --- 이 뽑기가
-버림 여부를 정하므로, \CEE/처럼 델로네 간선 차례대로 스트림을 소비한다.
-
-@<델로네 삼각분할을 구해, 간선을 |prob|/65536로 버리며 유클리드 길이로 잇는다@>=
-newEuclidEdge := func(u, v *gbgraph.Vertex) {
-	if (rng.Next() >> 15) >= prob {
-		if u != nil {
-			if v != nil {
-				dx := u.X.I - v.X.I
-				dy := u.Y.I - v.Y.I
-				g.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
-			} else if infVertex != nil {
-				g.NewEdge(u, infVertex, infty)
-			}
-		} else if infVertex != nil {
-			g.NewEdge(infVertex, v, infty)
-		}
-	}
-}
-Delaunay(g, newEuclidEdge)
-
-@ 평면 위 정점 집합의 델로네 삼각분할은, 두 점 $u$, $v$를 지나
-다른 정점을 안에 품지 않는 원이 있는 모든 선분 $uv$로 이루어진다. 곧 델로네
-간선은 정점을 그 ``이웃''과 잇는다. 함수 |Delaunay|는 삼각분할을 그래프로 돌려주는
-대신, 델로네 간선으로 이어진 정점 쌍 |u|, |v|마다 콜백 |f(u,v)|를 부른다. 정점 |u|나
-|v|가 |nil|이면 무한원점 $\infty$를 뜻한다.
-
-입력 정점의 좌표는 |X.I|·|Y.I|에, 유일한 ID는 |Z.I|에 있어야 하며, 좌표는 음이
-아니고 $2^{14}$ 미만이어야 한다(호출자의 책임이다). \CEE/는 함수 포인터로 콜백을
-받았지만, \GO/에서는 그냥 함수값 |f|로 받는다.
-
-@ 먼저 정확한 결과를 위한 산술 서브루틴부터 다진다. 타입 |long|이 $2^{31}$ 미만이라고
-본다. 함수 |intSqrt(x)|는 $\lfloor2^{10}\sqrt x+{1\over2}\rfloor$, 곧 음 아닌 정수
-|x|의 제곱근에 $2^{10}$을 곱한 값에 가장 가까운 정수를 준다. 불변식
-$m=\lfloor2^{2k-21}\rfloor$, $0<y=\lfloor2^{20-2k}x\rfloor-s^2+s\le q=2s$를
-지키며 도는 것이 요령이다.
-
-@* 델로네 삼각분할. 평면 위 정점 집합의 델로네 삼각분할이란, $u$와 $v$를
+@* Delaunay triangulation. The Delaunay triangulation of a set of
+vertices in the plane consists of all line segments $uv$ such that
+there exists a circle passing through $u$ and~$v$ containing no other
+vertices. Equivalently, $uv$ is a Delaunay edge if and only if the
+Voronoi regions for $u$ and $v$ are adjacent; the Voronoi region of a
+vertex~$u$ is the polygon with the property that all points inside it
+are closer to $u$ than to any other vertex. In this sense, we can say
+that Delaunay edges connect vertices with their ``neighbors.''
 @^Delaunay [Delone], Boris Nikolaevich@>
-지나면서 다른 정점을 하나도 품지 않는 원이 존재하는 모든 선분 $uv$의 모임이다.
 
-같은 말을 달리 할 수도 있다. 선분 $uv$가 델로네 간선일 필요충분조건은 $u$와 $v$의
-보로노이(Voronoi) 영역이 서로 맞닿아 있는 것이다. 정점 $u$의 보로노이 영역이란,
-그 안의 모든 점이 다른 어느 정점보다 $u$에 가깝다는 성질을 지닌 다각형이다.
-그런 뜻에서 델로네 간선은 정점을 그 ``이웃''과 잇는다고 말할 수 있다.
+The definitions in the previous paragraph assume that no two vertices are
+equal, that no three vertices lie on a straight line, and that no four vertices
+lie on a circle. If those nondegeneracy conditions aren't satisfied, we can
+perturb the points very slightly so that the assumptions do hold.
 
-@ 앞 문단의 정의는 세 가지 비퇴화 조건을 전제한다: 두 정점이 같지 않고, 세
-정점이 한 직선 위에 있지 않으며, 네 정점이 한 원 위에 있지 않다는 것이다. 이
-조건이 만족되지 않으면 점들을 아주 살짝 흔들어 만족되게 만들 수 있다---실제로
-아래 코드가 하는 일이 그것이다.
+Another way to characterize the Delaunay triangulation is to consider
+what happens when we map a given set of
+points onto the unit sphere via stereographic projection: Point $(x,y)$ is
+mapped to
+$$\bigl(2x/(r^2+1),2y/(r^2+1),(r^2-1)/(r^2+1)\bigr)\,,$$ where $r^2=x^2+y^2$.
+If we now extend the configuration by adding $(0,0,1)$,
+which is the limiting point on the sphere when $r$ approaches infinity,
+the Delaunay edges of the original points
+turn out to be edges of the polytope defined by the mapped
+points. This polytope, which is the 3-dimensional convex hull of $n+1$ points
+on the sphere, also has edges from $(0,0,1)$ to the mapped points
+that correspond to the 2-dimensional convex hull of the original points. Under
+our assumption of nondegeneracy, the faces of this polytope are all
+triangles; hence its edges are said to form a triangulation.
 
-@ 델로네 삼각분할을 특징짓는 또 다른 방법은, 주어진 점들을 입체사영
-(stereographic projection)으로 단위 구면에 옮겨 놓고 무슨 일이 벌어지는지
-보는 것이다. 점 $(x,y)$는
-$$\bigl(2x/(r^2+1),\ 2y/(r^2+1),\ (r^2-1)/(r^2+1)\bigr)$$
-로 옮겨진다. 여기서 $r^2=x^2+y^2$이다.
-
-이제 이 배치에 $(0,0,1)$을 더하자. 값 $r$이 무한대로 갈 때 구면 위의 극한점이다.
-그러면 원래 점들의 델로네 간선이 옮겨진 점들이 이루는 다면체의 변이 된다.
-구면 위 $n+1$개 점의 3차원 볼록 껍질인 이 다면체에는 $(0,0,1)$에서 옮겨진
-점들로 가는 변도 있는데, 그것들이 바로 원래 점들의 2차원 볼록 껍질에 대응한다.
-비퇴화 가정 아래에서 이 다면체의 면은 모두 삼각형이다. 그래서 그 변들이
-삼각분할을 이룬다고 말하는 것이다.
-
-관련 이론 전체와 아래 알고리즘의 서술 및 정당성 증명은 저자의 논고 {\sl Axioms
+A self-contained presentation of all the relevant theory, together with
+an exposition and proof of correctness of the algorithm below, can be found
+in the author's monograph {\sl Axioms and Hulls}, Lecture Notes in
+Computer Science {\bf606} (Springer-Verlag, 1992).
 @^Axioms and Hulls@>
-and Hulls\/}, Lecture Notes in Computer Science {\bf606}(Springer-Verlag,
-1992)에 자족적으로 실려 있다. 더 많은 참고문헌은 Franz Aurenhammer, {\sl ACM
+For further references, see Franz Aurenhammer, {\sl ACM Computing Surveys\/
 @^Aurenhammer, Franz@>
-Computing Surveys\/ \bf23\/}(1991), 345--405를 보라.
+\bf23} (1991), 345--405.
 
-@ 함수 |Delaunay|는 주어진 정점 집합의 델로네 삼각분할을 찾는다. 이 모듈이
-평면 그래프를 만드는 알고리즘의 핵심 재료다. 주어질 정점들은 GraphBase 그래프
-|g| 안에 있어야 하며, |g|의 간선이 있더라도 |Delaunay|는 그것을 무시한다.
+@ The |Delaunay| procedure, which finds the Delaunay triangulation of
+a given set of vertices, is the key ingredient in \\{gbplane}'s
+algorithms for generating planar graphs. The given vertices should
+appear in a GraphBase graph~|g| whose edges, if any, are ignored by
+|Delaunay|. The coordinates of each vertex appear in utility fields
+|x_coord| and~|y_coord|, which must be nonnegative and less than
+$2^{14}=16384$. The utility field~|z_coord| must contain a unique ID
+number, distinct for every vertex, so that the algorithm can break
+ties in cases of degeneracy. (Note: These assumptions about the input
+data are the responsibility of the calling procedure; |Delaunay| does not
+double-check them. If they are violated, catastrophic failure is possible.)
 
-각 정점의 좌표는 유틸리티 필드 |x_coord|와 |y_coord|에 있어야 하고, 음이 아니며
-$2^{14}=16384$보다 작아야 한다. 필드 |z_coord|에는 정점마다 다른 유일한 ID 번호가
-들어 있어야 한다. 알고리즘이 퇴화한 경우의 순위를 가르는 데 쓰기 때문이다.
-(유의하라: 입력 자료에 대한 이 가정들은 부르는 쪽의 책임이다. 함수 |Delaunay|는
-그것을 두 번 확인하지 않는다. 가정이 깨지면 파국적인 실패가 일어날 수 있다.)
+Instead of returning the Delaunay triangulation as a graph, |Delaunay|
+communicates its answer implicitly by performing the procedure call
+|f(u,v)| on every pair of vertices |u| and~|v| joined by a Delaunay edge.
+Here |f|~is a procedure supplied as a parameter; |u| and~|v| are either
+pointers to vertices or |nil|, where |nil| denotes the
+vertex ``$\infty$.'' As remarked above, edges run between $\infty$ and all
+vertices on the convex hull of the given points. The graph of all edges,
+including the infinite edges, is planar.
 
-@ 함수 |Delaunay|는 삼각분할을 그래프로 돌려주지 않는다. 대신 델로네 간선으로
-이어지는 정점 쌍 |u|·|v|마다 매개변수로 받은 함수 |f(u,v)|를 불러, 답을
-암묵적으로 알린다. 정점 |u|와 |v|는 정점을 가리키거나 |nil|인데, |nil|은 정점
-``$\infty$''를 뜻한다. 앞서 말했듯 $\infty$와 주어진 점들의 볼록 껍질 위 모든
-정점 사이에 간선이 놓인다. 무한 간선까지 포함한 이 그래프 전체가 평면 그래프다.
-
-예컨대 무한원점을 거들떠보지 않으려면 이렇게 쓰면 된다:
-$$\vbox{\halign{#\hfil\cr
+For example, if the vertex at infinity is being ignored, the user can
+declare
+$$\vcenter{\halign{#\hfil\cr
 |insFinite := func(u, v *gbgraph.Vertex) {|\cr
-\quad|if u != nil && v != nil {|\cr
-\qquad|g.NewEdge(u, v, 1)|\cr
-\quad|}|\cr
+\qquad|if u != nil && v != nil { g.NewEdge(u, v, 1) }|\cr
 |}|\cr}}$$
-그러면 |Delaunay(g, insFinite)|가 유한 델로네 간선을 모두 길이 1로 |g|에
-더한다.
+Then the procedure call |Delaunay(g,insFinite)| will add all the finite
+Delaunay edges to the current graph~|g|, giving them all length~1.
 
-@* 산술. 기하 알고리즘의 세계로 뛰어들기 전에, 올바른 결과를 보장하는 데
-필요한 서브루틴 몇 개를 먼저 해치우며 자신감을 좀 붙이자. \CEE/ 원본은 |long|
-정수가 $2^{31}$보다 작다고 가정했다.
-
-첫째는
-$$s=\lfloor2^{10}\sqrt x+{\textstyle{1\over2}}\rfloor$$
-을 셈하는 루틴, 곧 음이 아닌 정수 |x|의 제곱근에 $2^{10}$을 곱한 값에 가장
-가까운 정수를 구하는 루틴이다. 조건 |x>0|이면 이것은
-$$2^{20}x-s\le s^2<2^{20}x+s$$
-을 만족하는 유일한 정수다. 이어지는 루틴은 마술처럼 보이지만, 불변 관계를
-따져 보면 신비는 사라진다.
-
-@ 어떤 기하 술어를 제대로 셈하려면 다배정도 산술이 필요하다. 그런데 다행히
-범용 큰수 서브루틴을 갖출 것까지는 없고, 특수 목적 루틴 하나면 넉넉하다.
-함수 |signTest(x1,x2,x3,y1,y2,y3)|은 내적
-$$x_1y_1+x_2y_2+x_3y_3$$
-과 부호가 같은 단배정도 정수를 셈한다. 단, $-2^{29}<x_1,x_2,x_3<2^{29}$이고
-$0\le y_1,y_2,y_3<2^{29}$일 때다.
-
-@<산술 서브루틴@>=
-func boolInt(b bool) int64 {
-	if b {
-		return 1
+@<The |Delaunay| routine@>=
+func Delaunay(g *gbgraph.Graph, // vertices in the plane
+	f func(u, v *gbgraph.Vertex)) { // procedure that absorbs the triangulated edges
+	if g.N < 2 {
+		return // no edges unless there are at least 2 vertices
 	}
-	return 0
+	@<Find the Delaunay triangulation of |g|@>
+	@<Call |f(u,v)| for each Delaunay edge \\{uv}@>
 }
 
-@ @<산술 서브루틴@>=
+@ The procedure passed to |Delaunay| by |Plane| has access to |prob|, |rng|, and the other local
+variables of |Plane|, because it is defined right here. (In the original, |plane| had to
+communicate with a procedure called |new_euclid_edge| via global variables.)
+
+@<Append Delaunay edges with Euclidean length, rejecting with probability |prob/65536|@>=
+Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
+	if rng.Next()>>15 < prob {
+		return
+	}
+	if u != nil && v != nil {
+		dx, dy := u.X.I-v.X.I, u.Y.I-v.Y.I
+		newGraph.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
+	} else if extend {
+		@<Append an edge between $\infty$ and a finite vertex@>
+	}
+})
+
+@ @<Append an edge between $\infty$ and a finite vertex@>=
+if u == nil {
+	newGraph.NewEdge(infVertex, v, Infty)
+} else {
+	newGraph.NewEdge(u, infVertex, Infty)
+}
+
+@* Arithmetic. Before we lunge into the world of geometric algorithms,
+let's build up some confidence by polishing off some subroutines that
+will be needed to ensure correct results.
+
+First is a routine to calculate $s=\lfloor2^{10}\sqrt x+{1\over2}\rfloor$,
+the nearest integer to $2^{10}$ times the square root of a given nonnegative
+integer~|x|, which is assumed to be less than~$2^{31}$. If |x>0|, this
+is the unique integer such that $2^{20}x-s\le s^2<2^{20}x+s$.
+
+The following routine appears to work by magic, but the mystery goes
+away when one considers the invariant relations
+$$ m=\lfloor 2^{2k-21}\rfloor,\qquad
+   0<y=\lfloor 2^{20-2k}x\rfloor-s^2+s\le q=2s.$$
+(Exception: We might actually have $y=0$ for a short time when |q=2|.)
+
+@<Subroutines for arith...@>=
 func intSqrt(x int64) int64 {
 	if x <= 0 {
 		return 0
 	}
-	var y, m, k int64
-	q := int64(2)
-	for k, m = 25, 0x20000000; x < m; k, m = k-1, m>>2 {
+	var y, q int64 = 0, 2
+	k, m := 25, int64(0x20000000)
+	for x < m {
+		k, m = k-1, m>>2 // find the range
 	}
 	if x >= m+m {
 		y = 1
-	} else {
-		y = 0
 	}
-	for {
-		@<|x|, |y|, |m|, |q|의 불변식을 지키며 |k|를 1 줄인다@>
-		if k == 0 {
-			break
-		}
+	for k > 0 {
+		@<Decrease |k| by 1, maintaining the invariant relations
+		     between |x|, |y|, |m|, and |q|@>
 	}
 	return q >> 1
 }
 
-@ @<|x|, |y|, |m|, |q|의 불변식을 지키며 |k|를 1 줄인다@>=
+@ @<Decrease |k| by 1, maintaining the invariant relations...@>=
+y += y
 if x&m != 0 {
-	y += y + 1
-} else {
-	y += y
+	y++
 }
 m >>= 1
+y += y - q
 if x&m != 0 {
-	y += y - q + 1
-} else {
-	y += y - q
+	y++
 }
 q += q
 if y > q {
@@ -284,139 +306,56 @@ if y > q {
 m >>= 1
 k--
 
-@ 어떤 기하 술어를 제대로 셈하려면 다배정도(multiple-precision) 산술이 필요한데,
-범용 큰수 루틴은 필요 없고 |signTest| 하나면 족하다. 이것은
-$-2^{29}<|x1|,|x2|,|x3|<2^{29}$이고 $0\le|y1|,|y2|,|y3|<2^{29}$일 때 내적
-|x1*y1+x2*y2+x3*y3|과 같은 부호의 단정도 정수를 준다.
+@ In order to calculate certain geometric predicates properly, we will need to know the sign of the
+dot product
+$$\hbox{|x1*y1+x2*y2+x3*y3|}$$
+when we have $-2^{29}<|x1|,|x2|,|x3|<2^{29}$ and $0\le|y1|,|y2|,|y3|<2^{29}$.
+This is easy in \GO/, because the absolute value of such a dot product is less than
+$3\cdot2^{58}$, and an |int64| has enough room for it.
 
-@<산술 서브루틴@>=
-func signTest(x1, x2, x3, y1, y2, y3 int64) int64 {
-	var s1, s2, s3 int64
-	var a, b, c int64
-	@<항들의 부호를 정한다@>
-	@<답이 뻔하면 곧장 돌려주고, 아니면 |x3*y3|가 반대 부호가 되게 한다@>
-	@<내적의 잉여 표현 |a|, |b|, |c|를 계산한다@>
-	@<잉여 표현의 부호를 돌려준다@>
-}
+(But the |long| integers of the original program were assumed to have only 32 bits. Therefore
+Knuth needed multiple-precision arithmetic at this point---although, as he
+remarked, it wasn't necessary to implement general-purpose subroutines for bignums. A
+single special-purpose routine called |sign_test|
+was sufficient, to compute a single-precision integer having the same sign as the dot
+product. The answer was obvious unless one of the terms was positive and one of the terms was
+negative. In the other cases, |sign_test| first
+arranged things so that |x3*y3| had the opposite sign to |x1*y1+x2*y2|. Then it
+split off the least significant 14 bits of each factor, and found by brute force a redundant
+representation $2^{28}a+2^{14}b+c$ of the dot product. Finally it deduced the
+sign of that representation, using the fact that $\vert c\vert<2^{29}$.)
 
-@ @<항들의 부호를 정한다@>=
-if x1 == 0 || y1 == 0 {
-	s1 = 0
-} else if x1 > 0 {
-	s1 = 1
-} else {
-	x1, s1 = -x1, -1
-}
-if x2 == 0 || y2 == 0 {
-	s2 = 0
-} else if x2 > 0 {
-	s2 = 1
-} else {
-	x2, s2 = -x2, -1
-}
-if x3 == 0 || y3 == 0 {
-	s3 = 0
-} else if x3 > 0 {
-	s3 = 1
-} else {
-	x3, s3 = -x3, -1
-}
+@<Subroutines for arith...@>=
+func signTest(x1, x2, x3, y1, y2, y3 int64) int64 { return x1*y1 + x2*y2 + x3*y3 }
 
-@ 한 항이 양수이고 다른 항이 음수인 때가 아니면 답은 뻔하다.
+@* Determinants. The |Delaunay| routine bases all of its decisions on
+two geometric predicates, which depend on whether certain determinants
+are positive or negative.
 
-@<답이 뻔하면 곧장 돌려주고, 아니면 |x3*y3|가 반대 부호가 되게 한다@>=
-if (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0) {
-	return s1 + s2 + s3
-}
-if s3 == 0 || s3 == s1 {
-	s2, s3 = s3, s2
-	x2, x3 = x3, x2
-	y2, y3 = y3, y2
-} else if s3 == s2 {
-	s1, s3 = s3, s1
-	x1, x3 = x3, x1
-	y1, y3 = y3, y1
-}
+The first predicate, |ccw(u,v,w)|, is true if and only if the three points
+$(u,v,w)$ have a counterclockwise orientation. This means that if we draw the
+unique circle through those points, and if we travel along that circle
+in the counterclockwise direction starting at~|u|, we will encounter
+|v| before~|w|.
 
-@ 잉여 표현 $2^{28}a+2^{14}b+c$를 우격다짐으로 구한다(모두 |-s3|이 곱해진
-셈이다).
+It turns out that |ccw(u,v,w)| holds if and only if the determinant
+$$\left\vert\matrix{x_u&y_u&1\cr x_v&y_v&1\cr x_w&y_w&1\cr}
+ \right\vert=\left\vert\matrix{x_u-x_w&y_u-y_w\cr x_v-x_w&y_v-y_w\cr}
+ \right\vert$$
+is positive. The evaluation must be exact; if the answer is zero, a special
+tie-breaking rule must be used because the three points were collinear.
+The tie-breaking rule is tricky (and necessarily so, according to the
+theory in {\sl Axioms and Hulls\/}).
 
-@<내적의 잉여 표현 |a|, |b|, |c|를 계산한다@>=
-{
-	var lx, rx, ly, ry int64
-	lx, rx = x1/0x4000, x1%0x4000 // 아래 14비트를 떼낸다
-	ly, ry = y1/0x4000, y1%0x4000
-	a, b, c = lx*ly, lx*ry+ly*rx, rx*ry
-	lx, rx = x2/0x4000, x2%0x4000
-	ly, ry = y2/0x4000, y2%0x4000
-	a, b, c = a+lx*ly, b+lx*ry+ly*rx, c+rx*ry
-	lx, rx = x3/0x4000, x3%0x4000
-	ly, ry = y3/0x4000, y3%0x4000
-	a, b, c = a-lx*ly, b-lx*ry-ly*rx, c-rx*ry
-}
+Integer evaluation of that determinant would not cause overflow even if
+our integers were only 32 bits long, because we have assumed that all |x| and |y| coordinates lie
+between 0 and~$2^{14}-1$, inclusive. In fact, we could go up to
+$2^{15}-1$ without risking overflow; but the limitation to 14 bits will
+be helpful when we consider a more complicated determinant below.
 
-@ 부등식 $|c|<2^{29}$임을 쓴다. \CEE/의 두 |goto ez|는 |a==0|일 때로 가는데, |a!=0|
-가지를 건너뛰어 마지막 |ez| 셈으로 떨어지게 하면 |goto| 없이 같아진다.
-
-@<잉여 표현의 부호를 돌려준다@>=
-if a != 0 {
-	if a < 0 {
-		a, b, c, s3 = -a, -b, -c, -s3
-	}
-	cZero := false
-	for c < 0 {
-		a--
-		c += 0x10000000
-		if a == 0 {
-			cZero = true
-			break
-		}
-	}
-	if !cZero {
-		if b >= 0 {
-			return -s3 // |a>0 && b>=0 && c>=0|이면 답은 분명하다
-		}
-		b = -b
-		a -= b / 0x4000
-		if a > 0 {
-			return -s3
-		}
-		if a <= -2 {
-			return s3
-		}
-		return -s3 * ((a*0x4000-b%0x4000)*0x4000 + c)
-	}
-}
-if b >= 0x8000 {
-	return -s3
-}
-if b <= -0x8000 {
-	return s3
-}
-return -s3 * (b*0x4000 + c)
-
-@* 행렬식. 함수 |Delaunay|가 내리는 모든 판단은 두 기하 술어에 달려 있고, 그 둘은
-어떤 행렬식이 양수인지 음수인지에 달려 있다.
-
-첫째 술어 |ccw(u,v,w)|는 세 점 $(u,v,w)$가 반시계 방향으로 놓여 있을 때, 오직
-그때만 참이다. 그 세 점을 지나는 유일한 원을 그리고 $u$에서 출발해 반시계
-방향으로 그 원을 따라간다면 $w$보다 $v$를 먼저 만나게 된다는 뜻이다.
-
-술어 |ccw(u,v,w)|가 성립할 필요충분조건은 행렬식
-$$\left\vert\matrix{x_u&y_u&1\cr x_v&y_v&1\cr x_w&y_w&1\cr}\right\vert
-=\left\vert\matrix{x_u-x_w&y_u-y_w\cr x_v-x_w&y_v-y_w\cr}\right\vert$$
-이 양수인 것이다. 이 값은 {\it 정확히\/} 셈해야 한다. 답이 0이면 세 점이
-일직선 위에 있다는 뜻이므로 특별한 파훼 규칙을 써야 한다. 그 규칙은
-까다로운데, {\sl Axioms and Hulls\/}의 이론에 따르면 까다로울 수밖에 없다.
-
-@ 이 행렬식을 정수로 셈해도 넘침은 일어나지 않는다. 모든 $x$·$y$ 좌표가 0과
-$2^{14}-1$ 사이라고 가정했기 때문이다. 사실 $2^{15}-1$까지 올려도 넘칠 위험은
-없다. 그런데도 14비트로 묶어 둔 것은, 아래에서 더 복잡한 행렬식을 다룰 때
-그 여유가 요긴하기 때문이다.
-
-@<행렬식 판정 서브루틴@>=
+@<Other...@>=
 func ccw(u, v, w *gbgraph.Vertex) bool {
-	wx, wy := w.X.I, w.Y.I
+	wx, wy := w.X.I, w.Y.I // $x_w$, $y_w$
 	det := (u.X.I-wx)*(v.Y.I-wy) - (u.Y.I-wy)*(v.X.I-wx)
 	if det == 0 {
 		det = 1
@@ -429,51 +368,46 @@ func ccw(u, v, w *gbgraph.Vertex) bool {
 		if u.Z.I > v.Z.I {
 			u, v, det = v, u, -det
 		}
-		@<일직선인 |u|, |v|, |w|의 순위로 |det|을 정한다@>
+		if u.X.I > v.X.I || (u.X.I == v.X.I && (u.Y.I > v.Y.I || (u.Y.I == v.Y.I &&
+			(w.X.I > u.X.I || (w.X.I == u.X.I && w.Y.I >= u.Y.I))))) {
+			det = -det
+		}
 	}
 	return det > 0
 }
 
-@ @<일직선인 |u|, |v|, |w|의 순위로 |det|을 정한다@>=
-if u.X.I > v.X.I || (u.X.I == v.X.I && (u.Y.I > v.Y.I ||
-	(u.Y.I == v.Y.I && (w.X.I > u.X.I ||
-		(w.X.I == u.X.I && w.Y.I >= u.Y.I))))) {
-	det = -det
-}
+@ The other geometric predicate, |incircle(t,u,v,w)|, is true if and only
+if point |t| lies outside the circle passing through |u|, |v|, and~|w|,
+assuming that |ccw(u,v,w)| holds. This predicate makes us work harder, because
+it is equivalent to the sign of a $4\times4$ determinant that requires
+twice as much precision:
+$$\left\vert\matrix{x_t&y_t&x_t^2+y_t^2&1\cr
+                    x_u&y_u&x_u^2+y_u^2&1\cr
+                    x_v&y_v&x_v^2+y_v^2&1\cr
+                    x_w&y_w&x_w^2+y_w^2&1\cr}\right\vert=
+\left\vert\matrix{x_t-x_w&y_t-y_w&(x_t-x_w)^2+(y_t-y_w)^2\cr
+                  x_u-x_w&y_u-y_w&(x_u-x_w)^2+(y_u-y_w)^2\cr
+                  x_v-x_w&y_v-y_w&(x_v-x_w)^2+(y_v-y_w)^2\cr}
+ \right\vert\,.$$
+The sign can, however, be deduced by the |signTest| subroutine we had
+the foresight to provide earlier.
 
-@ 다른 기하 술어 |incircle(t,u,v,w)|는, |ccw(u,v,w)|가 성립한다고 할 때, 점
-|t|가 |u|·|v|·|w|를 지나는 원 바깥에 있으면 참이다. 이 술어는 우리를 좀 더
-고생시킨다. 배정도가 두 배로 필요한 $4\times4$ 행렬식의 부호와 같기 때문이다:
-$$\left\vert\matrix{
-x_t&y_t&x_t^2+y_t^2&1\cr
-x_u&y_u&x_u^2+y_u^2&1\cr
-x_v&y_v&x_v^2+y_v^2&1\cr
-x_w&y_w&x_w^2+y_w^2&1\cr}\right\vert$$
-다행히 그 부호는 앞서 미리 마련해 둔 |signTest| 서브루틴으로 알아낼 수 있다.
-
-@ 점들을 살짝 흔들면 언제나 비퇴화로 만들 수 있지만, 자세한 사정은 복잡하다.
-{\sl Axioms and Hulls\/}가 설명하듯, 보조 함수 넷
-$$\eqalign{
-\\{hh}(t,u,v,w)&=(x_u-x_t)(y_v-y_w),\cr
-\\{jj}(t,u,v,w)&=(x_u-x_v)^2+(y_u-y_w)^2-(x_t-x_v)^2-(y_t-y_w)^2\cr}$$
-따위를 최대 넷까지 동원하는 열두 단계의 절차가 그 일을 해낸다.
-
-@<행렬식 판정 서브루틴@>=
+@<Other...@>=
 func incircle(t, u, v, w *gbgraph.Vertex) bool {
-	wx, wy := w.X.I, w.Y.I
-	tx, ty := t.X.I-wx, t.Y.I-wy
-	ux, uy := u.X.I-wx, u.Y.I-wy
-	vx, vy := v.X.I-wx, v.Y.I-wy
+	wx, wy := w.X.I, w.Y.I // $x_w$, $y_w$
+	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
+	ux, uy := u.X.I-wx, u.Y.I-wy // $x_u-x_w$, $y_u-y_w$
+	vx, vy := v.X.I-wx, v.Y.I-wy // $x_v-x_w$, $y_v-y_w$
 	det := signTest(tx*uy-ty*ux, ux*vy-uy*vx, vx*ty-vy*tx,
 		vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
 	if det == 0 {
-		@<|(t,u,v,w)|를 ID 번호로 정렬한다@>
-		@<incircle 퇴화를 없앤다@>
+		@<Sort |(t,u,v,w)| by ID number@>
+		@<Remove incircle degeneracy@>
 	}
 	return det > 0
 }
 
-@ @<|(t,u,v,w)|를 ID 번호로 정렬한다@>=
+@ @<Sort...@>=
 det = 1
 if t.Z.I > u.Z.I {
 	t, u, det = u, t, -det
@@ -491,21 +425,29 @@ if u.Z.I > v.Z.I {
 	u, v, det = v, u, -det
 }
 
-@ 점들을 살짝 흔들어 늘 비퇴화로 만든다. {\sl Axioms and Hulls\/}가 밝힌 12단계
-순서를 따르며, 처음으로 0이 아닌 술어가 음수면 |det|을 뒤집는다. 술어
-|ff|·|gg|·|hh|·|jj|는 부작용 없는 순수 함수라, 순서대로 모두 셈해 두고 첫 0 아닌
-값을 봐도 결과가 같다.
+@ By slightly perturbing the points, we can always make them nondegenerate,
+although the details are complicated. A sequence of 12 steps, involving
+up to four auxiliary functions
+$$\openup3\jot
+\eqalign{{|ff|}(t,u,v,w)&=\left\vert
+  \matrix{x_t-x_v&(x_t-x_w)^2+(y_t-y_w)^2-(x_v-x_w)^2-(y_v-y_w)^2\cr
+          x_u-x_v&(x_u-x_w)^2+(y_u-y_w)^2-(x_v-x_w)^2-(y_v-y_w)^2\cr}
+     \right\vert\,,\cr
+{|gg|}(t,u,v,w)&=\left\vert
+  \matrix{y_t-y_v&(x_t-x_w)^2+(y_t-y_w)^2-(x_v-x_w)^2-(y_v-y_w)^2\cr
+          y_u-y_v&(x_u-x_w)^2+(y_u-y_w)^2-(x_v-x_w)^2-(y_v-y_w)^2\cr}
+     \right\vert\,,\cr
+{|hh|}(t,u,v,w)&=(x_u-x_t)(y_v-y_w)\,,\cr
+{|jj|}(t,u,v,w)&=(x_u-x_v)^2+(y_u-y_w)^2-(x_t-x_v)^2-(y_t-y_w)^2\,,\cr}
+$$
+does the trick, as explained in {\sl Axioms and Hulls}.
 
-@<incircle 퇴화를 없앤다@>=
-for _, dd := range [...]int64{
-	ff(t, u, v, w), gg(t, u, v, w),
-	ff(u, t, w, v), gg(u, t, w, v),
-	ff(v, w, t, u), gg(v, w, t, u),
-	hh(t, u, v, w), jj(t, u, v, w),
-	hh(v, t, u, w), jj(v, t, u, w),
-	jj(t, w, u, v),
-} {
-	if dd != 0 {
+@<Remove incircle degeneracy@>=
+for _, dd := range []int64{
+	ff(t, u, v, w), gg(t, u, v, w), ff(u, t, w, v), gg(u, t, w, v),
+	ff(v, w, t, u), gg(v, w, t, u), hh(t, u, v, w), jj(t, u, v, w),
+	hh(v, t, u, w), jj(v, t, u, w), jj(t, w, u, v)} {
+	if dd != 0 { // the first nonzero value decides
 		if dd < 0 {
 			det = -det
 		}
@@ -513,22 +455,20 @@ for _, dd := range [...]int64{
 	}
 }
 
-@ 퇴화를 없애는 데 쓰는 네 보조 함수다.
-
-@<행렬식 판정 서브루틴@>=
+@ @<Subroutines for arith...@>=
 func ff(t, u, v, w *gbgraph.Vertex) int64 {
-	wx, wy := w.X.I, w.Y.I
-	tx, ty := t.X.I-wx, t.Y.I-wy
-	ux, uy := u.X.I-wx, u.Y.I-wy
-	vx, vy := v.X.I-wx, v.Y.I-wy
+	wx, wy := w.X.I, w.Y.I // $x_w$, $y_w$
+	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
+	ux, uy := u.X.I-wx, u.Y.I-wy // $x_u-x_w$, $y_u-y_w$
+	vx, vy := v.X.I-wx, v.Y.I-wy // $x_v-x_w$, $y_v-y_w$
 	return signTest(ux-tx, vx-ux, tx-vx, vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
 }
 
 func gg(t, u, v, w *gbgraph.Vertex) int64 {
-	wx, wy := w.X.I, w.Y.I
-	tx, ty := t.X.I-wx, t.Y.I-wy
-	ux, uy := u.X.I-wx, u.Y.I-wy
-	vx, vy := v.X.I-wx, v.Y.I-wy
+	wx, wy := w.X.I, w.Y.I // $x_w$, $y_w$
+	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
+	ux, uy := u.X.I-wx, u.Y.I-wy // $x_u-x_w$, $y_u-y_w$
+	vx, vy := v.X.I-wx, v.Y.I-wy // $x_v-x_w$, $y_v-y_w$
 	return signTest(uy-ty, vy-uy, ty-vy, vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
 }
 
@@ -542,55 +482,277 @@ func jj(t, u, v, w *gbgraph.Vertex) int64 {
 		(t.X.I-vx)*(t.X.I-vx) - (t.Y.I-wy)*(t.Y.I-wy)
 }
 
-@* 델로네 자료 구조. 현재 삼각분할의 각 간선은 반대 방향의 두 호(서로 {\sl짝
-(mate)\/})로 나타낸다. 타입 |darc|는 |gbgraph.Arc|와 다른 것으로, 세 필드가 있다:
-|vert|는 이 호가 가는 정점(또는 $\infty$면 |nil|), |next|는 같은 삼각형을 왼쪽에
-둔 다음 호, |inst|는 삼각형이 바뀔 때 고칠 분기 노드다. 등식 |p.next.next.next==p|이고
-|p.next.inst==p.inst|다.
+@* Delaunay data structures. Now we have the primitive predicates
+we need, and we can get on with the geometric aspects of |Delaunay|.
+As mentioned above, each vertex is represented by two coordinates and an
+ID number, stored in the utility fields |x_coord|, |y_coord|, and~|z_coord|.
 
-@<Delaunay 자료 구조@>=
-type darc struct {
-	idx  int             // |arcBlock| 안의 자리; 짝을 찾는 데 쓴다
-	vert *gbgraph.Vertex // 이 호가 가는 정점
-	next *darc           // 같은 삼각형을 공유하는 다음 호
-	inst *bnode          // 삼각형이 바뀔 때 고칠 지시
+Each edge of the current triangulation is represented by two arcs
+pointing in opposite directions; the two arcs are called {\sl mates}. Each
+arc conceptually has a triangle on its left and a mate on its right.
+
+An |arc| record differs from an |Arc|; it has four fields:
+\smallskip
+|vert| is the vertex this arc leads to, or |nil| if that vertex is $\infty$;
+\smallskip
+|next| is the next arc having the same triangle at the left;
+\smallskip
+|inst| is the branch node that points to the triangle at the left, as
+explained below;
+\smallskip
+|mate| is the arc that points in the opposite direction.
+
+\smallskip\noindent
+If |p| points to an arc, then |p.next.next.next==p|, because a triangle
+is bounded by three arcs. We also have |p.next.inst==p.inst|, for
+all arcs~|p|.
+
+@<Declarations@>=
+type arc struct {
+	vert *gbgraph.Vertex // |v|, if this arc goes from |u| to |v|
+	next *arc            // the arc from |v| that shares a triangle with this one
+	inst *node           // instruction to change when the triangle is modified
+	mate *arc            // the arc from |v| to |u|
 }
 
-@ 마지막 요소는 이진 트리(사실은 dag)로 엮이는 {\sl분기 노드(branch node)\/}
-|bnode|다. 새 정점 |w|가 어느 삼각형에 드는지, 뿌리에서 시작해 ``|w|가 $uv$의
-오른쪽이면 $\alpha$로, 아니면 $\beta$로'' 꼴의 지시를 따라 내려가며 알아낸다.
-끝 노드(|u==nil|)에 이르면 삼각형을 가리키는 호 |tri|를 얻는다. \CEE/는 |node.v|
-필드를 |Vertex*|와 호 포인터로 겸용했지만, \GO/에서는 끝 노드용 |tri| 필드를
-따로 둔다.
+@ Storage is allocated in such a way that, if |p| and |q| point respectively
+to an arc and its mate, then |p| is as far from the beginning of the |arcBlock| array as
+|q| is from the end. (The original program took advantage of this
+convention to save one pointer field in each arc; it computed |q| from |p| by means of an
+address calculation, using the fact that |p+q| is constant. @^pointer hacks@> That is
+impossible in \GO/. But we use the same arrangement, because it
+makes the final stage of |Delaunay| very simple.)
 
-@<Delaunay 자료 구조@>=
-type bnode struct {
-	u, v *gbgraph.Vertex // 분기 노드의 두 정점 (|u==nil|이면 끝 노드)
-	l, r *bnode          // |w|가 $uv$의 왼쪽·오른쪽일 때 갈 곳
-	tri  *darc           // 끝 노드: 삼각형의 한 호
+@<Initialize the array of arcs@>=
+arcBlock := make([]arc, 6*g.N-6)
+for i := range arcBlock {
+	arcBlock[i].mate = &arcBlock[len(arcBlock)-1-i]
+}
+nextArc := 0 // the first arc record that hasn't yet been used
+
+@ @<Call |f(u,v)| for each Delaunay edge...@>=
+for i := range nextArc {
+	f(arcBlock[i].vert, arcBlock[i].mate.vert)
 }
 
-@ 호와 그 짝은 |arcBlock| 안에서 대칭으로 놓인다: |p|와 그 짝 |q|의 자리 번호
-합은 늘 |m-1|이다($m$은 할당한 호의 총수 $6n-6$). 이 규약으로 호마다 포인터
-하나를 아낀다. 분기 노드는 \GO/의 GC에 맡겨 그때그때 |new|로 잡는다.
+@ The last and probably most crucial component of the data structure
+is the collection of {\sl branch nodes}, which will be linked together
+into a binary tree.  Given a new vertex |w|, we will ascertain what
+triangle it belongs to by starting at the root of this tree and
+executing a sequence of instructions, each of which has the form `if
+|w| lies to the right of the straight line from |u| to~|v| then go to
+$\alpha$ else go to~$\beta$', where $\alpha$ and~$\beta$ are nodes
+that continue the search. This process continues until we reach a
+terminal node, which says `congratulations, you're done, |w|~is in
+triangle such-and-such'. The terminal node points to one of the three
+arcs bounding that triangle. If a vertex of the triangle is~$\infty$,
+the terminal node points to the arc whose |vert| pointer is~|nil|.
 
-@<Delaunay 자료 구조@>=
-type dtri struct {
-	arcBlock []darc // 모든 호
-	maxIdx   int    // |arcBlock|의 마지막 자리, $6n-7$
-	nextIdx  int    // 아직 안 쓴 첫 호
-	root     bnode  // 삼각형을 찾기 시작하는 뿌리
+@<Declarations@>=
+type node struct {
+	u   *gbgraph.Vertex // first vertex, or |nil| if this is a terminal node
+	v   *gbgraph.Vertex // second vertex
+	l   *node           // go here if |w| lies to the left of $uv$
+	r   *node           // go here if |w| lies to the right of $uv$
+	tri *arc            // pointer to the triangle corresponding to a terminal node
 }
 
-func (dt *dtri) mate(a *darc) *darc { return &dt.arcBlock[dt.maxIdx-a.idx] }
-func (dt *dtri) off(a *darc, k int) *darc { return &dt.arcBlock[a.idx+k] }
-func (dt *dtri) terminal(a *darc) *bnode { return &bnode{tri: a} }
+@ The search tree just described is actually a dag (a directed acyclic
+graph), because it has overlapping subtrees. As the algorithm proceeds,
+the dag gets bigger and bigger, since the number of triangles keeps
+growing. Instructions are never deleted; we just extend the dag by
+substituting new branches for nodes that once were terminal.
 
-@ 함수 |flip|은 호 |c|의 왼쪽·오른쪽 두 삼각형을, 끝 노드 |xp|·|xpp|에 대응하는 두
-삼각형으로 갈아 끼운다. 변수 |t|·|tp|는 실제로 안 쓰인다.
+The expected number of nodes in this dag is $O(n)$ when there are $n$~vertices,
+if we input the vertices in random order. But it can be as high as order~$n^2$
+in the worst case. So our program will allocate nodes dynamically
+instead of assuming a maximum size. (The original allocated 127 of them at a time.)
 
-@<Delaunay 자료 구조@>=
-func flip(c, d, e *darc, t, tp, tpp, p *gbgraph.Vertex, xp, xpp *bnode) {
+A terminal node that points to the arc |p| is created by saying |&node{tri:p}|. When
+such a node becomes an instruction, we will replace all of its fields at once.
+
+@ The algorithm begins with a trivial triangulation that contains
+only the first two vertices, together with two ``triangles'' extending
+to infinity at their left and right.
+
+@<Initialize the data structures@>=
+@<Initialize the array of arcs@>
+root := new(node) // start here to locate a vertex in its triangle
+@<Make two ``triangles'' for |u|, |v|, and $\infty$@>
+
+@ In this section $\\{uv}$ stands for the arc from $u$ to~$v$, and `\.{inf}' in the name of an
+arc stands for~$\infty$. The |vert| fields of |uinf| and |vinf| remain~|nil|, representing~$\infty$.
+
+@<Make two ``triangles'' for |u|, |v|, and $\infty$@>=
+u, v := &g.Vertices[0], &g.Vertices[1]
+uv, vinf, infu := &arcBlock[0], &arcBlock[1], &arcBlock[2]
+vu, infv, uinf := uv.mate, vinf.mate, infu.mate
+root.u, root.v = u, v
+root.l, root.r = &node{tri: vinf}, &node{tri: uinf}
+uv.vert, uv.next, uv.inst = v, vinf, root.l
+vinf.next, vinf.inst = infu, root.l
+infu.vert, infu.next, infu.inst = u, uv, root.l
+vu.vert, vu.next, vu.inst = u, uinf, root.r
+uinf.next, uinf.inst = infv, root.r
+infv.vert, infv.next, infv.inst = v, vu, root.r
+nextArc += 3
+
+@* Delaunay updating.
+The main loop of the algorithm updates the data structure incrementally
+by adding one new vertex at a time. The new vertex will always be connected
+by an edge (i.e., by two arcs) to each of the vertices of the triangle that
+previously enclosed it. It might also deserve to be connected to other
+nearby vertices.
+
+@<Find the Delaunay triangulation...@>=
+@<Initialize the data structures@>
+for i := int64(2); i < g.N; i++ {
+	p := &g.Vertices[i]
+	@<Find an arc |a| on the boundary of the triangle containing |p|@>
+	@<Divide the triangle left of |a| into three triangles surrounding |p|@>
+	@<Explore the triangles around |p|, ``flipping'' until all that should touch |p| are found@>
+}
+
+@ We have set up the branch nodes so that they solve the triangle location
+problem.
+
+@<Find an arc |a| on the boundary of the triangle containing |p|@>=
+x := root
+for x.u != nil {
+	if ccw(x.u, x.v, p) {
+		x = x.l
+	} else {
+		x = x.r
+	}
+}
+a := x.tri // terminal node points to the arc we want
+
+@ Subdividing a triangle is an easy exercise in data structure manipulation,
+except that we must do something special when one of the vertices is
+infinite. Let's look carefully at what needs to be done.
+
+Suppose the triangle containing |p| has the vertices |q|, |r|, and |s|
+in counterclockwise order. Let |x| be the terminal node that points to
+the triangle~$\Delta qrs$. We want to change |x| so that we will be
+able to locate a future point of $\Delta qrs$ within either $\Delta pqr$,
+$\Delta prs$, or $\Delta psq$.
+
+If |q|, |r|, and |s| are finite, we will change |x| and add five new nodes
+as follows:
+$$\vbox{\halign{\hfil#:\enspace&#\hfil\cr
+$x$&if left of $rp$, go to $x''$, else go to $x'$;\cr
+$x'$&if left of $sp$, go to $y$, else go to $y'$;\cr
+$x''$&if left of $qp$, go to $y'$, else go to $y''$;\cr
+$y$&you're in $\Delta prs$;\cr
+$y'$&you're in $\Delta psq$;\cr
+$y''$&you're in $\Delta pqr$.\cr}}$$
+
+But if, say, $q=\infty$, such instructions make no sense,
+because there are lines in all directions that run from $\infty$ to any point.
+In such a case we use ``wedges'' instead of triangles, as explained below.
+
+At the beginning of the following code, we have |x==a.inst|.
+
+@<Divide the triangle left of |a| into three triangles surrounding |p|@>=
+b := a.next
+c := b.next
+q, r, s := a.vert, b.vert, c.vert
+@<Create new terminal nodes |y|, |yp|, |ypp|, and new arcs pointing to them@>
+if q == nil {
+	@<Compile instructions to update convex hull@>
+} else {
+	*x = node{u: r, v: p,
+		l: &node{u: q, v: p, l: yp, r: ypp}, // instruction $x''$ above
+		r: &node{u: s, v: p, l: y, r: yp}} // instruction $x'$ above
+}
+
+@ The only subtle point here is that |q=a.vert| might be |nil|. A terminal
+node must point to the proper arc of an infinite triangle.
+
+Again |pq| is the arc from |p| to~|q|, and so on. Arcs
+|a|, |b|, and |c| lead from $s$ to~$q$, from $q$ to~$r$, and from $r$ to~$s$,
+respectively.
+
+@<Create new terminal nodes |y|, |yp|, |ypp|, and new arcs pointing to them@>=
+pq, pr, ps := &arcBlock[nextArc], &arcBlock[nextArc+1], &arcBlock[nextArc+2]
+qp, rp, sp := pq.mate, pr.mate, ps.mate
+nextArc += 3
+y, yp, ypp := &node{tri: c}, &node{tri: a}, &node{tri: pq}
+pq.vert, pr.vert, ps.vert = q, r, s
+qp.vert, rp.vert, sp.vert = p, p, p
+pr.next, c.next, sp.next = c, sp, pr // $\Delta prs$
+pr.inst, c.inst, sp.inst = y, y, y
+ps.next, a.next, qp.next = a, qp, ps // $\Delta psq$
+ps.inst, a.inst, qp.inst = yp, yp, yp
+pq.next, b.next, rp.next = b, rp, pq // $\Delta pqr$
+pq.inst, b.inst, rp.inst = ypp, ypp, ypp
+
+@ Outside of the current convex hull, we have ``wedges'' instead of
+triangles. Wedges are exterior angles whose points lie outside an
+edge $rs$ of the convex hull, but not outside the next edge on the other
+side of point |r|. When a new point lies in such a wedge, we have to
+see if it also lies outside the edges $st$, $tu$, etc., in the
+clockwise direction, in which case the convex hull loses points
+$s$, $t$, etc., and we must update the new wedges accordingly.
+
+This was the hardest part of the program to prove correct; a complete
+proof can be found in {\sl Axioms and Hulls}.
+
+@<Compile...@>=
+xp := &node{u: s, v: p, l: y, r: yp}
+*x = node{u: r, v: p, l: ypp, r: xp}
+d := a.mate.next
+t := d.vert
+for t != r && ccw(p, s, t) {
+	xpp := &node{tri: d}
+	xp.r = d.inst
+	xp = d.inst
+	*xp = node{u: t, v: p, l: xpp, r: yp}
+	aa := a.mate
+	flip(a, aa, d, t, p, xpp, yp)
+	a = aa.next
+	d = a.mate.next
+	s, t = t, d.vert
+	yp.tri = a
+}
+xp = &node{tri: d.next}
+*d.inst = node{u: s, v: p, l: xp, r: yp}
+d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
+r = s // this value of |r| shortens the exploration step that follows
+
+@ The updating process finishes by walking around the triangles
+that surround |p|, making sure that none of them are adjacent to
+triangles containing |p| in their circumcircle. (Such triangles are
+no longer in the Delaunay triangulation, by definition.)
+
+@<Explore...@>=
+for {
+	d := c.mate
+	e := d.next
+	t, tp, tpp := d.vert, c.vert, e.vert
+	if tpp != nil && incircle(tpp, tp, t, p) { // triangle $tt''t'$ no longer Delaunay
+		xp, xpp := &node{tri: e}, &node{tri: d}
+		*c.inst = node{u: tpp, v: p, l: xp, r: xpp}
+		*d.inst = node{u: tpp, v: p, l: xp, r: xpp}
+		flip(c, d, e, tpp, p, xp, xpp)
+		c = e
+	} else if tp == r {
+		break
+	} else {
+		c = c.next.mate.next
+	}
+}
+
+@ Here |d| is the mate of |c|, |e=d.next|, |t=d.vert|, |tp=c.vert|,
+and |tpp=e.vert|. The triangles $\Delta tt'p$ and $\Delta t'tt''$ to the
+left and right of arc~|c| are being replaced in the current triangulation
+by $\Delta ptt''$ and $\Delta t''t'p$, corresponding to terminal nodes
+|xp| and |xpp|. (In the original, |t| and |tp| were also
+parameters of |flip|. But their values were not actually used, so
+Knuth remarked that some optimization was possible.)
+
+@<Other...@>=
+func flip(c, d, e *arc, tpp, p *gbgraph.Vertex, xp, xpp *node) {
 	ep, cp := e.next, c.next
 	cpp := cp.next
 	e.next, c.next, cpp.next = c, cpp, e
@@ -601,362 +763,304 @@ func flip(c, d, e *darc, t, tp, tpp, p *gbgraph.Vertex, xp, xpp *bnode) {
 	d.vert = tpp
 }
 
-@* Delaunay 서브루틴. 알고리즘은 한 번에 정점 하나씩 자료구조를 갱신한다. 새
-정점은 늘 자기를 품던 삼각형의 세 꼭짓점과 이어지고, 가까운 다른 정점과도 이어질
-수 있다. \CEE/처럼 작업 변수들을 함수 어귀에 한꺼번에 선언하고 |:=| 대신 |=|로
-대입한다.
+@* Use of mileage data. The |Delaunay| routine is now complete, and the
+only missing piece of code is the promised routine that generates
+planar graphs based on data from the real world.
 
-@<Delaunay 서브루틴@>=
-func Delaunay(g *gbgraph.Graph, f func(u, v *gbgraph.Vertex)) {
-	if g.N < 2 {
-		return // 정점이 둘은 있어야 간선이 있다
-	}
-	dt := &dtri{}
-	var a, aa, b, c, d, e *darc
-	var p, q, r, s, t, tp, tpp, u, v *gbgraph.Vertex
-	var x, y, yp, ypp *bnode
-	@<자료 구조를 초기화한다@>
-	for pi := int64(2); pi < g.N; pi++ {
-		p = &g.Vertices[pi]
-		@<|p|를 품은 삼각형의 경계 호 |a|를 찾는다@>
-		@<|a|의 왼쪽 삼각형을 |p|를 둘러싼 세 삼각형으로 나눈다@>
-		@<|p|를 둘러싼 삼각형들을 살피며 이웃을 뒤집는다@>
-	}
-	@<델로네 간선마다 |f(u,v)|를 부른다@>
-}
+The subroutine call {\advance\thinmuskip 0mu plus 4mu
+|PlaneMiles(n,northWeight,westWeight,popWeight,extend,prob,seed,dir)|}
+will construct a planar graph with min$(128,n)$ vertices, where the
+vertices are exactly the same as the cities produced by the subroutine call
+{\advance\thinmuskip 0mu plus 4mu
+|Miles(n,northWeight,westWeight,popWeight,0,0,seed,dir)|}. (As
+explained in module {\sc GB\_\,MILES}, the weight parameters |northWeight|,
+|westWeight|, and |popWeight| are used to rank the cities by
+location and/or population.)  The edges of the new graph are obtained
+by first constructing the Delaunay triangulation of those cities,
+based on a simple projection onto the plane using their latitude and
+longitude, then discarding each Delaunay edge with probability
+|prob/65536|. The length of each surviving edge is the same as the
+mileage between cities that would appear in the complete graph
+produced by |Miles|.
 
-@ 처음엔 두 정점 |u|, |v|와, 그 왼쪽·오른쪽으로 무한대까지 뻗은 두 ``삼각형''만
-가진 자명한 삼각분할로 시작한다.
+If |extend| is true, an additional vertex representing $\infty$ is also
+included. The Delaunay triangulation includes edges of length |Infty|
+connecting this vertex with all cities on the convex hull; these edges,
+like the others, are subject to being discarded with probability |prob/65536|.
+(See the description of |Plane| for further comments about using
+|prob| to control the sparseness of the graph.)
 
-@<자료 구조를 초기화한다@>=
-m := 6*g.N - 6
-dt.arcBlock = make([]darc, m)
-for i := range dt.arcBlock {
-	dt.arcBlock[i].idx = i
-}
-dt.maxIdx = int(m) - 1
-u = &g.Vertices[0]
-v = &g.Vertices[1]
-@<|u|, |v|, $\infty$로 두 ``삼각형''을 만든다@>
+The weight parameters must satisfy
+$$ \vert|northWeight|\vert\le100{,}000,\quad
+   \vert|westWeight|\vert\le100{,}000,\quad
+   \vert|popWeight|\vert\le100.$$
+Vertices of the graph will appear in order of decreasing weight.
+The |seed| parameter defines the pseudo-random numbers used wherever
+a ``random'' choice between equal-weight vertices needs to be made,
+or when deciding whether to discard a Delaunay edge.
 
-@ @<|u|, |v|, $\infty$로 두 ``삼각형''을 만든다@>=
-dt.root.u, dt.root.v = u, v
-a = &dt.arcBlock[dt.nextIdx]
-x = dt.terminal(dt.off(a, 1))
-dt.root.l = x
-a.vert, a.next, a.inst = v, dt.off(a, 1), x
-dt.off(a, 1).next, dt.off(a, 1).inst = dt.off(a, 2), x // |(a+1).vert=nil|, 곧 $\infty$
-dt.off(a, 2).vert, dt.off(a, 2).next, dt.off(a, 2).inst = u, a, x
-b = dt.mate(a)
-x = dt.terminal(dt.off(b, -2))
-dt.root.r = x
-b.vert, b.next, b.inst = u, dt.off(b, -2), x
-dt.off(b, -2).next, dt.off(b, -2).inst = dt.off(b, -1), x // |(b-2).vert=nil|
-dt.off(b, -1).vert, dt.off(b, -1).next, dt.off(b, -1).inst = v, b, x
-dt.nextIdx += 3
+The final parameter, |dir|, was not present in the original; it
+names the directory in which \.{miles.dat} can be found.
 
-@ 분기 노드들이 삼각형 찾기 문제를 풀도록 짜였으므로, 뿌리에서 시작해 끝 노드에
-이를 때까지 따라간다.
-
-@<|p|를 품은 삼각형의 경계 호 |a|를 찾는다@>=
-x = &dt.root
-for {
-	if ccw(x.u, x.v, p) {
-		x = x.l
-	} else {
-		x = x.r
-	}
-	if x.u == nil {
-		break // 끝 노드에 이르렀다
-	}
-}
-a = x.tri
-
-@ 점 |p|를 품은 삼각형의 꼭짓점을 반시계 방향으로 |q|, |r|, |s|라 하자. 끝 노드
-|x|를 고쳐, 앞으로 이 삼각형의 점을 세 부분 삼각형 가운데 하나에서 찾도록 한다.
-꼭짓점 |q|가 $\infty$면 삼각형 대신 ``쐐기(wedge)''를 쓴다.
-
-@<|a|의 왼쪽 삼각형을 |p|를 둘러싼 세 삼각형으로 나눈다@>=
-b = a.next
-c = b.next
-q, r, s = a.vert, b.vert, c.vert
-@<끝 노드 |y|, |yp|, |ypp|와 그들을 가리키는 새 호들을 만든다@>
-if q == nil {
-	@<볼록 껍질을 갱신하는 지시를 짓는다@>
-} else {
-	x.u, x.v = r, p
-	xp := new(bnode)
-	xp.u, xp.v, xp.l, xp.r = q, p, yp, ypp // 지시 $x''$
-	x.l = xp
-	xp = new(bnode)
-	xp.u, xp.v, xp.l, xp.r = s, p, y, yp // 지시 $x'$
-	x.r = xp
-}
-
-@ 값 |q=a.vert|가 |nil|일 수 있음이 유일한 미묘함이다. 끝 노드는 무한 삼각형의
-알맞은 호를 가리켜야 한다.
-
-@<끝 노드 |y|, |yp|, |ypp|와 그들을 가리키는 새 호들을 만든다@>=
-na := &dt.arcBlock[dt.nextIdx]
-yp = dt.terminal(a)
-ypp = dt.terminal(na)
-y = dt.terminal(c)
-c.inst, a.inst, b.inst = y, yp, ypp
-e = dt.mate(na)
-a.next, b.next, c.next = e, dt.off(e, -1), dt.off(e, -2)
-na.vert, na.next, na.inst = q, b, ypp
-dt.off(na, 1).vert, dt.off(na, 1).next, dt.off(na, 1).inst = r, c, y
-dt.off(na, 2).vert, dt.off(na, 2).next, dt.off(na, 2).inst = s, a, yp
-e.vert, dt.off(e, -1).vert, dt.off(e, -2).vert = p, p, p
-e.next, dt.off(e, -1).next, dt.off(e, -2).next = dt.off(na, 2), na, dt.off(na, 1)
-e.inst, dt.off(e, -1).inst, dt.off(e, -2).inst = yp, ypp, y
-dt.nextIdx += 3
-
-@ 볼록 껍질 밖에는 삼각형 대신 쐐기가 있다. 새 점이 쐐기에 들면, 시계 방향으로
-$st$, $tu$, \dots 변 밖에도 있는지 살펴, 그렇다면 볼록 껍질에서 점들을 덜어내며
-쐐기를 갱신한다. 프로그램에서 옳음을 증명하기 가장 어려웠던 대목이다.
-
-@<볼록 껍질을 갱신하는 지시를 짓는다@>=
-xp := new(bnode)
-x.u, x.v, x.l = r, p, ypp
-xp.u, xp.v, xp.l, xp.r = s, p, y, yp
-x.r = xp
-aa = dt.mate(a)
-d = aa.next
-t = d.vert
-for t != r && ccw(p, s, t) {
-	@<쐐기를 하나 넘기고 삼각형을 뒤집는다@>
-}
-xp = dt.terminal(d.next)
-x = d.inst
-x.u, x.v, x.l, x.r = s, p, xp, yp
-d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
-r = s // 이 |r| 값은 뒤따르는 탐색 단계를 줄여 준다
-
-@ @<쐐기를 하나 넘기고 삼각형을 뒤집는다@>=
-xpp := dt.terminal(d)
-xp.r = d.inst
-xp = d.inst
-xp.u, xp.v, xp.l, xp.r = t, p, xpp, yp
-flip(a, aa, d, s, nil, t, p, xpp, yp)
-a = aa.next
-aa = dt.mate(a)
-d = aa.next
-s, t = t, d.vert
-yp.tri = a
-
-@ 갱신은 |p|를 둘러싼 삼각형들을 돌며, 그중 어느 것도 |p|를 외접원 안에 품은
-삼각형과 이웃하지 않도록 하며 끝난다(그런 삼각형은 더는 델로네가 아니다).
-
-@<|p|를 둘러싼 삼각형들을 살피며 이웃을 뒤집는다@>=
-for {
-	d = dt.mate(c)
-	e = d.next
-	t, tp, tpp = d.vert, c.vert, e.vert
-	if tpp != nil && incircle(tpp, tp, t, p) {
-		@<삼각형 $tt''t'$이 더는 델로네가 아니니 뒤집는다@>
-		c = e
-	} else if tp == r {
-		break
-	} else {
-		aa = dt.mate(c.next)
-		c = aa.next
-	}
-}
-
-@ @<삼각형 $tt''t'$이 더는 델로네가 아니니 뒤집는다@>=
-xp := dt.terminal(e)
-xpp := dt.terminal(d)
-x = c.inst
-x.u, x.v, x.l, x.r = tpp, p, xp, xpp
-x = d.inst
-x.u, x.v, x.l, x.r = tpp, p, xp, xpp
-flip(c, d, e, t, tp, tpp, p, xp, xpp)
-
-@ 삼각분할이 끝나면, 앞쪽에서 자라난 호와 뒤쪽의 그 짝을 짝지어 각 간선마다
-콜백을 부른다.
-
-@<델로네 간선마다 |f(u,v)|를 부른다@>=
-for i := 0; i < dt.nextIdx; i++ {
-	ai := &dt.arcBlock[i]
-	f(ai.vert, dt.mate(ai).vert)
-}
-
-@* 마일리지 자료 이용. 함수 |PlaneMiles(n, northWeight, westWeight, popWeight, extend,
-prob, seed, dir)|은 $\min(128,n)$개 정점을 가진 평면 그래프를 짓는다. 정점은
-|Miles|가 내는 도시와 똑같고, 간선은 위도·경도를 평면에 투영해 만든 델로네
-삼각분할에서 얻되 |prob|/65536로 버린다. 살아남은 간선의 길이는 두 도시 사이의
-마일리지다.
-
-인자 |maxDistance|를 1로 주어 |Miles|가 정점만 있고 간선은 없는 그래프를 내게 한다.
-정점의 좌표 필드 |X.I|·|Y.I|·|Z.I|는 |Delaunay|에 알맞게 채워져 있다. \CEE/는
-간선 길이를 |miles_distance|(가장 최근 그래프의 전역 상태)로 읽었지만, \GO/에서는
-|MilesRNGDist|가 함께 돌려주는 가지치기 전 거리 행렬에서 |Z.I|(도시 번호)로
-찾는다.
-
-@ \CEE/ 생성기들은 전역 |gb_flip| 스트림 하나를 공유한다. 함수 |PlaneMiles|는 |rng|
-하나를 열어 |MilesRNGDist|에 넘겨 도시 선택에 쓰게 하고, 그 뒤 {\sl같은\/} |rng|를
-델로네 간선 버리기에 이어 쓴다 --- 그래야 \CEE/와 난수열이 맞는다.
-
-@<PlaneMiles 서브루틴@>=
-func PlaneMiles(n, northWeight, westWeight, popWeight int64, extend bool,
-	prob, seed int64, dir string) (*gbgraph.Graph, error) {
+@<The |PlaneMiles| routine@>=
+func PlaneMiles(n int64, // number of vertices desired
+	northWeight int64, // coefficient of latitude in the weight function
+	westWeight int64, // coefficient of longitude in the weight function
+	popWeight int64, // coefficient of population in the weight function
+	extend bool, // should a point at infinity be included?
+	prob int64, // probability of rejecting a Delaunay edge
+	seed int64, // random number seed
+	dir string) (*gbgraph.Graph, error) {
 	rng := gbflip.New(seed)
-	g, dist, err := gbmiles.MilesRNGDist(
-		n, northWeight, westWeight, popWeight, 1, 0, seed, rng, dir)
-	if err != nil {
-		return nil, err // |MilesRNGDist|가 이미 사정을 알렸다
-	}
-	g.ID = fmt.Sprintf("plane_miles(%d,%d,%d,%d,%d,%d,%d)",
-		n, northWeight, westWeight, popWeight, boolInt(extend), prob, seed)
-	@<무한 정점을 마련하고 델로네 간선을 마일리지로 잇는다@>
+	@<Use |MilesRNGDist| to set up the vertices of a graph@>
+	@<Append Delaunay edges with length in miles, rejecting with probability |prob/65536|@>
 	if extend {
-		g.N++ // ``무한'' 정점을 정식 정점으로 만든다
+		newGraph.N++ // make the ``infinite'' vertex legitimate
 	}
-	return g, nil
+	return newGraph, nil
 }
 
-@ @<무한 정점을 마련하고 델로네 간선을 마일리지로 잇는다@>=
-var infVertex *gbgraph.Vertex
-if extend {
-	infVertex = &g.Vertices[g.N]
-	infVertex.Name = "INF"
-	infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
-}
-newMileEdge := func(u, v *gbgraph.Vertex) {
-	if (rng.Next() >> 15) >= prob {
-		if u != nil {
-			if v != nil {
-				g.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
-			} else if infVertex != nil {
-				g.NewEdge(u, infVertex, infty)
-			}
-		} else if infVertex != nil {
-			g.NewEdge(infVertex, v, infty)
-		}
-	}
-}
-Delaunay(g, newMileEdge)
+@ By setting the |maxDistance| parameter to~1, we cause |MilesRNGDist|
+to produce a graph having the desired vertices but no edges.
+The vertices of this graph will have appropriate coordinate fields
+|x_coord|, |y_coord|, and~|z_coord|. We also obtain the matrix of distances,
+and our own generator |rng| will be ready to supply more random numbers.
 
-@* 시험. \.{miles.dat}이 \.{../data}에 있다고 보고, {\sc GB\_\,SAMPLE}이 내놓는
-\.{sample.correct}와 대조한다. 함수 |PlaneMiles|는 |Delaunay|를 end-to-end로 거치므로
-가장 든든한 검사다.
+(If |miles| failed while |extend| was nonzero, the original program neglected to restore
+\\{extra\_n}, the number of shadow vertices, to its previous value. Then every graph
+constructed afterwards had one shadow vertex too many---a harmless slip, which cannot occur here.)
+
+@<Use |MilesRNGDist|...@>=
+newGraph, dist, err := gbmiles.MilesRNGDist(n, northWeight, westWeight, popWeight,
+	1, 0, seed, rng, dir)
+if err != nil {
+	return nil, err // |MilesRNGDist| has explained the problem
+}
+n = newGraph.N // compute true number of vertices
+@<Prepare a vertex called \.{INF}, if |extend| is true@>
+newGraph.ID = fmt.Sprintf("plane_miles(%d,%d,%d,%d,%d,%d,%d)",
+	n, northWeight, westWeight, popWeight, ext, prob, seed)
+
+@ (In the original, the mileages had all been negated by |miles|, and they needed to be made
+positive again.)
+
+@<Append Delaunay edges with length in miles, rejecting with probability |prob/65536|@>=
+Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
+	if rng.Next()>>15 < prob {
+		return
+	}
+	if u != nil && v != nil {
+		newGraph.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
+	} else if extend {
+		@<Append an edge between $\infty$ and a finite vertex@>
+	}
+})
+
+@* Validation. First let's make sure that |intSqrt| has the property that was claimed for it.
 
 @(gbplane_test.go@>=
 package gbplane
 
-import "testing"
+import (
+	"slices"
+	"testing"
+	@#
+	"github.com/sjnam/go-sgb/gbgraph"
+	"github.com/sjnam/go-sgb/gbmiles"
+)
 
-const dataDir = "../data"
+@<Test helpers@>
+@<Tests@>
 
-@ 호출 |plane_miles(50,500,-100,1,1,40000,271818)|은 정점 51개·호 96개짜리
-그래프이고, 그 14번 정점은 ``Saint Louis, MO''(인구 453085, 좌표 3293·1785,
-도시 번호 24)이며, 세 호가 각각 Waterloo·South Bend·San Diego로 373·358·1875
-마일씩 간다. 정점·좌표·호 차례·길이까지 글자 그대로 맞아야 |Miles|의 도시 선택,
-|Delaunay|의 삼각분할, |gbflip| 난수열이 모두 \CEE/와 비트까지 같다는 뜻이다.
-
-@(gbplane_test.go@>=
-func TestPlaneMiles(t *testing.T) {
-	g, err := PlaneMiles(50, 500, -100, 1, true, 40000, 271818, dataDir)
+@ @<Test helpers@>=
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	@<그래프의 크기와 머리글을 확인한다@>
-	@<정점 14와 그 호들을 확인한다@>
+	return g
 }
 
-@ @<그래프의 크기와 머리글을 확인한다@>=
-if g.ID != "plane_miles(50,500,-100,1,1,40000,271818)" {
-	t.Errorf("ID = %q", g.ID)
-}
-if g.N != 51 || g.M != 96 {
-	t.Fatalf("N=%d M=%d, 원함 N=51 M=96", g.N, g.M)
-}
-if g.UtilTypes != "ZZIIIIZZZZZZZZ" {
-	t.Errorf("UtilTypes = %q", g.UtilTypes)
-}
-
-@ @<정점 14와 그 호들을 확인한다@>=
-v := &g.Vertices[14]
-if v.Name != "Saint Louis, MO" || v.W.I != 453085 ||
-	v.X.I != 3293 || v.Y.I != 1785 || v.Z.I != 24 {
-	t.Fatalf("정점 14 = %q[%d][%d][%d][%d]", v.Name, v.W.I, v.X.I, v.Y.I, v.Z.I)
-}
-type arc struct {
-	name string
-	len  int64
-}
-var got []arc
-for a := range v.AllArcs() {
-	got = append(got, arc{a.Tip.Name, a.Len})
-}
-want := []arc{
-	{"Waterloo, IA", 373}, {"South Bend, IN", 358}, {"San Diego, CA", 1875},
-}
-@<|got|과 |want|를 견준다@>
-
-@ @<|got|과 |want|를 견준다@>=
-if len(got) != len(want) {
-	t.Fatalf("정점 14의 호 %d개, 원함 %d개", len(got), len(want))
-}
-for i, a := range want {
-	if got[i] != a {
-		t.Errorf("호 %d = %v, 원함 %v", i, got[i], a)
+@ @<Tests@>=
+func TestIntSqrt(t *testing.T) {
+	if intSqrt(0) != 0 || intSqrt(1) != 1024 || intSqrt(2) != 1448 {
+		t.Errorf("the first values are %d, %d, %d", intSqrt(0), intSqrt(1), intSqrt(2))
+	}
+	for x := int64(1); x < 1<<31; x += 1 + x/999 {
+		if s := intSqrt(x); x<<20-s > s*s || s*s >= x<<20+s {
+			t.Errorf("intSqrt(%d)=%d", x, s)
+		}
 	}
 }
 
-@ 함수 |Plane|은 \.{sample.correct}에 없으므로 짜임새를 확인한다. 조건 |extend|이고 |prob=0|
-이면 정점 |n+1|개짜리 평면 그래프가 가질 수 있는 최대 간선 수 $3(n-1)$개, 곧 호
-$6(n-1)$개를 가진다.
+@ The Delaunay edges of a small, nondegenerate set of points can be found by brute force:
+Three points belong to a triangle if and only if
+their circle contains none of the others; two points belong to an edge of the convex
+hull if and only if all the others lie on the same side.
 
-@(gbplane_test.go@>=
-func TestPlaneFullTriangulation(t *testing.T) {
-	const n = 20
-	g, err := Plane(n, 1000, 1000, true, 0, 12345)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != n+1 {
-		t.Fatalf("N=%d, 원함 %d", g.N, n+1)
-	}
-	if g.M != 6*(n-1) {
-		t.Fatalf("M=%d, 원함 %d (호 $6(n-1)$개)", g.M, 6*(n-1))
-	}
-	@<평균 차수가 6보다 조금 작은지 본다@>
-}
-
-@ 들어가며에서 밝힌 평균 차수 $6(n-1)/(n+1)$도 확인한다. 6보다 조금 작아야
-한다.
-
-@<평균 차수가 6보다 조금 작은지 본다@>=
-avg := float64(g.M) / float64(g.N)
-if want := 6 * float64(n-1) / float64(n+1); avg != want {
-	t.Errorf("평균 차수 = %.4f, 원함 %.4f", avg, want)
-}
-if avg >= 6 {
-	t.Errorf("평균 차수 %.4f는 6보다 작아야 한다", avg)
-}
-
-@ 조건 |prob=32768|이면 델로네 간선의 절반쯤이 버려지므로 평균 차수가 3 언저리가
-되어야 한다. 통계적 주장이라 넉넉한 범위로 확인한다.
-
-@(gbplane_test.go@>=
-func TestPlaneHalfDiscarded(t *testing.T) {
-	const n = 400
-	g, err := Plane(n, 4000, 4000, true, 32768, 271828)
-	if err != nil {
-		t.Fatal(err)
-	}
-	full, err := Plane(n, 4000, 4000, true, 0, 271828)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := float64(g.M) / float64(full.M); r < 0.4 || r > 0.6 {
-		t.Errorf("남은 간선의 비율 = %.3f, 절반 언저리라야 한다", r)
-	}
-	if avg := float64(g.M) / float64(g.N); avg < 2.4 || avg > 3.6 {
-		t.Errorf("평균 차수 = %.3f, 3 언저리라야 한다", avg)
+@<Tests@>=
+func TestBruteForce(t *testing.T) {
+	const n = 12
+	for seed := range int64(100) {
+		g := must(Plane(n, 0, 0, true, 0, seed))
+		var edge [n + 1][n + 1]bool
+		for i := range n {
+			for j := range n {
+				if i != j {
+					@<Find the edges of triangles that contain $i$ and $j$@>
+				}
+			}
+		}
+		for i := range n + 1 {
+			v := &g.Vertices[i]
+			for j := range n + 1 {
+				if edge[i][j] != adjacent(v, &g.Vertices[j]) {
+					t.Errorf("%s: is %d adjacent to %d?", g.ID, i, j)
+				}
+			}
+		}
 	}
 }
 
-@* 찾아보기.
+func adjacent(u, v *gbgraph.Vertex) bool {
+	for a := range u.AllArcs() {
+		if a.Tip == v {
+			return true
+		}
+	}
+	return false
+}
+
+@ Here we think of |edge[i]| as the set of all neighbors of $i$.
+
+@<Find the edges of triangles that contain $i$ and $j$@>=
+left := 0 // the number of points to the left of $ij$
+for k := range n {
+	if k != i && k != j && area(g, i, j, k) > 0 {
+		left++
+		empty := true
+		for l := range n {
+			empty = empty && (l == i || l == j || l == k || !inside(g, i, j, k, l))
+		}
+		if empty {
+			edge[i][j], edge[j][i] = true, true
+		}
+	}
+}
+if left == 0 || left == n-2 {
+	edge[i][n], edge[n][i], edge[i][j] = true, true, true
+}
+
+@ @<Test helpers@>=
+func area(g *gbgraph.Graph, i, j, k int) int64 {
+	u, v, w := &g.Vertices[i], &g.Vertices[j], &g.Vertices[k]
+	return (v.X.I-u.X.I)*(w.Y.I-u.Y.I) - (v.Y.I-u.Y.I)*(w.X.I-u.X.I)
+}
+
+func inside(g *gbgraph.Graph, i, j, k, l int) bool { // is $l$ inside the circle $ijk$?
+	power := func(i int) int64 {
+		dx, dy := g.Vertices[i].X.I-g.Vertices[l].X.I, g.Vertices[i].Y.I-g.Vertices[l].Y.I
+		return dx*dx + dy*dy
+	}
+	return power(i)*area(g, l, j, k)+power(j)*area(g, l, k, i)+power(k)*area(g, l, i, j) > 0
+}
+
+@ When the points are highly degenerate, we can at least verify that the edges form a
+triangulation: There are $3(n-1)$ of them, all different, and every edge belongs to
+triangles on both sides.
+
+@<Tests@>=
+func TestDegeneracy(t *testing.T) {
+	for n := int64(2); n <= 60; n++ {
+		for size := int64(1); size <= 8; size++ {
+			g := must(Plane(n, size, size, true, 0, n*size))
+			if g.N != n+1 || g.M != 6*(n-1) {
+				t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
+			}
+			for v := range g.AllVertices() {
+				var tips []int64
+				for a := range v.AllArcs() {
+					tips = append(tips, g.Index(a.Tip))
+				}
+				slices.Sort(tips)
+				if len(slices.Compact(tips)) < min(int(n), 3) || slices.Contains(tips, g.Index(v)) {
+					t.Errorf("%s: vertex %s is adjacent to %d", g.ID, v.Name, tips)
+				}
+			}
+		}
+	}
+}
+
+@ @<Tests@>=
+func TestRejection(t *testing.T) {
+	full, half := must(Plane(1000, 0, 0, true, 0, 5)), must(Plane(1000, 0, 0, true, 32768, 5))
+	if half.M < full.M*4/10 || half.M > full.M*6/10 {
+		t.Errorf("%d of %d arcs were not rejected", half.M, full.M)
+	}
+	if g := must(Plane(1000, 0, 0, true, 65536, 5)); g.M != 0 {
+		t.Errorf("%s has %d arcs", g.ID, g.M)
+	}
+	for _, c := range []struct {
+		n, x, y int64
+		err     gbgraph.PanicCode
+	}{{1, 5, 5, gbgraph.VeryBadSpecs}, {2, 16385, 1, gbgraph.BadSpecs}, {2, 1, 16385, gbgraph.BadSpecs}} {
+		if _, err := Plane(c.n, c.x, c.y, false, 0, 0); err != c.err {
+			t.Errorf("Plane(%d,%d,%d) gives %v", c.n, c.x, c.y, err)
+		}
+	}
+}
+
+@ The lengths in a graph produced by |PlaneMiles| should agree with those of a complete graph
+produced by |Miles|.
+
+@<Tests@>=
+func TestMileage(t *testing.T) {
+	for _, n := range []int64{1, 2, 3, 50, 128, 0, 200} {
+		g := must(PlaneMiles(n, 1, -2, 3, true, 0, n, "../data"))
+		h := must(gbmiles.Miles(n, 1, -2, 3, 0, 0, n, "../data"))
+		if g.N != h.N+1 || g.M != 6*(h.N-1) || g.Vertices[h.N].Name != "INF" {
+			t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
+		}
+		for i := range h.N {
+			u, v := &g.Vertices[i], &h.Vertices[i]
+			if u.Name != v.Name {
+				t.Errorf("%s: vertex %d is %s, not %s", g.ID, i, u.Name, v.Name)
+			}
+			length := map[int64]int64{h.N: Infty}
+			for a := range v.AllArcs() {
+				length[h.Index(a.Tip)] = a.Len
+			}
+			for a := range u.AllArcs() {
+				if l := length[g.Index(a.Tip)]; a.Len != l {
+					t.Errorf("%s--%s has length %d, not %d", u.Name, a.Tip.Name, a.Len, l)
+				}
+			}
+		}
+	}
+}
+
+@ The graph |PlaneMiles(50,500,-100,1,true,40000,271818,dir)| is tested
+also by {\sc TEST\_\,SAMPLE}. Here are the facts about vertex~14 that are
+recorded in the file \.{sample.correct} of the original distribution.
+
+@<Tests@>=
+func TestSaintLouis(t *testing.T) {
+	g := must(PlaneMiles(50, 500, -100, 1, true, 40000, 271818, "../data"))
+	v := &g.Vertices[14]
+	if g.ID != "plane_miles(50,500,-100,1,1,40000,271818)" || g.N != 51 || g.M != 96 ||
+		v.Name != "Saint Louis, MO" || v.W.I != 453085 ||
+		v.X.I != 3293 || v.Y.I != 1785 || v.Z.I != 24 {
+		t.Errorf("%s has %d arcs, and vertex 14 is %s", g.ID, g.M, v.Name)
+	}
+	var tips []string
+	var lengths []int64
+	for a := range v.AllArcs() {
+		tips, lengths = append(tips, a.Tip.Name), append(lengths, a.Len)
+	}
+	if !slices.Equal(tips, []string{"Waterloo, IA", "South Bend, IN", "San Diego, CA"}) ||
+		!slices.Equal(lengths, []int64{373, 358, 1875}) {
+		t.Errorf("the neighbors of Saint Louis are %q, at distances %d", tips, lengths)
+	}
+}
+
+@* Index. As usual, we close with an index that
+shows where the identifiers of \\{gbplane} are defined and used.

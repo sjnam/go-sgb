@@ -215,6 +215,19 @@ SIC_codes § =Z.A
 flow § =A.I
 sector_total § =Y.I
 
+== gbplane
+index_no "gb_miles.w" =Z.I
+insFinite § -
+long "C" =int64
+maxDistance "gb_miles.w" -
+miles "gb_miles.w" =Miles
+new_euclid_edge "gb_plane.w" -
+plane "gb_plane.w" =Plane
+sign_test "gb_plane.w" =signTest
+x_coord § =X.I
+y_coord § =Y.I
+z_coord § =Z.I
+
 == roget_components
 arc_from § =X.V
 cat_no "gb_roget.w" =U.I
