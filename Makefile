@@ -113,10 +113,10 @@ clean:
 	rm -f demos/*/*.go demos/*/*.tex demos/*/*.idx demos/*/*.scn demos/*/*.toc demos/*/*.log demos/*/*.dvi
 	rm -f */*.aux */*.mref */*.smref demos/*/*.aux demos/*/*.mref demos/*/*.smref  # made by gtwill
 	rm -f */*.bux demos/*/*.bux *.bux    # made by twill/bux.py
-	# chain_bound.pdf is committed (.gitignore makes an exception for it), so it stays;
-	# the PDFs of all other demos can be made again.
+	# chain_bound.pdf and decoframe.pdf are committed (.gitignore makes exceptions
+	# for them), so they stay; the PDFs of all other demos can be made again.
 	find demos -mindepth 2 -maxdepth 2 -name '*.pdf' \
-	  ! -name chain_bound.pdf -delete
+	  ! -name chain_bound.pdf ! -name decoframe.pdf -delete
 	rm -f demos/*/*.mpx demos/*/*.[0-9]*        # made by MetaPost (but the *.mp files stay)
 	for r in $(ROOTS); do \
 	  rm -f $$r.go $$r.tex $$r.idx $$r.scn $$r.toc $$r.log $$r.pdf $$r.aux $$r.mref $$r.smref; \
