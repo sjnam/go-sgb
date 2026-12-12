@@ -1,259 +1,198 @@
-//line gbrand.gw:527
+//line gbrand.gw:579
 package gbrand
 
-import "testing"
+import (
+	"maps"
+	"math/rand"
+	"testing"
 
-//line gbrand.gw:541
-func TestBasicUndirected(t *testing.T) {
-	g, err := RandomGraph(1000, 5000, 0, false, false, nil, nil, 1, 1, 0)
+	"github.com/sjnam/go-sgb/gbgraph"
+)
+
+//line gbrand.gw:593
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	if g.N != 1000 {
-		t.Errorf("N = %d, 원함 1000", g.N)
-	}
-	if g.M != 10000 {
-		t.Errorf("M = %d, 원함 10000", g.M)
-	}
-	if g.ID != "random_graph(1000,5000,0,0,0,0,0,1,1,0)" {
-		t.Errorf("ID = %q", g.ID)
-	}
-	seen := make(map[[2]int64]bool)
-	for i := int64(0); i < g.N; i++ {
-		for a := range g.Vertices[i].AllArcs() {
-			if a.Tip == &g.Vertices[i] {
-				t.Fatalf("자기 고리가 있으면 안 된다: 정점 %d", i)
-			}
-			key := [2]int64{i, g.Index(a.Tip)}
-			if seen[key] {
-				t.Fatalf("중복 호가 있으면 안 된다: %v", key)
-			}
-			seen[key] = true
-		}
-	}
+	return g
 }
 
-//line gbrand.gw:573
-func TestDeterministic(t *testing.T) {
-	g1, err := RandomGraph(50, 100, 1, true, true, nil, nil, 1, 10, 42)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g2, err := RandomGraph(50, 100, 1, true, true, nil, nil, 1, 10, 42)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := int64(0); i < g1.N; i++ {
-		a1, a2 := g1.Vertices[i].Arcs, g2.Vertices[i].Arcs
-		for a1 != nil || a2 != nil {
-			if a1 == nil || a2 == nil {
-				t.Fatalf("정점 %d의 호 수가 다르다", i)
-			}
-			if g1.Index(a1.Tip) != g2.Index(a2.Tip) || a1.Len != a2.Len {
-				t.Fatalf("정점 %d의 호가 다르다", i)
-			}
-			a1, a2 = a1.Next, a2.Next
-		}
-	}
-}
+//line gbrand.gw:605
+type pair struct{ u, v int64 }
 
-//line gbrand.gw:601
-func TestDirectedSelfMulti(t *testing.T) {
-	g, err := RandomGraph(2, 500, 1, true, true, nil, nil, 1, 1, 7)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.M != 500 {
-		t.Errorf("M = %d, 원함 500", g.M)
-	}
-	sawSelfLoop, sawDup := false, false
-	for v := range g.AllVertices() {
-		seen := make(map[int64]int)
-		for a := range v.AllArcs() {
-			if a.Tip == v {
-				sawSelfLoop = true
-			}
-			seen[g.Index(a.Tip)]++
-			if seen[g.Index(a.Tip)] > 1 {
-				sawDup = true
-			}
-		}
-	}
-	if !sawSelfLoop {
-		t.Error("500개 호에 자기 고리가 하나도 없다---못 믿을 우연이다")
-	}
-	if !sawDup {
-		t.Error("500개 호에 중복이 하나도 없다---못 믿을 우연이다")
-	}
-}
-
-//line gbrand.gw:633
-func TestNoDuplicates(t *testing.T) {
-	g, err := RandomGraph(5, 15, 0, false, true, nil, nil, 1, 1, 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := int64(0); i < g.N; i++ {
-		seen := make(map[int64]bool)
-		for a := range g.Vertices[i].AllArcs() {
-			key := g.Index(a.Tip)
-			if seen[key] {
-				t.Fatalf("정점 %d에서 %d로 가는 호가 중복됐다", i, key)
-			}
-			seen[key] = true
-		}
-	}
-}
-
-//line gbrand.gw:657
-func TestNonuniformDistribution(t *testing.T) {
-	const n = 8
-	var distFrom, distTo [n]int64
-	for k := 0; k < n; k++ {
-		shift := k + 1
-		if shift == n {
-			shift = n - 1 // 마지막 두 자리는 무게가 같다
-		}
-		distFrom[k] = probUnit >> shift
-	}
-	for k := 0; k < n; k++ {
-		distTo[k] = distFrom[n-1-k]
-	}
-	g, err := RandomGraph(n, 20000, 1, false, true,
-		distFrom[:], distTo[:], 1, 1, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	forward, backward := 0, 0
-	for a := range g.Vertices[0].AllArcs() {
-		if g.Index(a.Tip) == n-1 {
-			forward++
-		}
-	}
-	for a := range g.Vertices[n-1].AllArcs() {
-		if g.Index(a.Tip) == 0 {
-			backward++
-		}
-	}
-	if forward <= backward {
-		t.Errorf("0->%d(%d개)가 %d->0(%d개)보다 흔해야 한다", n-1, forward, n-1, backward)
-	}
-}
-
-//line gbrand.gw:696
-func TestKnuthThirtyOneExample(t *testing.T) {
-	d0 := make([]int64, 31)
-	for k := 0; k < 30; k++ {
-		d0[k] = probUnit >> (k + 1)
-	}
-	d0[30] = 1
-	d1 := make([]int64, 31)
-	for k := range d1 {
-		d1[k] = d0[30-k]
-	}
-
-//line gbrand.gw:715
-	for _, d := range [][]int64{d0, d1} {
-		var s int64
-		for _, x := range d {
-			s += x
-		}
-		if s != probUnit {
-			t.Fatalf("분포의 합 = %d, 원함 %d", s, probUnit)
-		}
-	}
-
-//line gbrand.gw:707
-	g, err := RandomGraph(31, 20000, 1, true, true, d0, d1, 0, 255, 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-//line gbrand.gw:726
-	forward, total := 0, 0
-	for i := int64(0); i < g.N; i++ {
-		for a := range g.Vertices[i].AllArcs() {
-			total++
-			if a.Len < 0 || a.Len > 255 {
-				t.Fatalf("길이 %d가 [0,255] 밖이다", a.Len)
-			}
-			if i == 0 && g.Index(a.Tip) == 30 {
-				forward++
-			}
-			if i == 30 && g.Index(a.Tip) == 0 {
-				t.Errorf("확률 2^-60인 30->0 호가 나타났다")
-			}
-		}
-	}
-	if r := float64(forward) / float64(total); r < 0.20 || r > 0.30 {
-		t.Errorf("0->30의 비율 = %.3f, 1/4 언저리라야 한다", r)
-	}
-
-//line gbrand.gw:712
-}
-
-//line gbrand.gw:749
-func TestWalkerTableRuns(t *testing.T) {
-	dist := []int64{0x20000000, 0x10000000, 0x10000000}
-	g, err := RandomGraph(3, 10, 1, true, false, nil, dist, 1, 2, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 3 {
-		t.Fatalf("N = %d, 원함 3", g.N)
-	}
-	for v := range g.AllVertices() {
-		for a := range v.AllArcs() {
-			if a.Len < 1 || a.Len > 2 {
-				t.Errorf("길이 %d가 [1,2] 밖이다", a.Len)
-			}
-		}
-	}
-}
-
-//line gbrand.gw:771
-func TestRandomBigraph(t *testing.T) {
-	g, err := RandomBigraph(50, 30, 200, 1, nil, nil, 1, 5, 9)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 80 {
-		t.Fatalf("N = %d, 원함 80", g.N)
-	}
-	if g.N1() != 50 {
-		t.Errorf("N1 = %d, 원함 50", g.N1())
-	}
-	if g.M != 400 {
-		t.Errorf("M = %d, 원함 400", g.M)
-	}
-	n1 := g.N1()
-	for i := int64(0); i < g.N; i++ {
-		left := i < n1
-		for a := range g.Vertices[i].AllArcs() {
-			if (g.Index(a.Tip) < n1) == left {
-				t.Fatalf("간선이 두 갈래를 잇지 않는다: %d -> %d", i, g.Index(a.Tip))
-			}
-		}
-	}
-}
-
-//line gbrand.gw:800
-func TestRandomLengths(t *testing.T) {
-	g, err := RandomGraph(20, 40, 1, false, false, nil, nil, 1, 1, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := RandomLengths(g, false, 100, 200, nil, 5); err != nil {
-		t.Fatal(err)
-	}
+func arcs(g *gbgraph.Graph) (count, minimum map[pair]int64) {
+	count, minimum = make(map[pair]int64), make(map[pair]int64)
 	for u := range g.AllVertices() {
 		for a := range u.AllArcs() {
-			if a.Len < 100 || a.Len > 200 {
-				t.Errorf("길이 %d가 [100,200] 밖이다", a.Len)
+			p := pair{g.Index(u), g.Index(a.Tip)}
+			if count[p] == 0 || a.Len < minimum[p] {
+				minimum[p] = a.Len
 			}
-			if a.Len != a.Partner.Len {
-				t.Errorf("짝의 길이가 다르다: %d != %d", a.Len, a.Partner.Len)
+			count[p]++
+		}
+	}
+	return
+}
+
+//line gbrand.gw:622
+func TestSimple(t *testing.T) {
+	g := must(RandomGraph(1000, 5000, 0, false, false, nil, nil, 1, 1, 0))
+	if g.N != 1000 || g.M != 10000 || g.ID != "random_graph(1000,5000,0,0,0,0,0,1,1,0)" {
+		t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
+	}
+	if g.Vertices[0].Name != "0" || g.Vertices[999].Name != "999" {
+		t.Errorf("the vertices are %s through %s", g.Vertices[0].Name, g.Vertices[999].Name)
+	}
+	count, length := arcs(g)
+	for p, c := range count {
+		if c != 1 || p.u == p.v || count[pair{p.v, p.u}] != 1 || length[p] != 1 {
+			t.Errorf("there are %d arcs of length %d from %d to %d", c, length[p], p.u, p.v)
+		}
+	}
+}
+
+//line gbrand.gw:639
+func TestLopsided(t *testing.T) {
+	d0, d1 := make([]int64, 31), make([]int64, 31)
+	for k := range 31 {
+		d0[k] = max(int64(0x20000000)>>k, 1)
+		d1[30-k] = d0[k]
+	}
+	g := must(RandomGraph(31, 20000, 1, true, true, d0, d1, 0, 255, 0))
+	count, _ := arcs(g)
+	if c := count[pair{0, 30}]; c < 4800 || c > 5200 {
+		t.Errorf("%d arcs, not about 5000, run from 0 to 30", c)
+	}
+	if c := count[pair{30, 0}]; c != 0 {
+		t.Errorf("a miracle has occurred %d times", c)
+	}
+	for v := range g.AllVertices() {
+		for a := range v.AllArcs() {
+			if a.Len < 0 || a.Len > 255 {
+				t.Errorf("the length %d isn't a byte", a.Len)
 			}
 		}
+	}
+}
+
+//line gbrand.gw:668
+func TestMinimum(t *testing.T) {
+	for _, directed := range []bool{false, true} {
+		g := must(RandomGraph(3, 100, -1, true, directed, nil, nil, 10, 99, 1))
+		h := must(RandomGraph(3, 100, 1, true, directed, nil, nil, 10, 99, 1))
+		gCount, gLength := arcs(g)
+		hCount, hLength := arcs(h)
+		if !maps.Equal(gLength, hLength) {
+			t.Errorf("the minimum lengths are %v and %v", gLength, hLength)
+		}
+		for p, c := range gCount {
+			want := int64(1)
+			if p.u == p.v && !directed {
+				want = 2 // a self-loop is represented by two arcs
+			}
+			if c != want || hCount[p] <= c {
+				t.Errorf("%d to %d: there are %d and %d arcs", p.u, p.v, c, hCount[p])
+			}
+		}
+	}
+}
+
+//line gbrand.gw:692
+func TestWalker(t *testing.T) {
+	r := rand.New(rand.NewSource(314159))
+	for n := int64(1); n <= 100; n++ {
+
+//line gbrand.gw:712
+		dist := make([]int64, n)
+		rest := int64(0x40000000)
+		for j := range n - 1 {
+			dist[j] = r.Int63n(rest+1) >> r.Intn(8)
+			rest -= dist[j]
+		}
+		dist[n-1] = rest
+
+//line gbrand.gw:696
+		table := walker(n, dist)
+		units := make([]int64, len(table.entry)) // probabilities, times $2^{31}$
+		for j, e := range table.entry {
+			c := e.prob + 1 - int64(j)<<table.kk
+			units[j] += c
+			units[e.inx] += 1<<table.kk - c
+		}
+		for j, c := range units {
+			if j < int(n) && c != 2*dist[j] || j >= int(n) && c != 0 {
+				t.Errorf("vertex %d of %d has probability %#x/0x80000000", j, n, c)
+			}
+		}
+	}
+}
+
+//line gbrand.gw:721
+func TestBigraph(t *testing.T) {
+	g := must(RandomBigraph(50, 30, 200, 1, nil, []int64{1 << 29, 1 << 29}, 1, 5, 9))
+	if g.N != 80 || g.N1() != 50 || g.M != 400 || g.ID != "random_bigraph(50,30,200,1,0,dist,1,5,9)" {
+		t.Errorf("%s has %d+%d vertices and %d arcs", g.ID, g.N1(), g.N-g.N1(), g.M)
+	}
+	count, _ := arcs(g)
+	for p := range count {
+		if (p.u < 50) == (p.v < 50) || max(p.u, p.v) > 51 {
+			t.Errorf("there's an arc from %d to %d", p.u, p.v)
+		}
+	}
+}
+
+//line gbrand.gw:735
+func TestLengths(t *testing.T) {
+	g := must(RandomGraph(20, 100, 1, true, false, nil, nil, 1, 1, 2))
+	if err := RandomLengths(g, false, 100, 102, []int64{1 << 29, 0, 1 << 29}, 5); err != nil {
+		t.Fatal(err)
+	}
+	if g.ID != "random_lengths(random_graph(20,100,1,1,0,0,0,1,1,2),0,100,102,dist,5)" {
+		t.Error("the new ID is", g.ID)
+	}
+	total := make(map[int64]int)
+	for u := range g.AllVertices() {
+		for a := range u.AllArcs() {
+			if a.Len != a.Partner.Len {
+				t.Errorf("an edge has lengths %d and %d", a.Len, a.Partner.Len)
+			}
+			total[a.Len]++
+		}
+	}
+	if total[100] < 60 || total[102] < 60 || total[100]+total[102] != 200 {
+		t.Errorf("the lengths have the distribution %v", total)
+	}
+}
+
+//line gbrand.gw:760
+func TestPanic(t *testing.T) {
+	bad := []int64{1 << 30, 1}
+	g := must(RandomGraph(2, 2, 1, false, false, nil, nil, 1, 1, 0))
+	random := func(n int64, from, to []int64, minLen, maxLen int64) error {
+		_, err := RandomGraph(n, 1, 1, false, false, from, to, minLen, maxLen, 0)
+		return err
+	}
+	_, bigraph := RandomBigraph(1, 2, 1, 1, nil, bad, 1, 1, 0)
+	for i, c := range []struct {
+		err  error
+		code gbgraph.PanicCode
+	}{
+		{random(0, nil, nil, 1, 1), gbgraph.BadSpecs},
+		{random(2, nil, nil, 2, 1), gbgraph.VeryBadSpecs},
+		{random(2, nil, nil, -1<<63, 1<<63-1), gbgraph.BadSpecs + 1},
+		{random(2, []int64{-1, 1}, nil, 1, 1), gbgraph.InvalidOperand},
+		{random(2, nil, bad, 1, 1), gbgraph.InvalidOperand + 6},
+		{random(2, nil, bad[1:], 1, 1), gbgraph.InvalidOperand + 7},
+		{bigraph, gbgraph.InvalidOperand + 6},
+		{RandomLengths(nil, true, 1, 1, nil, 0), gbgraph.MissingOperand},
+		{RandomLengths(g, false, 2, 1, nil, 0), gbgraph.VeryBadSpecs},
+		{RandomLengths(g, false, 1, 2, bad, 0), gbgraph.InvalidOperand + 1},
+	} {
+		if c.err != c.code {
+			t.Errorf("case %d led to %v, not %v", i, c.err, c.code)
+		}
+	}
+	if g.Vertices[0].Arcs.Len != 1 || g.ID != "random_graph(2,2,1,0,0,0,0,1,1,0)" {
+		t.Error("unsuccessful randomization has changed the graph", g.ID)
 	}
 }

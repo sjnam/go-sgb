@@ -1,21 +1,146 @@
-//line gbrand.gw:66
+//line gbrand.gw:27
 package gbrand
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // this package teaches \GO/ about GraphBase
 )
 
-//line gbrand.gw:84
-const (
-	probUnit = 1 << 30 // 확률의 단위, $2^{30}$
-	maxSpan  = 1 << 31 // |maxLen-minLen|의 상한, $2^{31}$
+//line gbrand.gw:164
+const maxSpan = 1 << 31 // |maxLen-minLen| must be less than this
+
+//line gbrand.gw:289
+type (
+	magicTable struct {
+		kk    int64        // $31-\lceil\mskip1mu\lg n\rceil$
+		entry []magicEntry // there are |nn| of these, where $|nn|=2^{\lceil\mskip1mu\lg n\rceil}$
+	}
+	magicEntry struct {
+		prob int64 // a probability, multiplied by $2^{31}$ and translated
+		inx  int64 // index that might be selected
+	}
+
+//line gbrand.gw:298
 )
 
-//line gbrand.gw:96
+//line gbrand.gw:360
+type node struct {
+	key int64 // a numeric quantity
+	j   int64 // a vertex number to be selected with probability $|key|/2^{30}$
+}
+
+//line gbrand.gw:131
+func RandomGraph(n int64, // number of vertices desired
+	m int64, // number of arcs or edges desired
+	multi int64, // allow duplicate arcs?
+	self bool, // allow self loops?
+	directed bool, // directed graph?
+	distFrom []int64, // distribution of arc sources
+	distTo []int64, // distribution of arc destinations
+	minLen, maxLen int64, // bounds on random lengths
+	seed int64) (*gbgraph.Graph, error) { // random number seed
+	if n <= 0 {
+		return nil, gbgraph.BadSpecs // we gotta have a vertex
+	}
+	if minLen > maxLen {
+		return nil, gbgraph.VeryBadSpecs // what are you trying to do?
+	}
+	if uint64(maxLen-minLen) >= maxSpan {
+		return nil, gbgraph.BadSpecs + 1 // too much range
+	}
+
+//line gbrand.gw:251
+	if err := checkDist(distFrom, n, gbgraph.InvalidOperand); err != nil {
+		return nil, err
+	}
+	if err := checkDist(distTo, n, gbgraph.InvalidOperand+5); err != nil {
+		return nil, err
+	}
+
+//line gbrand.gw:150
+	rng := gbflip.New(seed)
+
+//line gbrand.gw:167
+	newGraph := gbgraph.NewGraph(n) // the graph constructed by |RandomGraph|
+	for k := range n {
+		newGraph.Vertices[k].Name = strconv.FormatInt(k, 10)
+	}
+	newGraph.ID = fmt.Sprintf("random_graph(%d,%d,%d,%d,%d,%s,%s,%d,%d,%d)",
+		n, m, cmp.Compare(multi, 0), bit(self), bit(directed),
+		distCode(distFrom), distCode(distTo), minLen, maxLen, seed)
+
+//line gbrand.gw:152
+
+//line gbrand.gw:301
+	var fromTable, toTable *magicTable // alias tables
+	if distFrom != nil {
+		fromTable = walker(n, distFrom)
+	}
+	if distTo != nil {
+		toTable = walker(n, distTo)
+	}
+	randomVertex := func(t *magicTable) *gbgraph.Vertex {
+		if t == nil {
+			return &newGraph.Vertices[rng.Unif(n)]
+		}
+		return &newGraph.Vertices[t.pick(rng)]
+	}
+
+//line gbrand.gw:153
+	for mm := m; mm > 0; { // |mm| is the number of arcs or edges we still need to generate
+
+//line gbrand.gw:205
+		u, v := randomVertex(fromTable), randomVertex(toTable)
+		if u == v && !self {
+			continue
+		}
+		var a *gbgraph.Arc
+		if multi <= 0 {
+
+//line gbrand.gw:225
+			for a = u.Arcs; a != nil && a.Tip != v; a = a.Next {
+			}
+
+//line gbrand.gw:212
+		}
+		if a != nil {
+			if multi == 0 {
+				continue // reject a duplicate arc
+			}
+
+//line gbrand.gw:237
+			if len := randLen(rng, minLen, maxLen); len < a.Len {
+				a.Len = len
+				if !directed {
+					a.Partner.Len = len
+				}
+			}
+
+//line gbrand.gw:218
+		} else if directed {
+			newGraph.NewArc(u, v, randLen(rng, minLen, maxLen))
+		} else {
+			newGraph.NewEdge(u, v, randLen(rng, minLen, maxLen))
+		}
+
+//line gbrand.gw:155
+		mm--
+	}
+	return newGraph, nil
+}
+
+//line gbrand.gw:179
+func bit(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func distCode(dist []int64) string {
 	if dist != nil {
 		return "dist"
@@ -23,88 +148,80 @@ func distCode(dist []int64) string {
 	return "0"
 }
 
-func boolInt(b bool) int64 {
-	if b {
-		return 1
+//line gbrand.gw:194
+func randLen(rng *gbflip.RNG, minLen, maxLen int64) int64 {
+	if minLen == maxLen {
+		return minLen // no random number is consumed in this case
 	}
-	return 0
+	return minLen + rng.Unif(maxLen-minLen+1)
 }
 
-func normMulti(multi int64) int64 {
-	switch {
-	case multi > 0:
-		return 1
-	case multi < 0:
-		return -1
-	default:
-		return 0
-	}
-}
-
-//line gbrand.gw:127
-func checkDist(dist []int64, base gbgraph.PanicCode) error {
+//line gbrand.gw:262
+func checkDist(dist []int64, n int64, code gbgraph.PanicCode) error {
 	if dist == nil {
 		return nil
 	}
-	var acc int64
-	for _, p := range dist {
+	var acc int64 // sum of probabilities
+	for _, p := range dist[:min(n, int64(len(dist)))] {
 		if p < 0 {
-			return base // 음수 확률이 있다
+			return code // |dist| contains a negative entry
 		}
-		if p > probUnit-acc {
-			return base + 1 // 확률이 너무 크다
+		if p > 0x40000000-acc {
+			return code + 1 // probability too high
 		}
 		acc += p
 	}
-	if acc != probUnit {
-		return base + 2 // 합이 $2^{30}$이 아니다
+	if acc != 0x40000000 {
+		return code + 2 // |dist| table doesn't sum to $2^{30}$
 	}
 	return nil
 }
 
-//line gbrand.gw:157
-type magicEntry struct {
-	prob int64
-	inx  int64
-}
-
-//line gbrand.gw:169
-type walkerNode struct {
-	key int64 // 확률(다듬어지는 중)
-	j   int64 // 뽑힐 정점 번호
-}
-
-//line gbrand.gw:180
-func walker(n, nn int64, dist []int64) []magicEntry {
-	table := make([]magicEntry, nn)
-	t := probUnit / nn // 이 나눗셈은 나머지 없이 떨어진다
-
-//line gbrand.gw:195
-	var hi, lo []walkerNode
-	for j := nn - 1; j >= n; j-- {
-		lo = append(lo, walkerNode{key: 0, j: j})
+//line gbrand.gw:320
+func (t *magicTable) pick(rng *gbflip.RNG) int64 {
+	uu := rng.Next() // uniform random number
+	k := uu >> t.kk
+	if magic := &t.entry[k]; uu > magic.prob {
+		return magic.inx
 	}
-	for j := n - 1; j >= 0; j-- {
-		node := walkerNode{key: dist[j], j: j}
-		if dist[j] > t {
-			hi = append(hi, node)
+	return k
+}
+
+//line gbrand.gw:366
+func walker(n int64, // conceptual length of |dist| vector
+	dist []int64) *magicTable { // distribution table, which sums to $2^{30}$
+	nn := int64(1)  // this will be increased to $2^{\lceil\mskip1mu\lg n\rceil}$
+	kk := int64(31) // this will be decreased to $31-\lceil\mskip1mu\lg n\rceil$
+	for ; nn < n; nn += nn {
+		kk--
+	}
+	table := make([]magicEntry, nn) // this will be the magic table we compute
+
+//line gbrand.gw:385
+	var hi, lo []node    // nodes not yet included in magic table
+	t := 0x40000000 / nn // average |key| value; this division is exact
+	for j := nn - 1; j >= 0; j-- {
+		p := node{j: j}
+		if j < n && j < int64(len(dist)) {
+			p.key = dist[j]
+		}
+		if p.key > t {
+			hi = append(hi, p)
 		} else {
-			lo = append(lo, node)
+			lo = append(lo, p)
 		}
 	}
 
-//line gbrand.gw:184
-
-//line gbrand.gw:215
+//line gbrand.gw:375
 	for len(hi) > 0 {
-		p := hi[len(hi)-1]
-		hi = hi[:len(hi)-1]
-		q := lo[len(lo)-1]
-		lo = lo[:len(lo)-1]
-		x := t*q.j + q.key - 1
-		table[q.j] = magicEntry{prob: x + x + 1, inx: p.j}
 
-//line gbrand.gw:226
+//line gbrand.gw:408
+		p, q := hi[len(hi)-1], lo[len(lo)-1]
+		hi, lo = hi[:len(hi)-1], lo[:len(lo)-1]
+		x := t*q.j + q.key - 1
+		table[q.j] = magicEntry{x + x + 1, p.j}
+		// we have just given |q.key| units of probability to vertex |q.j|,
+		// and |t-q.key| units to vertex |p.j|
 		p.key -= t - q.key
 		if p.key > t {
 			hi = append(hi, p)
@@ -112,239 +229,95 @@ func walker(n, nn int64, dist []int64) []magicEntry {
 			lo = append(lo, p)
 		}
 
-//line gbrand.gw:223
+//line gbrand.gw:377
 	}
-
-//line gbrand.gw:185
-
-//line gbrand.gw:237
 	for len(lo) > 0 {
+
+//line gbrand.gw:425
 		q := lo[len(lo)-1]
 		lo = lo[:len(lo)-1]
 		x := t*q.j + t - 1
-		table[q.j] = magicEntry{prob: x + x + 1}
-	}
+		table[q.j].prob = x + x + 1 // that's |t| units of probability for vertex |q.j|
 
-//line gbrand.gw:186
-	return table
+//line gbrand.gw:380
+	}
+	return &magicTable{kk, table}
 }
 
-//line gbrand.gw:250
-func RandomGraph(n, m, multi int64, self, directed bool, distFrom, distTo []int64,
-	minLen, maxLen, seed int64) (*gbgraph.Graph, error) {
+//line gbrand.gw:449
+func RandomBigraph(n1, n2 int64, // number of vertices desired in each part
+	m int64, // number of edges desired
+	multi int64, // allow duplicate edges?
+	dist1, dist2 []int64, // distribution of edge endpoints
+	minLen, maxLen int64, // bounds on random lengths
+	seed int64) (*gbgraph.Graph, error) { // random number seed
+	if n1 <= 0 || n2 <= 0 {
+		return nil, gbgraph.BadSpecs // illegal options
+	}
+	n := n1 + n2 // total number of vertices
 
-//line gbrand.gw:269
-	if n == 0 {
-		return nil, gbgraph.BadSpecs // 정점이 하나는 있어야 한다
-	}
-	if minLen > maxLen {
-		return nil, gbgraph.VeryBadSpecs // 대체 뭘 하려는 건가
-	}
-	if maxLen-minLen >= maxSpan {
-		return nil, gbgraph.BadSpecs + 1 // 범위가 너무 넓다
-	}
-	if err := checkDist(distFrom, gbgraph.InvalidOperand); err != nil {
-		return nil, err
-	}
-	if err := checkDist(distTo, gbgraph.InvalidOperand+5); err != nil {
-		return nil, err
-	}
-
-//line gbrand.gw:253
-	rng := gbflip.New(seed)
-	g := gbgraph.NewGraph(n)
-	for k := int64(0); k < n; k++ {
-		g.Vertices[k].Name = strconv.FormatInt(k, 10)
-	}
-	g.ID = fmt.Sprintf("random_graph(%d,%d,%d,%d,%d,%s,%s,%d,%d,%d)",
-		n, m, normMulti(multi), boolInt(self), boolInt(directed),
-		distCode(distFrom), distCode(distTo), minLen, maxLen, seed)
-
-//line gbrand.gw:290
-	var fromTable, toTable []magicEntry
-	nn, kk := int64(1), int64(31)
-	for nn < n {
-		nn += nn
-		kk--
-	}
-	if distFrom != nil {
-		fromTable = walker(n, nn, distFrom)
-	}
-	if distTo != nil {
-		toTable = walker(n, nn, distTo)
-	}
-
-//line gbrand.gw:262
-
-//line gbrand.gw:318
-	pick := func(table []magicEntry) *gbgraph.Vertex {
-		uu := rng.Next()
-		k := uu >> kk
-		magic := table[k]
-		if uu <= magic.prob {
-			return &g.Vertices[k]
-		}
-		return &g.Vertices[magic.inx]
-	}
-	randLen := func() int64 {
-		if minLen == maxLen {
-			return minLen
-		}
-		return minLen + rng.Unif(maxLen-minLen+1)
-	}
-
-//line gbrand.gw:310
-	for mm := m; mm > 0; mm-- {
-
-//line gbrand.gw:335
-		for {
-			var u, v *gbgraph.Vertex
-			if distFrom != nil {
-				u = pick(fromTable)
-			} else {
-				u = &g.Vertices[rng.Unif(n)]
-			}
-			if distTo != nil {
-				v = pick(toTable)
-			} else {
-				v = &g.Vertices[rng.Unif(n)]
-			}
-			if u == v && !self {
-				continue // 자기 고리는 안 된다---다시 뽑는다
-			}
-
-//line gbrand.gw:365
-			if multi <= 0 {
-				var dup *gbgraph.Arc
-				for a := range u.AllArcs() {
-					if a.Tip == v {
-						dup = a
-						break
-					}
-				}
-				if dup != nil {
-					if multi == 0 {
-						continue // 중복은 마다한다---다시 뽑는다
-					}
-					length := randLen()
-					if length < dup.Len {
-						dup.Len = length
-						if !directed {
-							dup.Partner.Len = length
-						}
-					}
-					break // 합쳤으니 이걸로 됐다
-				}
-			}
-
-//line gbrand.gw:351
-			if directed {
-				g.NewArc(u, v, randLen())
-			} else {
-				g.NewEdge(u, v, randLen())
-			}
-			break
-		}
-
-//line gbrand.gw:312
-	}
-
-//line gbrand.gw:263
-	return g, nil
-}
-
-// |RandomBigraph|는 두 갈래 |n1|·|n2|개 정점, 간선 |m|개짜리 무작위 이분
-// 그래프를 짓는다.
-//
-//line gbrand.gw:394
-//line gbrand.gw:395
-//line gbrand.gw:396
-func RandomBigraph(n1, n2, m, multi int64, dist1, dist2 []int64,
-	minLen, maxLen, seed int64) (*gbgraph.Graph, error) {
-	if n1 == 0 || n2 == 0 {
-		return nil, gbgraph.BadSpecs // 두 갈래 다 정점이 있어야 한다
-	}
-	if minLen > maxLen {
-		return nil, gbgraph.VeryBadSpecs
-	}
-	if maxLen-minLen >= maxSpan {
-		return nil, gbgraph.BadSpecs + 1
-	}
-	n := n1 + n2
-
-//line gbrand.gw:424
-	distFrom := make([]int64, n)
-	distTo := make([]int64, n)
+//line gbrand.gw:478
+	distFrom, distTo := make([]int64, n), make([]int64, n)
 	if dist1 != nil {
-		copy(distFrom, dist1)
+		copy(distFrom[:n1], dist1)
 	} else {
-		for k := int64(0); k < n1; k++ {
-			distFrom[k] = (probUnit + k) / n1
+		for k := range n1 {
+			distFrom[k] = (0x40000000 + k) / n1
 		}
 	}
 	if dist2 != nil {
 		copy(distTo[n1:], dist2)
 	} else {
-		for k := int64(0); k < n2; k++ {
-			distTo[n1+k] = (probUnit + k) / n2
+		for k := range n2 {
+			distTo[n1+k] = (0x40000000 + k) / n2
 		}
 	}
 
-//line gbrand.gw:409
-	g, err := RandomGraph(n, m, multi, false, false, distFrom, distTo, minLen, maxLen, seed)
+//line gbrand.gw:460
+	newGraph, err := RandomGraph(n, m, multi, false, false,
+		distFrom, distTo, minLen, maxLen, seed)
 	if err != nil {
 		return nil, err
 	}
-	g.ID = fmt.Sprintf("random_bigraph(%d,%d,%d,%d,%s,%s,%d,%d,%d)",
-		n1, n2, m, normMulti(multi), distCode(dist1), distCode(dist2), minLen, maxLen, seed)
-	g.MarkBipartite(n1)
-	return g, nil
+	newGraph.ID = fmt.Sprintf("random_bigraph(%d,%d,%d,%d,%s,%s,%d,%d,%d)",
+		n1, n2, m, cmp.Compare(multi, 0), distCode(dist1), distCode(dist2),
+		minLen, maxLen, seed)
+	newGraph.MarkBipartite(n1)
+	return newGraph, nil
 }
 
-// |RandomLengths|는 그래프 |g|의 모든 호에 새 무작위 길이를 매긴다.
-//
-//line gbrand.gw:444
-//line gbrand.gw:445
-func RandomLengths(g *gbgraph.Graph, directed bool, minLen, maxLen int64,
-	dist []int64, seed int64) error {
+//line gbrand.gw:515
+func RandomLengths(g *gbgraph.Graph, // graph whose lengths will be randomized
+	directed bool, // is it directed?
+	minLen, maxLen int64, // bounds on random lengths
+	dist []int64, // distribution of lengths
+	seed int64) error { // random number seed
 	if g == nil {
-		return gbgraph.MissingOperand // |g|가 어디 있나
+		return gbgraph.MissingOperand // where is |g|?
 	}
 	if minLen > maxLen {
-		return gbgraph.VeryBadSpecs
+		return gbgraph.VeryBadSpecs // what are you trying to do?
 	}
-	if maxLen-minLen >= maxSpan {
-		return gbgraph.BadSpecs
+	if uint64(maxLen-minLen) >= maxSpan {
+		return gbgraph.BadSpecs // too much range
 	}
-	rng := gbflip.New(seed)
 
-//line gbrand.gw:469
-	var distTable []magicEntry
-	kk := int64(31)
+//line gbrand.gw:542
+	var distTable *magicTable // alias table for nonuniform generation
 	if dist != nil {
 		n := maxLen - minLen + 1
-		if err := checkDist(dist, gbgraph.InvalidOperand); err != nil {
+		if err := checkDist(dist, n, gbgraph.InvalidOperand); err != nil {
 			return err
 		}
-		nn := int64(1)
-		for nn < n {
-			nn += nn
-			kk--
-		}
-		distTable = walker(n, nn, dist)
+		distTable = walker(n, dist)
 	}
 
-//line gbrand.gw:458
+//line gbrand.gw:530
+	rng := gbflip.New(seed)
 	g.MakeCompoundID("random_lengths(", g, fmt.Sprintf(",%d,%d,%d,%s,%d)",
-		boolInt(directed), minLen, maxLen, distCode(dist), seed))
+		bit(directed), minLen, maxLen, distCode(dist), seed))
 
-//line gbrand.gw:490
-	randLen := func() int64 {
-		if minLen == maxLen {
-			return minLen
-		}
-		return minLen + rng.Unif(maxLen-minLen+1)
-	}
+//line gbrand.gw:555
 	for u := range g.AllVertices() {
 		for a := u.Arcs; a != nil; a = a.Next {
 			v := a.Tip
@@ -352,27 +325,20 @@ func RandomLengths(g *gbgraph.Graph, directed bool, minLen, maxLen int64,
 				a.Len = a.Partner.Len
 				continue
 			}
-			var length int64
-			if dist == nil {
-				length = randLen()
+			var len int64 // a random length
+			if distTable == nil {
+				len = randLen(rng, minLen, maxLen)
 			} else {
-				uu := rng.Next()
-				k := uu >> kk
-				magic := distTable[k]
-				if uu <= magic.prob {
-					length = minLen + k
-				} else {
-					length = minLen + magic.inx
-				}
+				len = minLen + distTable.pick(rng)
 			}
-			a.Len = length
+			a.Len = len
 			if !directed && u == v && a.Next == a.Partner {
-				a.Partner.Len = length
-				a = a.Next // 짝을 건너뛴다
+				a = a.Next
+				a.Len = len
 			}
 		}
 	}
 
-//line gbrand.gw:461
+//line gbrand.gw:534
 	return nil
 }

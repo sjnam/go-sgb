@@ -180,9 +180,12 @@ upi0 § -
 upi1 § -
 
 == gbrand
-dist_code "gb_rand.w" -
-edge_trick "gb_graph.w" =Partner
+NULL "C" =nil
+aux_data "gb_graph.w" -
+d0 § :[]int64
+d1 § :[]int64
 random_graph "gb_rand.w" =RandomGraph
+s § -
 
 == gbroget
 Next - aux:gbflip
