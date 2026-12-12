@@ -39,7 +39,10 @@ type Vertex struct {
 	U, V, W, X, Y, Z Util   // multipurpose fields
 }
 
-//line gbgraph.gw:161
+//line gbgraph.gw:150
+var One = new(Vertex) // the constant 1, disguised as a pointer to a vertex
+
+//line gbgraph.gw:170
 type Arc struct {
 	Tip     *Vertex // the arc points to this vertex
 	Next    *Arc    // another arc pointing from the same vertex
@@ -48,7 +51,7 @@ type Arc struct {
 	A, B    Util    // multipurpose fields
 }
 
-//line gbgraph.gw:253
+//line gbgraph.gw:262
 type Graph struct {
 	Vertices               []Vertex // the vertex array; its length exceeds |N|
 	N                      int64    // total number of vertices
@@ -57,18 +60,19 @@ type Graph struct {
 	UtilTypes              string   // usage of utility fields
 	UU, VV, WW, XX, YY, ZZ Util     // multipurpose fields
 	arcs                   []*Arc   // all arc records, in order of their creation
+	restored               int      // how many of them came from a file
 }
 
-//line gbgraph.gw:330
+//line gbgraph.gw:340
 const extraN = 4 // the number of shadow vertices allocated by |NewGraph|
 
-//line gbgraph.gw:368
+//line gbgraph.gw:378
 const idFieldSize = 161 // one more than the maximum length of an |ID|
 
-//line gbgraph.gw:520
+//line gbgraph.gw:532
 const arcsPerBlock = 102
 
-//line gbgraph.gw:648
+//line gbgraph.gw:660
 const (
 	hashMult  = 314159    // random multiplier
 	hashPrime = 516595003 // the 27182818th prime; it's less than $2^{29}$
@@ -79,14 +83,14 @@ func (p PanicCode) Error() string {
 	return fmt.Sprintf("gbgraph: panic code %d", int64(p))
 }
 
-//line gbgraph.gw:297
+//line gbgraph.gw:307
 func (g *Graph) SetUtilType(k int, c byte) {
 	t := []byte(g.UtilTypes)
 	t[k] = c
 	g.UtilTypes = string(t)
 }
 
-//line gbgraph.gw:311
+//line gbgraph.gw:321
 func (g *Graph) N1() int64 { // utility field |UU| may denote size of bipartite first part
 	return g.UU.I
 }
@@ -96,7 +100,7 @@ func (g *Graph) MarkBipartite(n1 int64) {
 	g.SetUtilType(8, 'I')
 }
 
-//line gbgraph.gw:335
+//line gbgraph.gw:345
 func NewGraph(n int64) *Graph {
 	return &Graph{
 		Vertices:  make([]Vertex, n+extraN, n+2*extraN),
@@ -106,13 +110,13 @@ func NewGraph(n int64) *Graph {
 	}
 }
 
-//line gbgraph.gw:355
+//line gbgraph.gw:365
 func (g *Graph) AllocVertex(name string) *Vertex {
 	g.Vertices = append(g.Vertices, Vertex{Name: name})
 	return &g.Vertices[len(g.Vertices)-1]
 }
 
-//line gbgraph.gw:371
+//line gbgraph.gw:381
 func (g *Graph) MakeCompoundID(s1 string, gg *Graph, s2 string) {
 	avail := idFieldSize - len(s1) - len(s2)
 	if len(gg.ID) < avail {
@@ -122,7 +126,7 @@ func (g *Graph) MakeCompoundID(s1 string, gg *Graph, s2 string) {
 	}
 }
 
-//line gbgraph.gw:386
+//line gbgraph.gw:396
 func (g *Graph) MakeDoubleCompoundID(s1 string, gg *Graph, s2 string,
 	ggg *Graph, s3 string) {
 	avail := idFieldSize - len(s1) - len(s2) - len(s3)
@@ -134,14 +138,14 @@ func (g *Graph) MakeDoubleCompoundID(s1 string, gg *Graph, s2 string,
 	}
 }
 
-//line gbgraph.gw:413
+//line gbgraph.gw:423
 func (g *Graph) VirginArc() *Arc {
 	a := new(Arc)
 	g.arcs = append(g.arcs, a)
 	return a
 }
 
-//line gbgraph.gw:429
+//line gbgraph.gw:439
 func (g *Graph) NewArc(u, v *Vertex, len int64) {
 	a := g.VirginArc()
 	a.Tip, a.Next, a.Len = v, u.Arcs, len
@@ -149,7 +153,7 @@ func (g *Graph) NewArc(u, v *Vertex, len int64) {
 	g.M++
 }
 
-//line gbgraph.gw:473
+//line gbgraph.gw:483
 func (g *Graph) NewEdge(u, v *Vertex, len int64) {
 	a, b := g.VirginArc(), g.VirginArc() // |a| precedes |b| in the list of all arcs
 	a.Partner, b.Partner = b, a
@@ -167,17 +171,17 @@ func (g *Graph) NewEdge(u, v *Vertex, len int64) {
 	g.M += 2
 }
 
-//line gbgraph.gw:505
+//line gbgraph.gw:515
 func (g *Graph) Index(v *Vertex) int64 {
 	base := uintptr(unsafe.Pointer(&g.Vertices[0]))
 	off := uintptr(unsafe.Pointer(v)) - base
 	return int64(off / unsafe.Sizeof(Vertex{}))
 }
 
-//line gbgraph.gw:523
+//line gbgraph.gw:535
 func (g *Graph) ArcRecords() []*Arc {
 	total := len(g.arcs)
-	if r := total % arcsPerBlock; r != 0 {
+	if r := (total - g.restored) % arcsPerBlock; r != 0 {
 		total += arcsPerBlock - r
 	}
 	records := make([]*Arc, total)
@@ -185,12 +189,12 @@ func (g *Graph) ArcRecords() []*Arc {
 	return records
 }
 
-//line gbgraph.gw:538
+//line gbgraph.gw:550
 func (g *Graph) SetArcStore(arcs []*Arc) {
-	g.arcs = arcs
+	g.arcs, g.restored = arcs, len(arcs)
 }
 
-//line gbgraph.gw:569
+//line gbgraph.gw:581
 func (g *Graph) AllVertices() iter.Seq[*Vertex] {
 	return func(yield func(*Vertex) bool) {
 		for i := range g.Vertices[:g.N] {
@@ -211,14 +215,14 @@ func (v *Vertex) AllArcs() iter.Seq[*Arc] {
 	}
 }
 
-//line gbgraph.gw:626
+//line gbgraph.gw:638
 func (g *Graph) HashIn(v *Vertex) {
 	u := g.hashVertex(v.Name)
 	v.U.V = u.V.V
 	u.V.V = v
 }
 
-//line gbgraph.gw:658
+//line gbgraph.gw:670
 func (g *Graph) hashVertex(t string) *Vertex {
 	var h int64
 	for i := range len(t) {
@@ -230,7 +234,7 @@ func (g *Graph) hashVertex(t string) *Vertex {
 	return &g.Vertices[h%g.N]
 }
 
-//line gbgraph.gw:676
+//line gbgraph.gw:688
 func (g *Graph) HashLookup(s string) *Vertex {
 	if g == nil || g.N <= 0 {
 		return nil
@@ -243,7 +247,7 @@ func (g *Graph) HashLookup(s string) *Vertex {
 	return nil // not found
 }
 
-//line gbgraph.gw:689
+//line gbgraph.gw:701
 func (g *Graph) HashSetup() {
 	if g == nil || g.N <= 0 {
 		return

@@ -1,8 +1,10 @@
-//line gbsave.gw:103
+//line gbsave.gw:63
 package gbsave
 
 import (
 	"bufio"
+	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -11,234 +13,198 @@ import (
 	"github.com/sjnam/go-sgb/gbio"
 )
 
+//line gbsave.gw:53
 const (
-	maxSvString    = 4095 // 문자열의 최대 길이
-	maxSvID        = 154  // |ID|의 최대 길이
-	unexpectedChar = 127  // |imap|에 없는 문자
+	maxSvString = 4095 // longest strings supported
+	maxSvID     = 154  // longest |ID| supported
 )
 
-const (
-	badTypeCode   = 0x1  // 쓸 수 없는 타입 문자, |'Z'|로 바꾼다
-	stringTooLong = 0x2  // 너무 긴 문자열, 잘라 낸다
-	badStringChar = 0x10 // 쓸 수 없는 문자열 문자, |'?'|로 바꾼다
-	ignoredData   = 0x20 // |'Z'| 형식인데 값이 0이 아니다, 내보내지 않는다
-)
-
-//line gbsave.gw:137
-func vertUtil(v *gbgraph.Vertex, pos int) *gbgraph.Util {
-	switch pos {
-	case 0:
-		return &v.U
-	case 1:
-		return &v.V
-	case 2:
-		return &v.W
-	case 3:
-		return &v.X
-	case 4:
-		return &v.Y
-	default:
-		return &v.Z
-	}
-}
-
-//line gbsave.gw:155
-func arcUtil(a *gbgraph.Arc, pos int) *gbgraph.Util {
-	if pos == 6 {
-		return &a.A
-	}
-	return &a.B
-}
-
-func graphUtil(g *gbgraph.Graph, pos int) *gbgraph.Util {
-	switch pos {
-	case 8:
-		return &g.UU
-	case 9:
-		return &g.VV
-	case 10:
-		return &g.WW
-	case 11:
-		return &g.XX
-	case 12:
-		return &g.YY
-	default:
-		return &g.ZZ
-	}
-}
-
-//line gbsave.gw:186
+//line gbsave.gw:252
 type reader struct {
 	f             *gbio.File
-	g             *gbgraph.Graph
-	arcs          []gbgraph.Arc
-	commaExpected bool
+	verts         []gbgraph.Vertex // the block of |Vertex| records
+	arcs          []gbgraph.Arc    // the block of |Arc| records
+	commaExpected bool             // should |fillin| look for a comma?
+	err           error            // the first problem encountered, if any
 }
 
+//line gbsave.gw:505
+type Anomalies int64 // problems accumulated by |SaveGraph|
+
+//line gbsave.gw:522
+const (
+	badTypeCode       Anomalies = 0x1  // illegal character, is changed to |'Z'|
+	stringTooLong     Anomalies = 0x2  // extralong string, is truncated
+	addrNotInDataArea Anomalies = 0x4  // address out of range, is changed to |nil|
+	badStringChar     Anomalies = 0x10 // illegal string character, is changed to |'?'|
+	ignoredData       Anomalies = 0x20 // nonzero value in |'Z'| format, is not output
+)
+
+//line gbsave.gw:601
+type writer struct {
+	g             *gbgraph.Graph         // the graph being saved
+	arcNo         map[*gbgraph.Arc]int64 // the number of each arc
+	out           *bufio.Writer          // the file being written
+	buf           []byte                 // the current line, as far as we know it
+	magic         int64                  // the checksum
+	commaExpected bool                   // should |trans| supply a comma?
+	anomalies     Anomalies              // the problems noticed so far
+}
+
+//line gbsave.gw:719
+const unexpectedChar = 127
+
+//line gbsave.gw:167
 func RestoreGraph(filename string) (*gbgraph.Graph, error) {
+
+//line gbsave.gw:188
 	f, err := gbio.RawOpen(filename)
 	if err != nil {
-		return nil, gbgraph.EarlyDataFault
+		return nil, gbgraph.EarlyDataFault // can't open the file
 	}
-	r := &reader{f: f}
-	utilTypes, nV, mA, err := r.parseHeader()
-	if err != nil {
-		f.RawClose()
-		return nil, err
-	}
-	r.g = &gbgraph.Graph{Vertices: make([]gbgraph.Vertex, nV), UtilTypes: utilTypes}
-	r.arcs = make([]gbgraph.Arc, mA)
-
-//line gbsave.gw:268
-	if err := r.parseGraphRecord(); err != nil {
-		f.RawClose()
-		return nil, err
-	}
-	if r.f.String('\n') != "* Vertices" {
-		f.RawClose()
-		return nil, gbgraph.SyntaxError
-	}
-	r.f.NextLine()
-	for i := range r.g.Vertices {
-		v := &r.g.Vertices[i]
-		if err := r.parseVertex(v); err != nil {
-			f.RawClose()
-			return nil, err
-		}
-	}
-	if r.f.String('\n') != "* Arcs" {
-		f.RawClose()
-		return nil, gbgraph.SyntaxError
-	}
-	r.f.NextLine()
-	for i := range r.arcs {
-		if err := r.parseArc(&r.arcs[i]); err != nil {
-			f.RawClose()
-			return nil, err
-		}
-	}
-
-//line gbsave.gw:207
-
-//line gbsave.gw:463
-	for i := 0; i+1 < len(r.arcs); i += 2 {
-		r.arcs[i].Partner = &r.arcs[i+1]
-		r.arcs[i+1].Partner = &r.arcs[i]
-	}
-	store := make([]*gbgraph.Arc, len(r.arcs))
-	for i := range r.arcs {
-		store[i] = &r.arcs[i]
-	}
-	r.g.SetArcStore(store)
-	line := r.f.String('\n')
-	magic := r.f.RawClose()
-	var sum int64
-	if _, err := parseChecksum(line, &sum); err != nil {
-		return nil, gbgraph.SyntaxError
-	}
-	if sum >= 0 && magic != sum {
-		return nil, gbgraph.LateDataFault
-	}
-
-//line gbsave.gw:208
-	return r.g, nil
-}
-
-//line gbsave.gw:215
-func (r *reader) parseHeader() (string, int64, int64, error) {
+	defer f.RawClose()
+	var utilTypes string
+	var n, m int64 // the number of |Vertex| and |Arc| records to allocate
 	for {
-		line := r.f.String(')')
-		if idx := strings.Index(line, "(util_types "); idx >= 0 {
-			rest := line[idx+len("(util_types "):]
-			parts := strings.Split(rest, ",")
-			if len(parts) == 3 && len(parts[0]) == 14 {
-				n, e1 := strconv.ParseInt(strings.TrimSuffix(parts[1], "V"), 10, 64)
-				m, e2 := strconv.ParseInt(strings.TrimSuffix(parts[2], "A"), 10, 64)
-				if e1 == nil && e2 == nil {
-					r.f.NextLine()
-					return parts[0], n, m, nil
+		s := f.String(')')
+		if rest, ok := strings.CutPrefix(s, "* GraphBase graph (util_types "); ok {
+
+//line gbsave.gw:210
+			if len(rest) > 14 && strings.Trim(rest[:14], "ZIVSA") == "" {
+				utilTypes = rest[:14]
+				k, _ := fmt.Sscanf(rest[14:], ",%dV,%dA", &n, &m)
+				if k == 2 && n >= 0 && m >= 0 {
+					break
 				}
 			}
-		}
-		if len(line) == 0 || line[0] != '*' {
-			return "", 0, 0, gbgraph.SyntaxError
-		}
-		r.f.NextLine()
-	}
-}
 
-//line gbsave.gw:241
-func (r *reader) parseGraphRecord() error {
-	if r.f.Char() != '"' {
-		return gbgraph.SyntaxError
+//line gbsave.gw:199
+		}
+		if !strings.HasPrefix(s, "*") {
+			return nil, gbgraph.SyntaxError // first line is unreadable
+		}
+		f.NextLine()
 	}
-	id, ok := r.readString()
+
+//line gbsave.gw:169
+
+//line gbsave.gw:225
+	g := &gbgraph.Graph{Vertices: make([]gbgraph.Vertex, n), UtilTypes: utilTypes}
+	arcs := make([]gbgraph.Arc, m)
+	r := &reader{f: f, verts: g.Vertices, arcs: arcs}
+	f.NextLine()
+	if f.Char() != '"' {
+		return nil, gbgraph.SyntaxError + 1 // missing quotes before graph |ID| string
+	}
+	id, ok := r.restOfString()
 	if !ok {
-		return gbgraph.SyntaxError
+		return nil, gbgraph.SyntaxError + 2 // missing quotes after graph |ID| string
 	}
-	r.g.ID = id
+	g.ID = id
+
+//line gbsave.gw:378
 	r.commaExpected = true
-	var n, m gbgraph.Util
-	if err := r.field(&n, 'I'); err != nil {
-		return err
+	g.N = r.fillin('I').I
+	g.M = r.fillin('I').I
+	g.UU = r.fillin(utilTypes[8])
+	g.VV = r.fillin(utilTypes[9])
+	g.WW = r.fillin(utilTypes[10])
+	g.XX = r.fillin(utilTypes[11])
+	g.YY = r.fillin(utilTypes[12])
+	g.ZZ = r.fillin(utilTypes[13])
+	if err := r.finishRecord(); err != nil {
+		return nil, err
 	}
-	if err := r.field(&m, 'I'); err != nil {
-		return err
+
+//line gbsave.gw:170
+
+//line gbsave.gw:394
+	if f.String('\n') != "* Vertices" {
+		return nil, gbgraph.SyntaxError + 3 // introductory line for vertices is missing
 	}
-	r.g.N, r.g.M = n.I, m.I
-	for pos := 8; pos <= 13; pos++ {
-		if err := r.field(graphUtil(r.g, pos), r.g.UtilTypes[pos]); err != nil {
-			return err
+	f.NextLine()
+	for i := range g.Vertices {
+		v := &g.Vertices[i]
+		v.Name = r.fillin('S').S
+		v.Arcs = r.fillin('A').A
+		v.U = r.fillin(utilTypes[0])
+		v.V = r.fillin(utilTypes[1])
+		v.W = r.fillin(utilTypes[2])
+		v.X = r.fillin(utilTypes[3])
+		v.Y = r.fillin(utilTypes[4])
+		v.Z = r.fillin(utilTypes[5])
+		if err := r.finishRecord(); err != nil {
+			return nil, err
 		}
 	}
-	return r.finishRecord()
-}
 
-//line gbsave.gw:300
-func (r *reader) parseVertex(v *gbgraph.Vertex) error {
-	r.commaExpected = false
-	var name, arcs gbgraph.Util
-	if err := r.field(&name, 'S'); err != nil {
-		return err
+//line gbsave.gw:171
+
+//line gbsave.gw:414
+	if f.String('\n') != "* Arcs" {
+		return nil, gbgraph.SyntaxError + 4 // introductory line for arcs is missing
 	}
-	if err := r.field(&arcs, 'A'); err != nil {
-		return err
-	}
-	v.Name, v.Arcs = name.S, arcs.A
-	for pos := 0; pos <= 5; pos++ {
-		if err := r.field(vertUtil(v, pos), r.g.UtilTypes[pos]); err != nil {
-			return err
+	f.NextLine()
+	for i := range arcs {
+		a := &arcs[i]
+		a.Tip = r.fillin('V').V
+		a.Next = r.fillin('A').A
+		a.Len = r.fillin('I').I
+		a.A = r.fillin(utilTypes[6])
+		a.B = r.fillin(utilTypes[7])
+		if err := r.finishRecord(); err != nil {
+			return nil, err
 		}
 	}
-	return r.finishRecord()
-}
 
-func (r *reader) parseArc(a *gbgraph.Arc) error {
-	r.commaExpected = false
-	var tip, next, length gbgraph.Util
-	if err := r.field(&tip, 'V'); err != nil {
-		return err
+//line gbsave.gw:172
+
+//line gbsave.gw:431
+	var s int64
+	if k, _ := fmt.Sscanf(f.String('\n'), "* Checksum %d", &s); k != 1 {
+		return nil, gbgraph.SyntaxError + 5 // checksum line is missing
 	}
-	if err := r.field(&next, 'A'); err != nil {
-		return err
+	if f.RawClose() != s && s >= 0 {
+		return nil, gbgraph.LateDataFault // checksum does not match
 	}
-	if err := r.field(&length, 'I'); err != nil {
-		return err
-	}
-	a.Tip, a.Next, a.Len = tip.V, next.A, length.I
-	for pos := 6; pos <= 7; pos++ {
-		if err := r.field(arcUtil(a, pos), r.g.UtilTypes[pos]); err != nil {
-			return err
+
+//line gbsave.gw:173
+
+//line gbsave.gw:457
+	tail := make(map[*gbgraph.Arc]*gbgraph.Vertex, m)
+	for i := range g.Vertices {
+		v := &g.Vertices[i]
+		for a := v.Arcs; a != nil && tail[a] == nil; a = a.Next {
+			tail[a] = v
 		}
 	}
-	return r.finishRecord()
+	for i := 1; i < len(arcs); i++ {
+		a, b := &arcs[i-1], &arcs[i]
+		if tail[a] != nil && a.Partner == nil && a.Tip == tail[b] && b.Tip == tail[a] {
+			a.Partner, b.Partner = b, a
+		}
+	}
+
+//line gbsave.gw:476
+	store := make([]*gbgraph.Arc, m)
+	for i := range arcs {
+		store[i] = &arcs[i]
+	}
+	g.SetArcStore(store)
+
+//line gbsave.gw:174
+	return g, nil
 }
 
-//line gbsave.gw:343
-func (r *reader) field(u *gbgraph.Util, t byte) error {
-	if t != 'Z' && r.commaExpected {
+//line gbsave.gw:264
+func (r *reader) fillin(t byte) (l gbgraph.Util) {
+	if r.err != nil || t == 'Z' {
+		return
+	}
+	if r.commaExpected {
 		if r.f.Char() != ',' {
-			return gbgraph.SyntaxError
+			r.err = gbgraph.SyntaxError - 1 // missing comma
+			return
 		}
 		if r.f.Char() == '\n' {
 			r.f.NextLine()
@@ -247,261 +213,188 @@ func (r *reader) field(u *gbgraph.Util, t byte) error {
 		}
 	}
 	r.commaExpected = true
-	if t == 'Z' {
-		return nil
-	}
-	c := r.f.Char()
+	c := r.f.Char() // character just read
 	switch t {
 	case 'I':
 
-//line gbsave.gw:373
+//line gbsave.gw:295
 		if c == '-' {
-			u.I = -r.f.Number(10)
+			l.I = -r.f.Number(10)
 		} else {
 			r.f.Backup()
-			u.I = r.f.Number(10)
+			l.I = r.f.Number(10)
 		}
 
-//line gbsave.gw:362
+//line gbsave.gw:284
 	case 'V':
 
-//line gbsave.gw:383
-		switch {
-		case c == 'V':
-			k := r.f.Number(10)
-			if k < 0 || k >= int64(len(r.g.Vertices)) {
-				return gbgraph.SyntaxError
+//line gbsave.gw:307
+		switch c {
+		case 'V':
+			if k := r.f.Number(10); k < int64(len(r.verts)) {
+				l.V = &r.verts[k]
+			} else {
+				r.err = gbgraph.SyntaxError - 2 // vertex address too big
 			}
-			u.V = &r.g.Vertices[k]
-		case c == '1':
-			u.I = 1 // {\sc GB\_GATES}의 특별한 값
-		case c == '0':
-		// |nil|; 이미 0이다
-		//
-//line gbsave.gw:393
-//line gbsave.gw:394
+		case '0': // |l.V| is already |nil|
+		case '1':
+			l.V, l.I = gbgraph.One, 1
 		default:
-			return gbgraph.SyntaxError
+			r.err = gbgraph.SyntaxError - 3 // vertex numeric address illegal
 		}
 
-//line gbsave.gw:364
-	case 'A':
-
-//line gbsave.gw:399
-		switch {
-		case c == 'A':
-			k := r.f.Number(10)
-			if k < 0 || k >= int64(len(r.arcs)) {
-				return gbgraph.SyntaxError
-			}
-			u.A = &r.arcs[k]
-		case c == '0':
-		// |nil|
-		//
-//line gbsave.gw:407
-//line gbsave.gw:408
-		default:
-			return gbgraph.SyntaxError
-		}
-
-//line gbsave.gw:366
+//line gbsave.gw:286
 	case 'S':
 
-//line gbsave.gw:416
+//line gbsave.gw:335
 		if c != '"' {
-			return gbgraph.SyntaxError
+			r.err = gbgraph.SyntaxError - 6 // missing quotes at beginning of string
+		} else if s, ok := r.restOfString(); ok {
+			l.S = s
+		} else {
+			r.err = gbgraph.SyntaxError - 7 // missing quotes at end of string
 		}
-		s, ok := r.readString()
-		if !ok {
-			return gbgraph.SyntaxError
-		}
-		u.S = s
 
-//line gbsave.gw:368
+//line gbsave.gw:288
+	case 'A':
+
+//line gbsave.gw:322
+		switch c {
+		case 'A':
+			if k := r.f.Number(10); k < int64(len(r.arcs)) {
+				l.A = &r.arcs[k]
+			} else {
+				r.err = gbgraph.SyntaxError - 4 // arc address too big
+			}
+		case '0': // |l.A| is already |nil|
+		default:
+			r.err = gbgraph.SyntaxError - 5 // arc numeric address illegal
+		}
+
+//line gbsave.gw:290
 	}
-	return nil
+	return
 }
 
-//line gbsave.gw:429
-func (r *reader) readString() (string, bool) {
+//line gbsave.gw:350
+func (r *reader) restOfString() (string, bool) {
 	var sb strings.Builder
 	for {
-		chunk := r.f.String('"')
-		switch {
-		case strings.HasSuffix(chunk, "\\\n"):
-			sb.WriteString(chunk[:len(chunk)-2])
-			r.f.NextLine()
-		case strings.HasSuffix(chunk, "\n"):
-			return "", false // 닫히지 않은 문자열
-		default:
-			sb.WriteString(chunk)
-			r.f.Char() // 닫는 따옴표를 삼킨다
-			return sb.String(), true
+		s := r.f.String('"')
+		part, broken := strings.CutSuffix(s, "\\\n")
+		sb.WriteString(part)
+		if !broken {
+			break
 		}
+		r.f.NextLine() // splice a broken string together
 	}
+	return sb.String(), r.f.Char() == '"'
 }
 
+//line gbsave.gw:368
 func (r *reader) finishRecord() error {
-	if r.f.Char() != '\n' {
-		return gbgraph.SyntaxError
+	if r.err == nil && r.f.Char() != '\n' {
+		r.err = gbgraph.SyntaxError - 8 // garbage present
 	}
 	r.f.NextLine()
 	r.commaExpected = false
-	return nil
+	return r.err
 }
 
-//line gbsave.gw:485
-func parseChecksum(line string, sum *int64) (int, error) {
-	const prefix = "* Checksum "
-	if !strings.HasPrefix(line, prefix) {
-		return 0, strconv.ErrSyntax
+//line gbsave.gw:508
+func (e Anomalies) Error() string {
+	if e < 0 {
+		return fmt.Sprintf("gbsave: can't save the graph (error code %d)", int64(e))
 	}
-	v, err := strconv.ParseInt(strings.TrimSpace(line[len(prefix):]), 10, 64)
-	if err != nil {
-		return 0, err
-	}
-	*sum = v
-	return 1, nil
+	return fmt.Sprintf("gbsave: the graph had to be changed (anomalies %#x)", int64(e))
 }
 
-//line gbsave.gw:537
-type writer struct {
-	out           *bufio.Writer
-	buf           []byte
-	magic         int64
-	commaExpected bool
-	anomalies     int // 고쳐야 했던 것들의 비트 모음
-}
-
-func (w *writer) flushLine() {
-	w.buf = append(w.buf, '\n')
-	w.magic = gbio.NewChecksum(string(w.buf), w.magic)
-	w.out.Write(w.buf)
-	w.buf = w.buf[:0]
-}
-
-//line gbsave.gw:556
-func (w *writer) moveItem(item string) {
-	if len(w.buf)+len(item) <= 78 {
-		w.buf = append(w.buf, item...)
-		return
-	}
-	if len(item) <= 78 {
-		w.flushLine()
-		w.buf = append(w.buf, item...)
-		return
-	}
-	if len(w.buf) > 77 {
-		w.flushLine()
-	}
-	rem := item
-	for len(w.buf)+len(rem) > 78 {
-		n := 78 - len(w.buf)
-		w.buf = append(w.buf, rem[:n]...)
-		w.buf = append(w.buf, '\\')
-		w.flushLine()
-		rem = rem[n:]
-	}
-	w.buf = append(w.buf, rem...)
-}
-
-//line gbsave.gw:584
+//line gbsave.gw:539
 func SaveGraph(g *gbgraph.Graph, filename string) error {
 	if g == nil || g.Vertices == nil {
-		return gbgraph.MissingOperand
-	}
-	arcRecords := g.ArcRecords()
-	arcIndex := make(map[*gbgraph.Arc]int64, len(arcRecords))
-	for i, a := range arcRecords {
-		if a != nil {
-			arcIndex[a] = int64(i)
-		}
+		return Anomalies(-1) // where is |g|?
 	}
 	file, err := os.Create(filename)
 	if err != nil {
-		return gbgraph.EarlyDataFault
+		return Anomalies(-2) // oops, the operating system won't cooperate
 	}
-	defer file.Close()
-	w := &writer{out: bufio.NewWriter(file)}
+	w := &writer{g: g, out: bufio.NewWriter(file)}
 
-//line gbsave.gw:611
-	w.out.WriteString("* GraphBase graph (util_types ")
-	for i := 0; i < 14; i++ {
-		switch c := g.UtilTypes[i]; c {
-		case 'Z', 'I', 'V', 'S', 'A':
-			w.out.WriteByte(c)
-		default:
-			w.out.WriteByte('Z')
+//line gbsave.gw:589
+	arcs := g.ArcRecords()
+	w.arcNo = make(map[*gbgraph.Arc]int64, len(arcs))
+	for i, a := range arcs {
+		if a != nil {
+			w.arcNo[a] = int64(i)
 		}
 	}
-	w.out.WriteString(",")
-	w.out.WriteString(strconv.FormatInt(int64(len(g.Vertices)), 10))
-	w.out.WriteString("V,")
-	w.out.WriteString(strconv.FormatInt(int64(len(arcRecords)), 10))
-	w.out.WriteString("A)\n")
 
-//line gbsave.gw:718
-	w.commaExpected = false
-	id := w.quote(g.ID)
-	if len(g.ID) > maxSvID {
-		id = id[:maxSvID+1] + `"`
+//line gbsave.gw:549
+
+//line gbsave.gw:633
+	utilTypes := []byte(g.UtilTypes)
+	for i, c := range utilTypes {
+		if strings.IndexByte("ZIVSA", c) < 0 {
+			utilTypes[i] = 'Z'
+		}
+	}
+	fmt.Fprintf(w.out, "* GraphBase graph (util_types %s,%dV,%dA)\n",
+		utilTypes, len(g.Vertices), len(arcs))
+
+//line gbsave.gw:744
+	id := g.ID
+	if len(id) > maxSvID {
+		id = id[:maxSvID]
 		w.anomalies |= stringTooLong
 	}
-	w.field(id, 'S')
-	w.field(strconv.FormatInt(g.N, 10), 'I')
-	w.field(strconv.FormatInt(g.M, 10), 'I')
-	for pos := 8; pos <= 13; pos++ {
-		w.util(graphUtil(g, pos), g.UtilTypes[pos], g, arcIndex)
-	}
-	w.flushLine()
+	w.trans(gbgraph.Util{S: id}, 'S')
+	w.trans(gbgraph.Util{I: g.N}, 'I')
+	w.trans(gbgraph.Util{I: g.M}, 'I')
+	w.trans(g.UU, g.UtilTypes[8])
+	w.trans(g.VV, g.UtilTypes[9])
+	w.trans(g.WW, g.UtilTypes[10])
+	w.trans(g.XX, g.UtilTypes[11])
+	w.trans(g.YY, g.UtilTypes[12])
+	w.trans(g.ZZ, g.UtilTypes[13])
+	w.flushout()
 
-//line gbsave.gw:736
+//line gbsave.gw:761
 	w.out.WriteString("* Vertices\n")
 	for i := range g.Vertices {
 		v := &g.Vertices[i]
 		w.commaExpected = false
-		w.field(w.quote(v.Name), 'S')
-		if v.Arcs != nil {
-			w.field("A"+strconv.FormatInt(arcIndex[v.Arcs], 10), 'A')
-		} else {
-			w.field("0", 'A')
-		}
-		for pos := 0; pos <= 5; pos++ {
-			w.util(vertUtil(v, pos), g.UtilTypes[pos], g, arcIndex)
-		}
-		w.flushLine()
+		w.trans(gbgraph.Util{S: v.Name}, 'S')
+		w.trans(gbgraph.Util{A: v.Arcs}, 'A')
+		w.trans(v.U, g.UtilTypes[0])
+		w.trans(v.V, g.UtilTypes[1])
+		w.trans(v.W, g.UtilTypes[2])
+		w.trans(v.X, g.UtilTypes[3])
+		w.trans(v.Y, g.UtilTypes[4])
+		w.trans(v.Z, g.UtilTypes[5])
+		w.flushout()
 	}
 
-//line gbsave.gw:756
+//line gbsave.gw:779
 	w.out.WriteString("* Arcs\n")
-	for _, a := range arcRecords {
-		w.commaExpected = false
+	for _, a := range arcs {
 		if a == nil {
-			a = &gbgraph.Arc{} // 안 쓰인 슬롯: 모든 필드가 0
+			a = new(gbgraph.Arc) // all fields are zero
 		}
-		if a.Tip != nil {
-			w.field("V"+strconv.FormatInt(g.Index(a.Tip), 10), 'V')
-		} else {
-			w.field("0", 'V')
-		}
-		if a.Next != nil {
-			w.field("A"+strconv.FormatInt(arcIndex[a.Next], 10), 'A')
-		} else {
-			w.field("0", 'A')
-		}
-		w.field(strconv.FormatInt(a.Len, 10), 'I')
-		for pos := 6; pos <= 7; pos++ {
-			w.util(arcUtil(a, pos), g.UtilTypes[pos], g, arcIndex)
-		}
-		w.flushLine()
+		w.commaExpected = false
+		w.trans(gbgraph.Util{V: a.Tip}, 'V')
+		w.trans(gbgraph.Util{A: a.Next}, 'A')
+		w.trans(gbgraph.Util{I: a.Len}, 'I')
+		w.trans(a.A, g.UtilTypes[6])
+		w.trans(a.B, g.UtilTypes[7])
+		w.flushout()
 	}
 
-//line gbsave.gw:628
-	w.out.WriteString("* Checksum ")
-	w.out.WriteString(strconv.FormatInt(w.magic, 10))
-	w.out.WriteString("\n")
+//line gbsave.gw:794
+	fmt.Fprintf(w.out, "* Checksum %d\n", w.magic)
 
-//line gbsave.gw:783
+//line gbsave.gw:550
+
+//line gbsave.gw:800
 	if w.anomalies != 0 {
 		w.out.WriteString("> WARNING: I had trouble making this file from the given graph!\n")
 		if w.anomalies&badTypeCode != 0 {
@@ -516,75 +409,117 @@ func SaveGraph(g *gbgraph.Graph, filename string) error {
 		if w.anomalies&badStringChar != 0 {
 			w.out.WriteString(">> At least one string character had to be changed to '?'.\n")
 		}
+
+//line gbsave.gw:820
+		if w.anomalies&addrNotInDataArea != 0 {
+			w.out.WriteString(">> At least one pointer led out of the data area.\n")
+			w.out.WriteString(">>  (Pointers to improper data have been changed to 0.)\n")
+		}
+
+//line gbsave.gw:815
 		w.out.WriteString("> You should be able to read this file with restore_graph,\n")
 		w.out.WriteString("> but the graph you get won't be exactly like the original.\n")
 	}
 
-//line gbsave.gw:602
-	return w.out.Flush()
+//line gbsave.gw:551
+	if errors.Join(w.out.Flush(), file.Close()) != nil {
+		return Anomalies(-3)
+	}
+	if w.anomalies != 0 {
+		return w.anomalies
+	}
+	return nil
 }
 
-//line gbsave.gw:637
-func (w *writer) field(item string, t byte) {
-	if t == 'Z' {
+//line gbsave.gw:612
+func (w *writer) flushout() { // output the buffer to the file
+	w.buf = append(w.buf, '\n')
+	w.magic = gbio.NewChecksum(string(w.buf), w.magic)
+	w.out.Write(w.buf)
+	w.buf = w.buf[:0]
+}
+
+//line gbsave.gw:648
+func (w *writer) trans(l gbgraph.Util, t byte) {
+	item := "0" // |nil| will be the default
+	switch t {
+	default:
+		w.anomalies |= badTypeCode
+		fallthrough
+	case 'Z':
+		if l != (gbgraph.Util{}) {
+			w.anomalies |= ignoredData
+		}
 		return
+	case 'I':
+		item = strconv.FormatInt(l.I, 10)
+	case 'S':
+
+//line gbsave.gw:703
+		s := []byte(l.S)
+		if len(s) > maxSvString {
+			s = s[:maxSvString]
+			w.anomalies |= stringTooLong
+		}
+		for i, c := range s {
+			if c == '"' || c == '\n' || c == '\\' || gbio.ImapOrd(c) == unexpectedChar {
+				w.anomalies |= badStringChar
+				s[i] = '?'
+			}
+		}
+		item = `"` + string(s) + `"`
+
+//line gbsave.gw:663
+	case 'V':
+
+//line gbsave.gw:679
+		if l.V == gbgraph.One || l.V == nil && l.I == 1 {
+			item = "1"
+		} else if l.V != nil {
+			if k := w.g.Index(l.V); k < int64(len(w.g.Vertices)) {
+				item = "V" + strconv.FormatInt(k, 10)
+			} else {
+				w.anomalies |= addrNotInDataArea
+			}
+		}
+
+//line gbsave.gw:665
+	case 'A':
+
+//line gbsave.gw:690
+		if l.A != nil {
+			if k, ok := w.arcNo[l.A]; ok {
+				item = "A" + strconv.FormatInt(k, 10)
+			} else {
+				w.anomalies |= addrNotInDataArea
+			}
+		}
+
+//line gbsave.gw:667
 	}
 	if w.commaExpected {
 		w.buf = append(w.buf, ',')
 	}
 	w.commaExpected = true
-	w.moveItem(item)
-}
 
-//line gbsave.gw:657
-func (w *writer) util(u *gbgraph.Util, t byte, g *gbgraph.Graph, arcIndex map[*gbgraph.Arc]int64) {
-	switch t {
-	case 'I':
-		w.field(strconv.FormatInt(u.I, 10), t)
-	case 'S':
-		w.field(w.quote(u.S), t)
-	case 'V':
-		switch {
-		case u.V != nil:
-			w.field("V"+strconv.FormatInt(g.Index(u.V), 10), t)
-		case u.I == 1:
-			w.field("1", t)
-		default:
-			w.field("0", t)
-		}
-	case 'A':
-		if u.A != nil {
-			w.field("A"+strconv.FormatInt(arcIndex[u.A], 10), t)
+//line gbsave.gw:725
+	if len(w.buf)+len(item) > 78 {
+		if len(item) <= 78 {
+			w.flushout()
 		} else {
-			w.field("0", t)
-		}
-	default:
-		w.anomalies |= badTypeCode
-		fallthrough
-	case 'Z':
-		if *u != (gbgraph.Util{}) {
-			w.anomalies |= ignoredData
+			if len(w.buf) > 77 {
+				w.flushout() // no room for initial \.{\char`\"}
+			}
+			for len(w.buf)+len(item) > 78 {
+				k := 78 - len(w.buf)
+				w.buf = append(w.buf, item[:k]...)
+				w.buf = append(w.buf, '\\')
+				w.flushout()
+				item = item[k:]
+			}
 		}
 	}
-}
+	w.buf = append(w.buf, item...)
 
-//line gbsave.gw:693
-func (w *writer) quote(s string) string {
-	var sb strings.Builder
-	sb.WriteByte('"')
-	i := 0
-	for ; i < len(s) && i < maxSvString; i++ {
-		c := s[i]
-		if c == '"' || c == '\n' || c == '\\' || gbio.ImapOrd(c) == unexpectedChar {
-			w.anomalies |= badStringChar
-			sb.WriteByte('?')
-		} else {
-			sb.WriteByte(c)
-		}
-	}
-	if i < len(s) {
-		w.anomalies |= stringTooLong
-	}
-	sb.WriteByte('"')
-	return sb.String()
+//line gbsave.gw:673
 }

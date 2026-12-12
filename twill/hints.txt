@@ -131,13 +131,16 @@ y_coord "gb_miles.w" =Y.I
 z "gb_graph.w" =Z
 
 == gbsave
-MAX_SV_ID "gb_save.w" =maxSvID
+addr_in_mixed_block "gb_save.w" -
 aux_data "gb_graph.w" -
 data "gb_graph.w" -
-edge_trick "gb_graph.w" =Partner
-imap - aux:gbio
-save_graph "gb_save.w" =SaveGraph
-util_types "gb_graph.w" =UtilTypes
+fillin "gb_save.w" =fillin
+gb_new_arc "gb_graph.w" =NewArc
+gb_save_string "gb_graph.w" -
+id "gb_graph.w" =ID
+name "gb_graph.w" =Name
+restore_graph "gb_save.w" =RestoreGraph
+vertices "gb_graph.w" =Vertices
 
 == gbbasic
 arcs "gb_graph.w" =Arcs

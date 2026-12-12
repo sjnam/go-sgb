@@ -140,6 +140,15 @@ type Vertex struct {
 	U, V, W, X, Y, Z Util   // multipurpose fields
 }
 
+@ Some programs, notably {\sc GB\_\,GATES}, need a ``pointer to a vertex'' that can
+also represent one of the constants 0 or~1. A \CEE/ program can simply pretend that the
+number~1 is a pointer. We use |nil| for~0, as the original did; and for~1 we
+use a pointer to the following vertex, which belongs to no graph.
+Nobody should ever look at the fields of that vertex.
+
+@<Declarations@>=
+var One = new(Vertex) // the constant 1, disguised as a pointer to a vertex
+
 @ Each |Arc| has three standard fields and two utility fields. (Thus it
 occupied 20~bytes on most computer systems of 1993; now it occupies 128.)
 The standard fields are
@@ -258,6 +267,7 @@ type Graph struct {
 	UtilTypes              string   // usage of utility fields
 	UU, VV, WW, XX, YY, ZZ Util     // multipurpose fields
 	arcs                   []*Arc   // all arc records, in order of their creation
+	restored               int      // how many of them came from a file
 }
 
 @ The |UtilTypes| field should always hold a string of length 14.
@@ -514,7 +524,9 @@ the fact that the original |gb_virgin_arc| created 102 records at a time,
 because the unused records of the last block are included.
 In order to write exactly the same files, we need the function |ArcRecords|,
 which presents the list of arcs as it would have been, with |nil| standing for
-each unused record.
+each unused record. (If the graph was restored from a file, all the records in
+that file belong to a single block; only the arcs that were created later
+come in blocks of 102.)
 
 @<Declarations@>=
 const arcsPerBlock = 102
@@ -522,7 +534,7 @@ const arcsPerBlock = 102
 @ @<Functions@>=
 func (g *Graph) ArcRecords() []*Arc {
 	total := len(g.arcs)
-	if r := total % arcsPerBlock; r != 0 {
+	if r := (total - g.restored) % arcsPerBlock; r != 0 {
 		total += arcsPerBlock - r
 	}
 	records := make([]*Arc, total)
@@ -536,7 +548,7 @@ graph can be saved again, with the same result.
 
 @<Functions@>=
 func (g *Graph) SetArcStore(arcs []*Arc) {
-	g.arcs = arcs
+	g.arcs, g.restored = arcs, len(arcs)
 }
 
 @ Some applications might need to add arcs to several graphs at a time.

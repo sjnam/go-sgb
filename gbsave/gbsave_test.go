@@ -1,10 +1,9 @@
-//line gbsave.gw:806
+//line gbsave.gw:831
 package gbsave
 
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -12,211 +11,275 @@ import (
 	"github.com/sjnam/go-sgb/gbmiles"
 )
 
-func TestRoundTrip(t *testing.T) {
-	g, err := gbmiles.Miles(50, 0, 0, 0, 0, 10, 0, "../data")
-	if err != nil {
+const contrived = `* GraphBase graph (util_types IZAZZZZVZZZZSZ,3V,4A)
+"somewhat_contrived_example(3.14159265358979323846264338327\
+9502884197169399375105820974944592307816406286208998628)",1,
+3,"pi"
+* Vertices
+"look",A0,15,A1
+"feel",0,-9,A1
+"",0,0,0
+* Arcs
+V0,A2,3,V1
+V1,0,5,0
+V1,0,-8,1
+0,0,0,0
+* Checksum -271828
+`
+
+//line gbsave.gw:860
+func TestContrivedExample(t *testing.T) {
+	g := restore(t, contrived)
+	if g.ID != "somewhat_contrived_example(3.14159265358979323846264338327"+
+		"9502884197169399375105820974944592307816406286208998628)" {
+		t.Errorf("ID = %q", g.ID)
+	}
+	if g.N != 1 || g.M != 3 || g.YY.S != "pi" || len(g.Vertices) != 3 {
+		t.Errorf("N=%d, M=%d, YY=%q, %d vertices", g.N, g.M, g.YY.S, len(g.Vertices))
+	}
+	arcs := g.ArcRecords()
+	if len(arcs) != 4 {
+		t.Fatalf("%d arcs, not 4", len(arcs))
+	}
+
+//line gbsave.gw:878
+	v, a := &g.Vertices[0], arcs[0]
+	if v.Name != "look" || v.Arcs != a || v.U.I != 15 || v.W.A != arcs[1] {
+		t.Errorf("The first vertex is wrong: %v", v)
+	}
+	if a.Tip != v || a.Next != arcs[2] || a.Len != 3 || a.B.V != &g.Vertices[1] {
+		t.Errorf("The first arc is wrong: %v", a)
+	}
+	if arcs[1].B.V != nil || arcs[2].B.V != gbgraph.One || arcs[2].B.I != 1 {
+		t.Error("The special values 0 and 1 weren't recognized")
+	}
+
+//line gbsave.gw:874
+
+//line gbsave.gw:894
+	s := save(t, g, nil)
+	_, want, _ := strings.Cut(contrived, "* Vertices\n")
+	_, got, _ := strings.Cut(s, "* Vertices\n")
+	want, _, _ = strings.Cut(want, "* Checksum")
+	got, _, _ = strings.Cut(got, "* Checksum")
+	if got != want {
+		t.Errorf("The vertices and arcs were saved as\n%s", got)
+	}
+	if save(t, restore(t, s), nil) != s {
+		t.Error("The graph changed when it was saved and restored")
+	}
+
+//line gbsave.gw:875
+}
+
+//line gbsave.gw:910
+func restoreString(t *testing.T, s string) (*gbgraph.Graph, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "in.gb")
+	if err := os.WriteFile(path, []byte(s), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), "test.gb")
-	if err := SaveGraph(g, path); err != nil {
-		t.Fatalf("SaveGraph: %v", err)
-	}
-	g2, err := RestoreGraph(path)
+	return RestoreGraph(path)
+}
+
+func restore(t *testing.T, s string) *gbgraph.Graph {
+	t.Helper()
+	g, err := restoreString(t, s)
 	if err != nil {
 		t.Fatalf("RestoreGraph: %v", err)
 	}
-
-//line gbsave.gw:836
-	if g2.N != g.N || g2.M != g.M {
-		t.Fatalf("N/M = %d/%d, 원함 %d/%d", g2.N, g2.M, g.N, g.M)
-	}
-	if g2.ID != g.ID {
-		t.Errorf("ID = %q, 원함 %q", g2.ID, g.ID)
-	}
-	if g2.UtilTypes != g.UtilTypes {
-		t.Errorf("UtilTypes = %q, 원함 %q", g2.UtilTypes, g.UtilTypes)
-	}
-	for i := int64(0); i < g.N; i++ {
-		v, v2 := &g.Vertices[i], &g2.Vertices[i]
-		if v2.Name != v.Name || v2.W.I != v.W.I || v2.X.I != v.X.I ||
-			v2.Y.I != v.Y.I || v2.Z.I != v.Z.I {
-			t.Fatalf("정점 %d 불일치: %q %v vs %q %v", i, v.Name, v, v2.Name, v2)
-		}
-
-//line gbsave.gw:858
-		a, a2 := v.Arcs, v2.Arcs
-		for a != nil && a2 != nil {
-			if g.Index(a.Tip) != g2.Index(a2.Tip) || a.Len != a2.Len {
-				t.Fatalf("정점 %d 인접 불일치", i)
-			}
-			if a2.Partner == nil || g2.Index(a2.Partner.Tip) != i {
-				t.Fatalf("정점 %d 호의 짝이 잘못됨", i)
-			}
-			a, a2 = a.Next, a2.Next
-		}
-		if a != nil || a2 != nil {
-			t.Fatalf("정점 %d 인접 리스트 길이 불일치", i)
-		}
-
-//line gbsave.gw:852
-	}
-
-//line gbsave.gw:833
+	return g
 }
 
-//line gbsave.gw:877
-func TestFileFormat(t *testing.T) {
-	g, err := gbmiles.Miles(20, 0, 0, 0, 0, 5, 0, "../data")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "fmt.gb")
-	if err := SaveGraph(g, path); err != nil {
-		t.Fatal(err)
-	}
-	lines := readLines(t, path)
-
-//line gbsave.gw:896
-	const pre = "* GraphBase graph (util_types "
-	body, ok := strings.CutPrefix(lines[0], pre)
-	if !ok {
-		t.Fatalf("첫 줄 = %q", lines[0])
-	}
-	body, ok = strings.CutSuffix(body, ")")
-	if !ok {
-		t.Fatalf("첫 줄이 %q로 끝나지 않는다", ")")
-	}
-	parts := strings.Split(body, ",")
-	if len(parts) != 3 {
-		t.Fatalf("첫 줄의 항목이 %d개다: %q", len(parts), lines[0])
-	}
-	if parts[0] != g.UtilTypes {
-		t.Errorf("util_types = %q, 원함 %q", parts[0], g.UtilTypes)
-	}
-	gotV := mustCount(t, parts[1], "V")
-	gotA := mustCount(t, parts[2], "A")
-	if gotV != int64(len(g.Vertices)) {
-		t.Errorf("정점 수 = %d, 원함 %d(그림자 포함)", gotV, len(g.Vertices))
-	}
-	if gotA%102 != 0 || gotA < g.M {
-		t.Errorf("호 수 = %d, 102의 배수이면서 %d 이상이라야 한다", gotA, g.M)
-	}
-	for i, l := range lines {
-		if len(l) > 79 {
-			t.Errorf("%d번째 줄이 %d자다(79자 넘음): %q", i, len(l), l)
-		}
-	}
-	if !strings.HasPrefix(lines[len(lines)-1], "* Checksum ") {
-		t.Errorf("마지막 줄 = %q, 검사합 줄이라야 한다", lines[len(lines)-1])
-	}
-
-//line gbsave.gw:888
-}
-
-//line gbsave.gw:934
-func TestChecksumConventions(t *testing.T) {
-	g, err := gbmiles.Miles(20, 0, 0, 0, 0, 5, 0, "../data")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	base := filepath.Join(dir, "base.gb")
-	if err := SaveGraph(g, base); err != nil {
-		t.Fatal(err)
-	}
-	orig := readLines(t, base)
-
-//line gbsave.gw:949
-	neg := append([]string(nil), orig...)
-	neg[len(neg)-1] = "* Checksum -1"
-	if _, err := restoreLines(t, dir, "neg.gb", neg); err != nil {
-		t.Errorf("음수 검사합인데 실패했다: %v", err)
-	}
-	cmt := append([]string{"* 주석 줄", "* 또 하나"}, orig...)
-	if _, err := restoreLines(t, dir, "cmt.gb", cmt); err != nil {
-		t.Errorf("머리 주석 줄 때문에 실패했다: %v", err)
-	}
-	bad := append([]string(nil), orig...)
-	bad[len(bad)-2] = strings.Replace(bad[len(bad)-2], "0", "9", 1)
-	if _, err := restoreLines(t, dir, "bad.gb", bad); err == nil {
-		t.Error("자료를 망가뜨렸는데 검사합이 통과했다")
-	}
-
-//line gbsave.gw:946
-}
-
-//line gbsave.gw:971
-func TestAnomalies(t *testing.T) {
-	g := gbgraph.NewGraph(2)
-	g.ID = strings.Repeat("abcdefghij", 20)
-	g.Vertices[0].Name = `say "hi" \ bye`
-	g.Vertices[1].Name = "ok"
-	g.NewEdge(&g.Vertices[0], &g.Vertices[1], 5)
-	g.UtilTypes = "G" + g.UtilTypes[1:]
-	g.Vertices[0].U.I = 7
-	path := filepath.Join(t.TempDir(), "anom.gb")
-	if err := SaveGraph(g, path); err != nil {
-		t.Fatal(err)
-	}
-
-//line gbsave.gw:987
-	lines := readLines(t, path)
-	want := []string{
-		"> WARNING: I had trouble making this file from the given graph!",
-		">> The original util_types had to be corrected.",
-		">> Some data suppressed by Z format was actually nonzero.",
-		">> At least one long string had to be truncated.",
-		">> At least one string character had to be changed to '?'.",
-		"> You should be able to read this file with restore_graph,",
-		"> but the graph you get won't be exactly like the original.",
-	}
-	if got := lines[len(lines)-len(want):]; strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("경고 줄 =\n%s\n원함\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	g2, err := RestoreGraph(path)
-	if err != nil {
-		t.Fatalf("RestoreGraph: %v", err)
-	}
-	if g2.ID != g.ID[:maxSvID] {
-		t.Errorf("ID = %q, 원함 %q", g2.ID, g.ID[:maxSvID])
-	}
-	if g2.Vertices[0].Name != "say ?hi? ? bye" {
-		t.Errorf("이름 = %q", g2.Vertices[0].Name)
-	}
-
-//line gbsave.gw:984
-}
-
-//line gbsave.gw:1015
-func mustCount(t *testing.T, s, suffix string) int64 {
+func save(t *testing.T, g *gbgraph.Graph, want error) string {
 	t.Helper()
-	body, ok := strings.CutSuffix(s, suffix)
-	if !ok {
-		t.Fatalf("%q가 %q로 끝나지 않는다", s, suffix)
+	path := filepath.Join(t.TempDir(), "out.gb")
+	if err := SaveGraph(g, path); err != want {
+		t.Fatalf("SaveGraph: %v, not %v", err, want)
 	}
-	n, err := strconv.ParseInt(body, 10, 64)
-	if err != nil {
-		t.Fatalf("%q를 수로 읽을 수 없다", s)
-	}
-	return n
-}
-
-func readLines(t *testing.T, path string) []string {
-	t.Helper()
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	return string(b)
 }
 
-func restoreLines(t *testing.T, dir, name string,
-	lines []string) (*gbgraph.Graph, error) {
+//line gbsave.gw:946
+func miles(t *testing.T) *gbgraph.Graph {
 	t.Helper()
-	path := filepath.Join(dir, name)
-	body := strings.Join(lines, "\n") + "\n"
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+	g, err := gbmiles.Miles(50, 0, 0, 0, 0, 10, 0, "../data")
+	if err != nil {
 		t.Fatal(err)
 	}
-	return RestoreGraph(path)
+	return g
+}
+
+func TestRoundTrip(t *testing.T) {
+	g := miles(t)
+	s := save(t, g, nil)
+	if first, _, _ := strings.Cut(s, "\n"); g.M <= 306 || g.M > 408 ||
+		first != "* GraphBase graph (util_types ZZIIIIZZZZZZZZ,54V,408A)" {
+		t.Errorf("The first line for a graph with %d arcs is %q", g.M, first)
+	}
+	for line := range strings.Lines(s) {
+		if len(line) > 80 { // the newline character is included here
+			t.Errorf("This line is too long: %q", line)
+		}
+	}
+	g2 := restore(t, s)
+
+//line gbsave.gw:975
+	if g2.N != g.N || g2.M != g.M || g2.ID != g.ID || g2.UtilTypes != g.UtilTypes {
+		t.Fatalf("The graph %s became %s", g.ID, g2.ID)
+	}
+	for i := range g.Vertices {
+		v, v2 := &g.Vertices[i], &g2.Vertices[i]
+		if v2.Name != v.Name || v2.W != v.W || v2.X != v.X || v2.Y != v.Y || v2.Z != v.Z {
+			t.Fatalf("Vertex %d, %s, became %s", i, v.Name, v2.Name)
+		}
+		a, a2 := v.Arcs, v2.Arcs
+		for ; a != nil && a2 != nil; a, a2 = a.Next, a2.Next {
+			if g2.Index(a2.Tip) != g.Index(a.Tip) || a2.Len != a.Len {
+				t.Fatalf("An arc from %s was changed", v.Name)
+			}
+			if b := a2.Partner; b == nil || b.Partner != a2 || b.Tip != v2 {
+				t.Fatalf("An arc from %s has lost its partner", v.Name)
+			}
+		}
+		if a != nil || a2 != nil {
+			t.Fatalf("The number of arcs from %s has changed", v.Name)
+		}
+	}
+
+//line gbsave.gw:969
+	if save(t, g2, nil) != s {
+		t.Error("The restored graph isn't saved in the same way")
+	}
+}
+
+//line gbsave.gw:1001
+func TestPartners(t *testing.T) {
+	g := gbgraph.NewGraph(3)
+	u, v, w := &g.Vertices[0], &g.Vertices[1], &g.Vertices[2]
+	g.NewArc(u, w, 1)
+	g.NewEdge(u, v, 2)
+	g.NewEdge(w, w, 3) // a loop
+	g.NewArc(v, w, 4)
+	g.NewArc(v, w, 5)
+	var got string
+	for _, a := range restore(t, save(t, g, nil)).ArcRecords() {
+		if a.Tip != nil && a.Partner == nil {
+			got += "-"
+		} else if a.Tip != nil {
+			got += string(rune('0' + a.Partner.Len))
+		}
+	}
+	if got != "-2233--" {
+		t.Errorf("The partners are %s, not -2233--", got)
+	}
+}
+
+//line gbsave.gw:1026
+func TestChecksum(t *testing.T) {
+	s := save(t, miles(t), nil)
+	damaged := strings.Replace(s, "Seattle", "Seattla", 1)
+	if damaged == s {
+		t.Fatal("I can't find Seattle")
+	}
+	_, sum, _ := strings.Cut(s, "* Checksum ")
+	for _, c := range []struct {
+		s    string
+		want error
+	}{
+		{"* a comment\n* another (with parentheses)\n" + s, nil},
+		{s + "All this is ignored.\n", nil},
+		{damaged, gbgraph.LateDataFault},
+		{strings.Replace(damaged, sum, "-1\n", 1), nil},
+	} {
+		if _, err := restoreString(t, c.s); err != c.want {
+			t.Errorf("A file that begins with %.20q gave %v, not %v", c.s, err, c.want)
+		}
+	}
+}
+
+//line gbsave.gw:1051
+func TestSyntaxErrors(t *testing.T) {
+	for _, c := range []struct {
+		old, new string
+		want     gbgraph.PanicCode
+	}{
+		{"IZAZ", "IZAG", 0},
+		{"3V", "-3V", 0},
+		{`"some`, "some", 1},
+		{"628)", "628)\n", 2},
+		{"* Vertices", "* Vortices", 3},
+		{"* Arcs", "* Orcs", 4},
+		{"* Checksum", "* Chocsum", 5},
+		{"A0,", "A0;", -1},
+		{"V0,", "V3,", -2},
+		{"V0,", "2,", -3},
+		{"A2", "A4", -4},
+		{"A2", "1", -5},
+		{`"look`, "look", -6},
+		{`look"`, "look", -7},
+		{"3,V1", "3,V1,", -8},
+	} {
+		s := strings.Replace(contrived, c.old, c.new, 1)
+		if _, err := restoreString(t, s); err != gbgraph.SyntaxError+c.want {
+			t.Errorf("%q was changed to %q: %v", c.old, c.new, err)
+		}
+	}
+}
+
+//line gbsave.gw:1083
+func TestAnomalies(t *testing.T) {
+	g := gbgraph.NewGraph(2)
+	u, v := &g.Vertices[0], &g.Vertices[1]
+	g.ID = strings.Repeat("0123456789", 16)
+	g.NewEdge(u, v, 5)
+	u.Name = `say "hi" \ bye`
+	v.Name = strings.Repeat("x", 5000)
+	g.UtilTypes = "GVAZZZZZZZZZZZ"
+	u.U.I = 7                   // the type is illegal
+	v.V.V = new(gbgraph.Vertex) // it doesn't belong to |g|
+	v.W.A = new(gbgraph.Arc)    // neither does this
+	s := save(t, g, badTypeCode|stringTooLong|addrNotInDataArea|badStringChar|ignoredData)
+
+//line gbsave.gw:1106
+	_, notes, _ := strings.Cut(s, "\n> ")
+	if notes != `WARNING: I had trouble making this file from the given graph!
+>> The original util_types had to be corrected.
+>> Some data suppressed by Z format was actually nonzero.
+>> At least one long string had to be truncated.
+>> At least one string character had to be changed to '?'.
+>> At least one pointer led out of the data area.
+>>  (Pointers to improper data have been changed to 0.)
+> You should be able to read this file with restore_graph,
+> but the graph you get won't be exactly like the original.
+` {
+		t.Errorf("These notes are wrong:\n%s", notes)
+	}
+
+//line gbsave.gw:1096
+	g = restore(t, s)
+	u, v = &g.Vertices[0], &g.Vertices[1]
+	if g.ID != strings.Repeat("0123456789", 16)[:154] || g.UtilTypes != "ZVAZZZZZZZZZZZ" ||
+		u.Name != "say ?hi? ? bye" || v.Name != strings.Repeat("x", 4095) ||
+		v.V.V != nil || v.W.A != nil {
+		t.Error("The graph wasn't corrected as it should have been")
+	}
+}
+
+//line gbsave.gw:1124
+func TestNoFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nowhere", "foo.gb")
+	if err := SaveGraph(nil, path); err != Anomalies(-1) {
+		t.Errorf("With no graph, the error is %v", err)
+	}
+	if err := SaveGraph(gbgraph.NewGraph(1), path); err != Anomalies(-2) {
+		t.Errorf("With no directory, the error is %v", err)
+	}
+	if _, err := RestoreGraph(path); err != gbgraph.EarlyDataFault {
+		t.Errorf("With no file, the error is %v", err)
+	}
 }
