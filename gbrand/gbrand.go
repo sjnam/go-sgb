@@ -1,4 +1,4 @@
-//line gbrand.gw:27
+//line gbrand/gbrand.gw:27
 package gbrand
 
 import (
@@ -10,10 +10,10 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph" // this package teaches \GO/ about GraphBase
 )
 
-//line gbrand.gw:164
+//line gbrand/gbrand.gw:164
 const maxSpan = 1 << 31 // |maxLen-minLen| must be less than this
 
-//line gbrand.gw:289
+//line gbrand/gbrand.gw:289
 type (
 	magicTable struct {
 		kk    int64        // $31-\lceil\mskip1mu\lg n\rceil$
@@ -24,16 +24,16 @@ type (
 		inx  int64 // index that might be selected
 	}
 
-//line gbrand.gw:298
+//line gbrand/gbrand.gw:298
 )
 
-//line gbrand.gw:360
+//line gbrand/gbrand.gw:360
 type node struct {
 	key int64 // a numeric quantity
 	j   int64 // a vertex number to be selected with probability $|key|/2^{30}$
 }
 
-//line gbrand.gw:131
+//line gbrand/gbrand.gw:131
 func RandomGraph(n int64, // number of vertices desired
 	m int64, // number of arcs or edges desired
 	multi int64, // allow duplicate arcs?
@@ -53,7 +53,7 @@ func RandomGraph(n int64, // number of vertices desired
 		return nil, gbgraph.BadSpecs + 1 // too much range
 	}
 
-//line gbrand.gw:251
+//line gbrand/gbrand.gw:251
 	if err := checkDist(distFrom, n, gbgraph.InvalidOperand); err != nil {
 		return nil, err
 	}
@@ -61,10 +61,10 @@ func RandomGraph(n int64, // number of vertices desired
 		return nil, err
 	}
 
-//line gbrand.gw:150
+//line gbrand/gbrand.gw:150
 	rng := gbflip.New(seed)
 
-//line gbrand.gw:167
+//line gbrand/gbrand.gw:167
 	newGraph := gbgraph.NewGraph(n) // the graph constructed by |RandomGraph|
 	for k := range n {
 		newGraph.Vertices[k].Name = strconv.FormatInt(k, 10)
@@ -73,9 +73,9 @@ func RandomGraph(n int64, // number of vertices desired
 		n, m, cmp.Compare(multi, 0), bit(self), bit(directed),
 		distCode(distFrom), distCode(distTo), minLen, maxLen, seed)
 
-//line gbrand.gw:152
+//line gbrand/gbrand.gw:152
 
-//line gbrand.gw:301
+//line gbrand/gbrand.gw:301
 	var fromTable, toTable *magicTable // alias tables
 	if distFrom != nil {
 		fromTable = walker(n, distFrom)
@@ -90,10 +90,10 @@ func RandomGraph(n int64, // number of vertices desired
 		return &newGraph.Vertices[t.pick(rng)]
 	}
 
-//line gbrand.gw:153
+//line gbrand/gbrand.gw:153
 	for mm := m; mm > 0; { // |mm| is the number of arcs or edges we still need to generate
 
-//line gbrand.gw:205
+//line gbrand/gbrand.gw:205
 		u, v := randomVertex(fromTable), randomVertex(toTable)
 		if u == v && !self {
 			continue
@@ -101,18 +101,18 @@ func RandomGraph(n int64, // number of vertices desired
 		var a *gbgraph.Arc
 		if multi <= 0 {
 
-//line gbrand.gw:225
+//line gbrand/gbrand.gw:225
 			for a = u.Arcs; a != nil && a.Tip != v; a = a.Next {
 			}
 
-//line gbrand.gw:212
+//line gbrand/gbrand.gw:212
 		}
 		if a != nil {
 			if multi == 0 {
 				continue // reject a duplicate arc
 			}
 
-//line gbrand.gw:237
+//line gbrand/gbrand.gw:237
 			if len := randLen(rng, minLen, maxLen); len < a.Len {
 				a.Len = len
 				if !directed {
@@ -120,20 +120,20 @@ func RandomGraph(n int64, // number of vertices desired
 				}
 			}
 
-//line gbrand.gw:218
+//line gbrand/gbrand.gw:218
 		} else if directed {
 			newGraph.NewArc(u, v, randLen(rng, minLen, maxLen))
 		} else {
 			newGraph.NewEdge(u, v, randLen(rng, minLen, maxLen))
 		}
 
-//line gbrand.gw:155
+//line gbrand/gbrand.gw:155
 		mm--
 	}
 	return newGraph, nil
 }
 
-//line gbrand.gw:179
+//line gbrand/gbrand.gw:179
 func bit(b bool) int {
 	if b {
 		return 1
@@ -148,7 +148,7 @@ func distCode(dist []int64) string {
 	return "0"
 }
 
-//line gbrand.gw:194
+//line gbrand/gbrand.gw:194
 func randLen(rng *gbflip.RNG, minLen, maxLen int64) int64 {
 	if minLen == maxLen {
 		return minLen // no random number is consumed in this case
@@ -156,7 +156,7 @@ func randLen(rng *gbflip.RNG, minLen, maxLen int64) int64 {
 	return minLen + rng.Unif(maxLen-minLen+1)
 }
 
-//line gbrand.gw:262
+//line gbrand/gbrand.gw:262
 func checkDist(dist []int64, n int64, code gbgraph.PanicCode) error {
 	if dist == nil {
 		return nil
@@ -177,7 +177,7 @@ func checkDist(dist []int64, n int64, code gbgraph.PanicCode) error {
 	return nil
 }
 
-//line gbrand.gw:320
+//line gbrand/gbrand.gw:320
 func (t *magicTable) pick(rng *gbflip.RNG) int64 {
 	uu := rng.Next() // uniform random number
 	k := uu >> t.kk
@@ -187,7 +187,7 @@ func (t *magicTable) pick(rng *gbflip.RNG) int64 {
 	return k
 }
 
-//line gbrand.gw:366
+//line gbrand/gbrand.gw:366
 func walker(n int64, // conceptual length of |dist| vector
 	dist []int64) *magicTable { // distribution table, which sums to $2^{30}$
 	nn := int64(1)  // this will be increased to $2^{\lceil\mskip1mu\lg n\rceil}$
@@ -197,7 +197,7 @@ func walker(n int64, // conceptual length of |dist| vector
 	}
 	table := make([]magicEntry, nn) // this will be the magic table we compute
 
-//line gbrand.gw:385
+//line gbrand/gbrand.gw:385
 	var hi, lo []node    // nodes not yet included in magic table
 	t := 0x40000000 / nn // average |key| value; this division is exact
 	for j := nn - 1; j >= 0; j-- {
@@ -212,10 +212,10 @@ func walker(n int64, // conceptual length of |dist| vector
 		}
 	}
 
-//line gbrand.gw:375
+//line gbrand/gbrand.gw:375
 	for len(hi) > 0 {
 
-//line gbrand.gw:408
+//line gbrand/gbrand.gw:408
 		p, q := hi[len(hi)-1], lo[len(lo)-1]
 		hi, lo = hi[:len(hi)-1], lo[:len(lo)-1]
 		x := t*q.j + q.key - 1
@@ -229,22 +229,22 @@ func walker(n int64, // conceptual length of |dist| vector
 			lo = append(lo, p)
 		}
 
-//line gbrand.gw:377
+//line gbrand/gbrand.gw:377
 	}
 	for len(lo) > 0 {
 
-//line gbrand.gw:425
+//line gbrand/gbrand.gw:425
 		q := lo[len(lo)-1]
 		lo = lo[:len(lo)-1]
 		x := t*q.j + t - 1
 		table[q.j].prob = x + x + 1 // that's |t| units of probability for vertex |q.j|
 
-//line gbrand.gw:380
+//line gbrand/gbrand.gw:380
 	}
 	return &magicTable{kk, table}
 }
 
-//line gbrand.gw:449
+//line gbrand/gbrand.gw:449
 func RandomBigraph(n1, n2 int64, // number of vertices desired in each part
 	m int64, // number of edges desired
 	multi int64, // allow duplicate edges?
@@ -256,7 +256,7 @@ func RandomBigraph(n1, n2 int64, // number of vertices desired in each part
 	}
 	n := n1 + n2 // total number of vertices
 
-//line gbrand.gw:478
+//line gbrand/gbrand.gw:478
 	distFrom, distTo := make([]int64, n), make([]int64, n)
 	if dist1 != nil {
 		copy(distFrom[:n1], dist1)
@@ -273,7 +273,7 @@ func RandomBigraph(n1, n2 int64, // number of vertices desired in each part
 		}
 	}
 
-//line gbrand.gw:460
+//line gbrand/gbrand.gw:460
 	newGraph, err := RandomGraph(n, m, multi, false, false,
 		distFrom, distTo, minLen, maxLen, seed)
 	if err != nil {
@@ -286,7 +286,7 @@ func RandomBigraph(n1, n2 int64, // number of vertices desired in each part
 	return newGraph, nil
 }
 
-//line gbrand.gw:515
+//line gbrand/gbrand.gw:515
 func RandomLengths(g *gbgraph.Graph, // graph whose lengths will be randomized
 	directed bool, // is it directed?
 	minLen, maxLen int64, // bounds on random lengths
@@ -302,7 +302,7 @@ func RandomLengths(g *gbgraph.Graph, // graph whose lengths will be randomized
 		return gbgraph.BadSpecs // too much range
 	}
 
-//line gbrand.gw:542
+//line gbrand/gbrand.gw:542
 	var distTable *magicTable // alias table for nonuniform generation
 	if dist != nil {
 		n := maxLen - minLen + 1
@@ -312,12 +312,12 @@ func RandomLengths(g *gbgraph.Graph, // graph whose lengths will be randomized
 		distTable = walker(n, dist)
 	}
 
-//line gbrand.gw:530
+//line gbrand/gbrand.gw:530
 	rng := gbflip.New(seed)
 	g.MakeCompoundID("random_lengths(", g, fmt.Sprintf(",%d,%d,%d,%s,%d)",
 		bit(directed), minLen, maxLen, distCode(dist), seed))
 
-//line gbrand.gw:555
+//line gbrand/gbrand.gw:555
 	for u := range g.AllVertices() {
 		for a := u.Arcs; a != nil; a = a.Next {
 			v := a.Tip
@@ -339,6 +339,6 @@ func RandomLengths(g *gbgraph.Graph, // graph whose lengths will be randomized
 		}
 	}
 
-//line gbrand.gw:534
+//line gbrand/gbrand.gw:534
 	return nil
 }

@@ -443,7 +443,7 @@ be fabricated.
 
 We leave it to |RandomGraph| to complain about improper lengths and
 distributions. (The original program forgot that |random_graph|
-might return |NULL|; so it crashed instead of complaining, if a distribution was faulty.)
+might return |nil|; so it crashed instead of complaining, if a distribution was faulty.)
 
 @<Functions@>=
 func RandomBigraph(n1, n2 int64, // number of vertices desired in each part

@@ -1299,10 +1299,11 @@ if len(args) == 1 {
 
 @ Two equal arguments of an {\sc EXCLUSIVE-OR} cancel each other. (Unfortunately the original
 program slipped here: When the two equal arguments were adjacent, only the first
-of them was actually removed from the list. So $x\oplus x$ was reduced to $x$ instead of to~0. The networks constructed by |risc| and |prod|
+of them was actually removed from the list. So $x\oplus x$ was reduced to $x$ instead of to~0.
+The networks constructed by |risc| and |prod|
 were not affected, nor were the circuits for multiplication by a constant that are
 discussed below; but
-|partial_gates(@[prod(2, 5)@], 0, 32768, 9, NULL)|, for example, did not multiply correctly.)
+|partial_gates(@[prod(2, 5)@], 0, 32768, 9, nil)|, for example, did not multiply correctly.)
 
 @<Try to reduce an {\sc EXCLUSIVE-OR} gate@>=
 cmp := int64(0) // should the result be complemented?

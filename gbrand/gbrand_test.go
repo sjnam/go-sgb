@@ -1,4 +1,4 @@
-//line gbrand.gw:579
+//line gbrand/gbrand.gw:579
 package gbrand
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbrand.gw:593
+//line gbrand/gbrand.gw:593
 func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
 		panic(err)
@@ -17,7 +17,7 @@ func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	return g
 }
 
-//line gbrand.gw:605
+//line gbrand/gbrand.gw:605
 type pair struct{ u, v int64 }
 
 func arcs(g *gbgraph.Graph) (count, minimum map[pair]int64) {
@@ -34,7 +34,7 @@ func arcs(g *gbgraph.Graph) (count, minimum map[pair]int64) {
 	return
 }
 
-//line gbrand.gw:622
+//line gbrand/gbrand.gw:622
 func TestSimple(t *testing.T) {
 	g := must(RandomGraph(1000, 5000, 0, false, false, nil, nil, 1, 1, 0))
 	if g.N != 1000 || g.M != 10000 || g.ID != "random_graph(1000,5000,0,0,0,0,0,1,1,0)" {
@@ -51,7 +51,7 @@ func TestSimple(t *testing.T) {
 	}
 }
 
-//line gbrand.gw:639
+//line gbrand/gbrand.gw:639
 func TestLopsided(t *testing.T) {
 	d0, d1 := make([]int64, 31), make([]int64, 31)
 	for k := range 31 {
@@ -75,7 +75,7 @@ func TestLopsided(t *testing.T) {
 	}
 }
 
-//line gbrand.gw:668
+//line gbrand/gbrand.gw:668
 func TestMinimum(t *testing.T) {
 	for _, directed := range []bool{false, true} {
 		g := must(RandomGraph(3, 100, -1, true, directed, nil, nil, 10, 99, 1))
@@ -97,12 +97,12 @@ func TestMinimum(t *testing.T) {
 	}
 }
 
-//line gbrand.gw:692
+//line gbrand/gbrand.gw:692
 func TestWalker(t *testing.T) {
 	r := rand.New(rand.NewSource(314159))
 	for n := int64(1); n <= 100; n++ {
 
-//line gbrand.gw:712
+//line gbrand/gbrand.gw:712
 		dist := make([]int64, n)
 		rest := int64(0x40000000)
 		for j := range n - 1 {
@@ -111,7 +111,7 @@ func TestWalker(t *testing.T) {
 		}
 		dist[n-1] = rest
 
-//line gbrand.gw:696
+//line gbrand/gbrand.gw:696
 		table := walker(n, dist)
 		units := make([]int64, len(table.entry)) // probabilities, times $2^{31}$
 		for j, e := range table.entry {
@@ -127,7 +127,7 @@ func TestWalker(t *testing.T) {
 	}
 }
 
-//line gbrand.gw:721
+//line gbrand/gbrand.gw:721
 func TestBigraph(t *testing.T) {
 	g := must(RandomBigraph(50, 30, 200, 1, nil, []int64{1 << 29, 1 << 29}, 1, 5, 9))
 	if g.N != 80 || g.N1() != 50 || g.M != 400 || g.ID != "random_bigraph(50,30,200,1,0,dist,1,5,9)" {
@@ -141,7 +141,7 @@ func TestBigraph(t *testing.T) {
 	}
 }
 
-//line gbrand.gw:735
+//line gbrand/gbrand.gw:735
 func TestLengths(t *testing.T) {
 	g := must(RandomGraph(20, 100, 1, true, false, nil, nil, 1, 1, 2))
 	if err := RandomLengths(g, false, 100, 102, []int64{1 << 29, 0, 1 << 29}, 5); err != nil {
@@ -164,7 +164,7 @@ func TestLengths(t *testing.T) {
 	}
 }
 
-//line gbrand.gw:760
+//line gbrand/gbrand.gw:760
 func TestPanic(t *testing.T) {
 	bad := []int64{1 << 30, 1}
 	g := must(RandomGraph(2, 2, 1, false, false, nil, nil, 1, 1, 0))
