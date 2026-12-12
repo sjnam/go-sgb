@@ -98,24 +98,20 @@ wtThreshold - aux:gbwords
 wtVector - aux:gbwords
 
 == gbwords
-default_wt_vector "gb_words.w" -
-edge_trick "gb_graph.w" =Partner
+aux_data "gb_graph.w" -
 find_word "gb_words.w" =FindWord
-id "gb_words.w" -
+gb_free "gb_graph.w" -
+loc "gb_words.w" =A.I
 long "C" =int64
-panic_code "gb_graph.w" =PanicCode
 s § -
-sprintf "C" =fmt.Sprintf
-words "gb_words.w" =Words
+weight "gb_words.w" =U.I
 
 == gbdijk
-alph - aux:ladders
-backlink § =v.Y.V
+backlink "gb_dijk.w" =Y.V
 c § -
-dist § =v.Z.I
+dist "gb_dijk.w" =Z.I
 e § -
-freq - aux:ladders
-hh_val § =v.X.I
+hh_val "gb_dijk.w" =X.I
 k § -
 verbose "gb_graph.w" -
 
@@ -269,17 +265,16 @@ ref § =A.I
 sb "gb_raman.w" -
 
 == word_components
-arcs "gb_graph.w" =Arcs
+link "word_components.w" =Z.V
+master "word_components.w" =Y.V
+size "word_components.w" =X.I
 
 == ladders
-arcs "gb_graph.w" =Arcs
-edge_trick "gb_graph.w" =Partner
 gb_recycle "gb_graph.w" -
-data "gb_graph.w" -
-loc "ladders.w" -
+loc "gb_words.w" =A.I
 restart "ladders.w" -
-sscanf "C" =fmt.Sscanf
-weight "ladders.w" =U.I
+sscanf "C" -
+weight "gb_words.w" =U.I
 
 == miles_span
 F_heap "miles_span.w" -
