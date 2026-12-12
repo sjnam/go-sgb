@@ -169,15 +169,11 @@ abbr § =X.S
 ap § =U.I
 ap0 § -
 ap1 § -
-conf_block "gb_games.w" -
 conference § =Z.S
 date § =B.I
-edge_trick "gb_graph.w" =Partner
 games "gb_games.w" =Games
-gb_unif_rand "gb_flip.w" =Unif
-hash_block "gb_games.w" -
+hash_link "gb_games.w" -
 nickname § =Y.S
-node_block "gb_games.w" -
 s § -
 upi § =V.I
 upi0 § -
@@ -320,21 +316,17 @@ untagged § =X.A
 w § -
 
 == football
+Area "gb_graph.w" -
 blocked § =U.I
-cur_node "football.w" =curNode
 date § =B.I
 del § =A.I
-games "gb_games.w" =Games
 link § =W.V
-n "football.w" -
-next_node "football.w" -
+n § -
+node_storage "football.w" -
 parent § =U.V
 rank § =Z.I
-settled_stack "football.w" -
-tot_len "football.w" -
 untagged § =X.A
 valid § =V.V
-venue "gb_games.w" =A.I
 
 == roget_components
 arcFrom § =X.V

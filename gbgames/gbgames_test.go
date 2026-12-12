@@ -1,157 +1,163 @@
-//line gbgames.gw:482
+//line gbgames.gw:490
 package gbgames
 
-import "testing"
+import (
+	"testing"
 
-const dataDir = "../data"
+	"github.com/sjnam/go-sgb/gbgraph"
+)
 
-//line gbgames.gw:496
-func TestFullGraph(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
+//line gbgames.gw:502
+const dir = "../data"
+
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	if g.N != 120 {
-		t.Fatalf("N = %d, 원함 120", g.N)
-	}
-	if g.M != 2*638 {
-		t.Errorf("M = %d, 원함 %d", g.M, 2*638)
-	}
-	if g.ID != "games(120,0,0,0,0,0,128,0)" {
-		t.Errorf("ID = %q", g.ID)
-	}
+	return g
 }
 
-//line gbgames.gw:515
-func TestLatterHalf(t *testing.T) {
-	full, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbgames.gw:514
+func TestTeams(t *testing.T) {
+	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
+	if g.N != 120 || g.M != 2*638 || g.ID != "games(120,0,0,0,0,0,128,0)" {
+		t.Fatalf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
 	}
-	half, err := Games(0, 0, 0, 0, 0, 50, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+	conferences, nicknames := make(map[string]int), make(map[string]int)
+	var ap, upi int64
+	voteless := 0
+	for v := range g.AllVertices() {
+		conferences[v.Z.S]++
+		nicknames[v.Y.S]++
+		ap += v.U.I
+		upi += v.V.I
+		if v.U.I == 0 && v.V.I == 0 {
+			voteless++
+		}
 	}
-	if half.M >= full.M {
-		t.Errorf("후반 간선이 안 줄었다: %d >= %d", half.M, full.M)
+
+//line gbgames.gw:535
+	if k := conferences[""]; k != 25 {
+		t.Errorf("%d teams are independent", k)
 	}
-	if half.ID != "games(120,0,0,0,0,50,128,0)" {
-		t.Errorf("ID = %q", half.ID)
+	if k := conferences["Ivy"] + conferences["Patriot"]; k != 14 {
+		t.Errorf("%d teams belong to division I-AA", k)
 	}
+	if k := len(conferences) - 1; k != 11 {
+		t.Errorf("there are %d conferences", k)
+	}
+	if len(nicknames) != 94 || nicknames["Tigers"] != 6 || nicknames["Bulldogs"] != 5 {
+		t.Errorf("there are %d nicknames, %d Tigers, and %d Bulldogs",
+			len(nicknames), nicknames["Tigers"], nicknames["Bulldogs"])
+	}
+	if ap != 19500<<16+19500 || upi != 5760<<16+7080 {
+		t.Errorf("the polls total %d,%d and %d,%d", ap>>16, ap&0xffff, upi>>16, upi&0xffff)
+	}
+	if voteless != 67 {
+		t.Errorf("%d teams received no votes", voteless)
+	}
+
+//line gbgames.gw:532
 }
 
-//line gbgames.gw:536
-func TestSelectByVotes(t *testing.T) {
-	g, err := Games(53, 1, 1, 1, 1, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbgames.gw:558
+func TestArcs(t *testing.T) {
+	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
+	type game struct {
+		u, v               string
+		su, sv, venue, day int64
 	}
-	if g.N != 53 {
-		t.Fatalf("N = %d, 원함 53", g.N)
+	games := make(map[game]bool)
+	for v := range g.AllVertices() {
+		day := int64(maxDay)
+		for a := range v.AllArcs() {
+			b := a.Partner
+			if b.Tip != v || a.A.I+b.A.I != Home+Away || a.B.I != b.B.I {
+				t.Errorf("bad arcs between %s and %s", v.Name, a.Tip.Name)
+			}
+			if a.B.I > day {
+				t.Errorf("%s played on day %d after day %d", v.Name, a.B.I, day)
+			}
+			day = a.B.I
+			games[game{v.X.S, a.Tip.X.S, a.Len, b.Len, a.A.I, day}] = true
+		}
 	}
-	g2, err := Games(67, -1, -1, -1, -1, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g2.N != 67 {
-		t.Fatalf("N = %d, 원함 67", g2.N)
-	}
-}
-
-//line gbgames.gw:556
-func TestVertexFields(t *testing.T) {
-	g, err := Games(30, 0, 0, 1, 2, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 30 {
-		t.Fatalf("N = %d, 원함 30", g.N)
-	}
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		if v.Name == "" || v.X.S == "" || v.Y.S == "" {
-			t.Fatalf("정점 %d의 이름/약칭/별명이 비었다", i)
+	for _, x := range []game{
+		{"COLO", "TENN", 31, 31, Neutral, 0},
+		{"NAVY", "ARMY", 20, 30, Home, 104},
+		{"ARMY", "NAVY", 30, 20, Away, 104},
+		{"CMICH", "SJSU", 24, 48, Neutral, 104},
+	} {
+		if !games[x] {
+			t.Errorf("the game %v wasn't played", x)
 		}
 	}
 }
 
-//line gbgames.gw:577
-func TestConferencesAndNicknames(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	confs, nicks := map[string]bool{}, map[string]bool{}
-	indep := 0
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		nicks[v.Y.S] = true
-		if v.Z.S == "" {
-			indep++
-		} else {
-			confs[v.Z.S] = true
-		}
-	}
-	if len(confs) != 11 || len(nicks) != 94 || indep != 25 {
-		t.Errorf("컨퍼런스 %d(원함 11), 별명 %d(원함 94), 독립 %d(원함 25)",
-			len(confs), len(nicks), indep)
-	}
-
-//line gbgames.gw:601
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
+//line gbgames.gw:592
+func TestStanford(t *testing.T) {
+	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
+	for v := range g.AllVertices() {
 		if v.Name != "Stanford" {
 			continue
 		}
-		all, same := 0, 0
+		inside, outside := 0, make(map[string]string)
 		for a := range v.AllArcs() {
-			all++
-			if a.Tip.Z.S == v.Z.S {
-				same++
+			if u := a.Tip; u.Z.S == v.Z.S {
+				inside++
+			} else {
+				outside[u.Name] = u.Z.S
 			}
 		}
-		if v.Z.S != "Pacific Ten" || all != 11 || same != 8 {
-			t.Errorf("Stanford: %q, %d경기 중 같은 컨퍼런스 %d경기", v.Z.S, all, same)
+		if v.Z.S != "Pacific Ten" || inside != 8 || len(outside) != 3 ||
+			outside["Colorado"] != "Big Eight" || outside["San Jose State"] != "Big West" {
+			t.Errorf("Stanford of the %s played %d games inside, and %v", v.Z.S, inside, outside)
+		}
+		if c, ok := outside["Notre Dame"]; !ok || c != "" {
+			t.Error("Stanford didn't play against the independent team of Notre Dame")
 		}
 	}
-
-//line gbgames.gw:598
 }
 
 //line gbgames.gw:621
-func TestArcsInReverseDateOrder(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := int64(0); i < g.N; i++ {
-		prev := int64(maxDay + 1)
-		for a := range g.Vertices[i].AllArcs() {
-			if a.B.I > prev {
-				t.Fatalf("정점 %d의 호가 날짜 역순이 아니다: %d 뒤에 %d",
-					i, prev, a.B.I)
-			}
-			prev = a.B.I
+func TestSelections(t *testing.T) {
+	best := must(Games(53, 1, 1, 1, 1, 0, 0, 0, dir))
+	rest := must(Games(67, -1, -1, -1, -1, 0, 0, 0, dir))
+	for v := range best.AllVertices() {
+		if v.U.I == 0 && v.V.I == 0 {
+			t.Errorf("nobody voted for %s", v.Name)
 		}
 	}
-}
+	for v := range rest.AllVertices() {
+		if v.U.I != 0 || v.V.I != 0 {
+			t.Errorf("somebody voted for %s", v.Name)
+		}
+	}
+	half := must(Games(0, 0, 0, 0, 0, 50, 0, 0, dir))
+	if half.ID != "games(120,0,0,0,0,50,128,0)" || half.M < 600 || half.M > 700 {
+		t.Errorf("%s has %d arcs", half.ID, half.M)
+	}
 
-//line gbgames.gw:642
-func TestArcFields(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbgames.gw:645
+	g, h := must(Games(0, 0, 0, 0, 0, 0, 0, 1, dir)), must(Games(0, 0, 0, 0, 0, 0, 0, 2, dir))
+	position := make(map[string]int64)
+	for v := range g.AllVertices() {
+		position[v.Name] = g.Index(v)
 	}
-	v := &g.Vertices[0]
-	for a := range v.AllArcs() {
-		if a.A.I < home || a.A.I > away {
-			t.Fatalf("venue = %d, 범위 밖", a.A.I)
+	fixed := 0
+	for v := range h.AllVertices() {
+		if i, ok := position[v.Name]; !ok {
+			t.Errorf("%s is missing", v.Name)
+		} else if i == h.Index(v) {
+			fixed++
 		}
-		if a.A.I+a.Partner.A.I != home+away {
-			t.Errorf("짝의 venue가 어긋났다: %d, %d", a.A.I, a.Partner.A.I)
-		}
-		if a.B.I != a.Partner.B.I {
-			t.Errorf("짝의 date가 다르다: %d, %d", a.B.I, a.Partner.B.I)
-		}
+	}
+	if fixed > 10 {
+		t.Errorf("%d teams appear in the same position", fixed)
+	}
+
+//line gbgames.gw:639
+	if _, err := Games(0, 0, 0, maxWeight+1, 0, 0, 0, 0, dir); err != gbgraph.BadSpecs {
+		t.Error("a weight was too large, but the error was", err)
 	}
 }

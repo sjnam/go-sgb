@@ -1,661 +1,663 @@
-% go-sgb: 커누스의 Stanford GraphBase를 한글 GWEB로 옮긴 것.
-% 이 파일은 gb_games.w를 Go로 이식한다.
+% This is a GWEB (Go) version of gb_games.w, (c) 1993 Stanford University.
+% It is not part of the Stanford GraphBase.
+@i ../boilerplate.gw
 @i ../gbtypes.gw
 
-\input kotexgweb
 \def\title{GB\_\,GAMES}
 
-@* 들어가며. 이 모듈은 미국 대학 미식축구 점수에 바탕한 무향 그래프 집안을 짓는
-|Games| 서브루틴을 담는다. 쓰임새는 {\sc FOOTBALL} 데모에서 볼 수 있다.
+\prerequisites{GB\_\,GRAPH}{GB\_\,IO}
+@* Introduction. This GraphBase module contains the |Games| subroutine,
+which creates a family of undirected graphs based on college football
+scores. An example of the use of this procedure can be
+found in the demo program {\sc FOOTBALL}.
 
-함수 |Games(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight, firstDay, lastDay, seed, dir)|은
-\.{games.dat}의 정보로 그래프를 짓는다. 각 정점은 미국 대학의 미식축구 팀
-120개(\\{I-A} 106팀에 아이비리그와 패트리엇리그의 \\{I-AA} 14팀을 더한 것)
-가운데 하나이고, 각 간선은 1990년 시즌에 그 팀들이 치른 638경기 가운데 하나다.
+@ The subroutine call {\advance\thinmuskip 0mu plus 4mu
+|Games(n,ap0Weight,upi0Weight,ap1Weight,upi1Weight,firstDay,lastDay,seed,dir)|}
+constructs a graph based on the information in \.{games.dat}.
+Each vertex of the graph corresponds to one of 120 football teams
+at American colleges and universities (more precisely, to the 106 college
+football teams of division I-A together with the 14 division I-AA teams
+of the Ivy League and the Patriot League).
+Each edge of the graph corresponds to one of the 638 games played
+between those teams during the 1990 season.
 
-정점 |u|에서 |v|로 가는 호에는 |u|가 |v|와 겨뤄 낸 점수가 길이로 매겨진다. 그래서
-이 그래프는 사실 완전한 ``무향''은 아니지만, 호는 짝을 이룬다(|u|가 |v|와 겨뤘다면
-|v|도 |u|와 겨뤘다). {\sc GB\_BASIC}의 |Complement|를 쓰면 같은 정점·간선의 참된
-무향 그래프를 얻는다.
+An arc from vertex~|u| to vertex~|v| is assigned a length representing
+the number of points scored by |u| when playing~|v|. Thus the graph
+isn't really ``undirected,'' although it is true that its arcs are
+paired (i.e., that |u| played~|v| if and only if |v| played~|u|).
+A truly undirected graph with the same vertices and edges can be obtained
+by applying the |Complement| routine of {\sc GB\_\,BASIC}.
 
-그래프는 $\min(n,120)$개의 정점을 갖는다. 인자 |n|이 120보다 작으면 각 팀에 무게를
-매겨 가장 무거운 |n|개를 고르고, 무게가 같으면 난수로 가른다. 무게는
-$$|ap0Weight|\cdot|ap0|+|upi0Weight|\cdot|upi0|
-   +|ap1Weight|\cdot|ap1|+|upi1Weight|\cdot|upi1|$$
-로 셈한다. 점수 |ap0|·|upi0|은 시즌 초 \\{AP}(Associated Press)와 \\{UPI}(United
-Press International) 여론조사 점수이고, |ap1|·|upi1|은 시즌 끝 점수다. 네 무게
-계수는 절댓값이 $2^{17}=131072$ 이하여야 한다.
+The constructed graph will have $\min(n,120)$ vertices. If |n| is less
+than 120, the |n| teams will be selected by assigning a weight to
+each team and choosing the |n| with largest weight, using random
+numbers to break ties in case of equal weights. Weights are computed
+by the formula
+$$ |ap0Weight|\cdot\\{ap0}+|upi0Weight|\cdot\\{upi0}
+   +|ap1Weight|\cdot\\{ap1}+|upi1Weight|\cdot\\{upi1}, $$
+where \\{ap0} and \\{upi0} are the point scores given to a team in the
+Associated Press and United Press International polls at the beginning
+of the season, and \\{ap1} and \\{upi1} are the similar scores given at
+the end of the season. (The \\{ap} scores were obtained by asking 60
+sportswriters to choose and rank the top 25 teams, assigning 25 points
+to a team ranked 1st and 1 point to a team ranked 25th; thus the
+total of each of the \\{ap} scores, summed over all teams,
+is 19500. The \\{upi} scores were
+obtained by asking football coaches to choose and rank the top 15
+teams, assigning 15 points to a team ranked 1st and 1 point to a team
+ranked 15th. In the case of \\{upi0}, there were 48 coaches voting,
+making 5760 points altogether; but in the case of \\{upi1}, 59 coaches
+were polled, yielding a total of 7080 points. The coaches agreed not
+to vote for any team that was on probation for violating NCAA rules,
+but the sportswriters had no such policy.)
 
-두 점수가 어떻게 매겨졌는지 알아 두면 무게를 고르는 데 도움이 된다. \\{AP}
-점수는 기자 60명에게 상위 25팀을 골라 순위를 매기게 해서, 1위 팀에 25점을
-주고 25위 팀에 1점을 주는 식으로 얻었다. 그래서 모든 팀의 \\{AP} 점수를 합하면
-19500이 된다. \\{UPI} 점수는 감독들에게 상위 15팀을 고르게 해서 1위에 15점,
-15위에 1점을 주어 얻었다. 점수 |upi0|은 감독 48명이 투표해 모두 5760점이고,
-|upi1|은 59명이 투표해 모두 7080점이다. 감독들은 \\{NCAA} 규정을 어겨
-보호관찰 중인 팀에는 투표하지 않기로 약속했지만, 기자들에게는 그런 방침이
-없었다.
+Parameters |firstDay| and |lastDay| can be used to vary the number of
+edges; only games played between |firstDay| and |lastDay|, inclusive,
+will be included in the constructed graph. Day~0 was August~26, 1990,
+when Colorado and Tennessee competed in the Disneyland Pigskin Classic.
+Day~128 was January~1, 1991, when the final end-of-season bowl games
+were played. About half of each team's games were played between day~0 and
+day~50. If |lastDay=0|, the value of |lastDay| is automatically
+increased to~128.
 
-인자 |firstDay|과 |lastDay| 사이(양끝 포함)에 치른 경기만 간선으로 넣어 간선 수를
-조절할 수 있다. 0일은 1990년 8월 26일로, 콜로라도와 테네시가 디즈니랜드
-피그스킨 클래식에서 맞붙은 날이다. 128일은 1991년 1월 1일로, 시즌을 닫는
-마지막 보울 경기들이 열린 날이다. 각 팀이 치른 경기의 절반쯤은 0일과 50일
-사이에 놓인다. 인자 |lastDay|가 0이면 128로 올린다.
+The final parameter, |dir|, was not present in the original; it
+names the directory in which \.{games.dat} can be found.
 
-여느 GraphBase 루틴처럼 $n=0$은 최대치 120을 뜻해서, |Games(0,0,0,0,0,0,0,0)|과
-|Games(120,0,0,0,0,0,0,0)|은 똑같이 전체 그래프를 낸다. ``가장 좋은'' 30팀을
-고르는 한 방법은 |Games(30,0,0,1,2,0,0,0)|인데, 기자의 표에 감독의 표를 곱절로
-얹은 것이다(감독의 1위표는 30점어치, 기자의 1위표는 25점어치인 셈이다). 네
-여론조사 어디에서도 표를 못 받은 팀이 67개이므로, |Games(53,1,1,1,1,0,0,0)|은
-한 번이라도 뽑힌 53팀을, |Games(67,-1,-1,-1,-1,0,0,0)|은 한 번도 못 뽑힌 67팀을
-고른다. 호출 |Games(60,0,0,0,0,0,0,s)|는 60팀을 무작위로 고르는데, 씨앗 |s|를 달리하면
-시스템에 상관없이 다른 선택을 얻는다($0\le s<2^{31}$). 인자 |n|이 120이면 씨앗이
-무엇이든 늘 전체 그래프가 나오지만, 정점이 놓이는 차례가 씨앗에 따라 달라진다.
+@ As usual in GraphBase routines, you can set |n=0| to get the default
+situation where |n| has its maximum value. For example, either
+|Games(0,0,0,0,0,0,0,0,dir)| or |Games(120,0,0,0,0,0,0,0,dir)| produces the full graph;
+|Games(0,0,0,0,0,50,0,0,dir)| or |Games(120,0,0,0,0,50,0,0,dir)|
+or |Games(120,0,0,0,0,50,128,0,dir)| produces the graph for the last half
+of the season. One way to select a subgraph containing the
+30 ``best'' teams is to ask for |Games(30,0,0,1,2,0,0,0,dir)|, which adds
+the votes of the sportswriters to the votes of the coaches
+(considering that a coach's first choice is worth 30 points
+while a sportswriter's first choice is worth only 25). It turns out
+that 67 of the teams did not receive votes in any of the four polls;
+the subroutine call |Games(53,1,1,1,1,0,0,0,dir)| will pick out the 53 teams
+that were selected at least once by some sportswriter or coach, and
+|Games(67,-1,-1,-1,-1,0,0,0,dir)| will pick out the 67 that were not.
+A~random selection of 60 teams can be obtained by calling
+|Games(60,0,0,0,0,0,0,s,dir)|. Different choices of the seed number~|s|
+will produce different selections in a system-independent manner;
+any value of |s| between 0 and $2^{31}-1$ is permissible.
+If you ask for |Games(120,0,0,0,0,0,0,s,dir)| with different choices of~|s|,
+you always get the full graph, but the vertices will appear in different
+(random) orderings depending on~|s|.
 
-@ 팀은 대개 ``컨퍼런스''에 속하고, 같은 컨퍼런스의 거의 모든 팀과 한 번씩
-겨룬다. 이를테면 스탠퍼드는 다른 아홉 팀과 함께 퍼시픽텐에 속하는데, 스탠퍼드가
-치른 열한 경기 가운데 여덟 경기가 퍼시픽텐의 다른 팀과 벌인 것이었다. 나머지
-셋은 콜로라도(빅에이트), 새너제이 주립(빅웨스트), 노터데임(독립)과 겨뤘다.
-그래서 |Games|가 짓는 그래프는 사회적 교류의 ``패거리진'' 모습을 잘 보여 준다.
+Parameters |ap0Weight|, |upi0Weight|, |ap1Weight|, and |upi1Weight| must be
+at most $2^{17}=131072$ in absolute value.
 
-\.{games.dat}에는 컨퍼런스가 열한 개 나온다. 정점의 |Z.S|에 그 팀의 컨퍼런스
-이름을 두되, 독립 팀이면 빈 문자열로 둔다. \CEE/ 원본은 컨퍼런스 이름을 한 벌만
-간직하고 포인터를 견주어 같은 컨퍼런스인지 가렸지만, \GO/의 문자열은 값으로
-견주므로 |u.Z.S|와 |v.Z.S|가 같고 빈 문자열이 아니면 같은 컨퍼런스다.
+@<Declarations@>=
+const (
+	maxN      = 120
+	maxDay    = 128
+	maxWeight = 131072
+)
 
-@ 팀마다 별명이 있어 정점의 |Y.S|에 담는다. 이를테면 조지아 공대의 팀은
-옐로재킷이다. 여섯 팀(오번, 클렘슨, 멤피스 주립, 미주리, 퍼시픽, 프린스턴)이
-타이거스이고 다섯 팀(프레즈노 주립, 조지아, 루이지애나 공대, 미시시피 주립,
-예일)이 불도그스이지만, 대개는 저마다 다른 별명이어서 서로 다른 별명이 94개다.
+@ The poll scores of a team are packed into two utility fields. The original
+program gave mnemonic names to all of the utility fields that it used, and we will use
+those names when we speak of them:
+$$\vcenter{\halign{#\hfil&\quad#\hfil\cr
+|v.ap|& means |v.U.I|, which holds the Associated Press scores, |ap0<<16+ap1|;\cr
+|v.upi|& means |v.V.I|, which holds the United Press International scores,\cr
+&\qquad |upi0<<16+upi1|;\cr
+|v.abbr|& means |v.X.S|, a shorthand code for the team's name;\cr
+|v.nickname|& means |v.Y.S|;\cr
+|v.conference|& means |v.Z.S|;\cr
+|a.venue|& means |a.A.I|;\cr
+|a.date|& means |a.B.I|.\cr}}$$
+The last five are explained below.
 
-팀 이름을 줄여 쓴 약칭은 |X.S|에 담는다. 자료 파일의 둘째 부분이 이 약칭으로
-경기를 적으므로, 약칭은 자료를 읽는 동안 팀을 찾는 열쇠 노릇도 한다.
+@ Most of the teams belong to a ``conference,'' and they play against
+almost every other team that belongs to the same conference. For
+example, Stanford and nine other teams belong to the
+Pacific Ten conference. Eight of Stanford's eleven games were against
+other teams of the Pacific Ten; the other three were played against
+Colorado (from the Big Eight), San Jos\'e State (from the Big West)
+and Notre Dame (which is independent). The graphs produced by |Games|
+therefore illustrate ``cliquey'' patterns of social interaction.
 
-@ 정점 |u|에서 |v|로 가는 호 |a|의 |a.A.I|에는 |u|가 홈팀이면 3(|away|), |v|가 홈팀이면
-1(|home|), 두 팀이 중립 경기장에서 겨뤘으면 2(|neutral|)를 둔다. 그 경기가 열린
-날은 1990년 8월 26일로부터 며칠째인지를 세어 |a.B.I|에 둔다.
+Eleven different conferences are included in \.{games.dat}. Utility
+field |v.conference| of a vertex is set to the name of a team's conference, or to the
+empty string if that team is independent. (Exactly 24 of the I-A football teams
+were independent in 1990, according to the original documentation; but the
+data file lists 25 of them. And 25 must be right, because the I-A teams
+of \.{games.dat} that do belong to a conference are $106-25=81$ in number.)
+Two teams |u| and |v| belong to the same
+conference if and only if |u.conference==v.conference| and
+|u.conference!=""|.
 
-정점의 호 목록에는 경기가 날짜의 역순으로---마지막 경기가 맨 앞에, 첫 경기가
-맨 뒤에---놓인다. 자료 파일이 날짜순으로 적혀 있는데 |NewEdge|가 새 호를 목록
-앞에 붙이기 때문이다. 이 성질은 시험 절에서 확인한다.
+@ Each team has a nickname, which is recorded in utility field |v.nickname|.
+For example, Georgia Tech's team is called the Yellow Jackets.
+Six teams (Auburn, Clemson, Memphis State, Missouri, Pacific, and
+Princeton) are called the Tigers, and five teams
+(Fresno State, Georgia, Louisiana Tech, Mississippi State,
+Yale) are called the Bulldogs. But most of the teams have a unique
+nickname, and 94 distinct nicknames exist.
 
-@ 프로그램의 뼈대다. \CEE/ 원본은 정적 전역 |node_block|·|hash_block|·
-|conf_block|에 기대지만, 우리는 패키지 수준 가변 상태를 피해 이들을
-|gamesBuilder| 구조체에 담는다. 해시 코드 대신 \GO/의 |map|을 쓴다.
+A shorthand code for team names is also provided, in the |abbr| field.
+
+@ If |a| points to an arc from |u| to |v|, utility field |a.venue| contains
+the value 3 if |u| was the home team, 1 if |v| was the home team, and 2 if both
+teams played on neutral territory. The date of that game, represented
+as an integer number of days after August~26, 1990, appears in utility
+field |a.date|. The arcs in each vertex list |v.Arcs| appear in reverse order
+of their dates: last game first and first game last.
+
+@<Declarations@>=
+const (
+	Home    = 1
+	Neutral = 2 // this value is halfway between |Home| and |Away|
+	Away    = 3
+)
+
+@ If the |Games| routine encounters a problem, it returns |nil| and an error,
+namely a |gbgraph.PanicCode| that identifies the type of failure.
+Otherwise |Games| returns a pointer to the newly created graph, which
+will be represented with the data structures explained in {\sc GB\_\,GRAPH},
+and the error is~|nil|.
+
+@ The \GO/ file \.{gbgames.go} has the following overall shape:
+
 @c
 package gbgames
 
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
 	@#
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbio"
-	"github.com/sjnam/go-sgb/gbsort"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
+	"github.com/sjnam/go-sgb/gbsort"  // and |LinkSort| for sorting
 )
 
-@<상수 정의@>
-@<자료 구조@>
-@<|Games| 함수@>
-@<그래프를 짓는 도우미들@>
+@<Declarations@>
+@<Functions@>
 
-@ 자료에서 관찰된 상한들이다. 상수 |ma0|·|mu0|·|ma1|·|mu1|은 각 여론조사 점수의
-최댓값으로, 자료가 망가졌는지 살피는 데 쓴다. 호의 |venue|(|A.I|)는 |home|이면
-|v|가 홈팀, |away|이면 |u|가 홈팀, |neutral|이면 중립 경기장이다.
-@d maxN maxDay maxWeight
-@<상수 정의@>=
-const (
-	maxN       = 120     // 팀 수
-	maxDay     = 128     // 마지막 경기일
-	maxWeight  = 131072  // $2^{17}$, 무게 계수의 절댓값 상한
-	weightBias = 1 << 30 // 무게를 음이 아닌 정렬 키로 만드는 치우침
-	home       = 1       // |v|가 홈팀
-	neutral    = 2       // 중립 경기장(|home|과 |away|의 한가운데)
-	away       = 3       // |u|가 홈팀
-	ma0        = 1451    // 시즌 초 \\{AP} 점수 최댓값
-	mu0        = 666     // 시즌 초 \\{UPI} 점수 최댓값
-	ma1        = 1475    // 시즌 끝 \\{AP} 점수 최댓값
-	mu1        = 847     // 시즌 끝 \\{UPI} 점수 최댓값
-)
-
-@ 팀 하나를 |teamInfo|로 나타낸다. 이것을 |gbsort.Node|의 딸림 데이터로 실어
-무게순 정렬에 부친다. 필드 |a0|·|u0|·|a1|·|u1|은 여론조사 점수, |conf|는 소속
-컨퍼런스 이름(독립이면 빈 문자열), |vert|는 이 팀에 배정된 정점이다.
-@<자료 구조@>=
-type teamInfo struct {
-	name, nick, abb string
-	a0, u0, a1, u1  int64
-	conf            string
-	vert            *gbgraph.Vertex
-}
-
-@ 타입 |gamesBuilder|는 짓고 있는 그래프와 작업 상태를 한데 묶는다. 필드 |nodes|는 용량을
-|maxN+2|로 미리 잡아, 뒤에 원소를 더해도 재할당되지 않게 한다---그래야
-|lookup|이 담은 포인터가 그대로 유효하다. 필드 |lookup|은 약칭(\.{ABBR}) 코드로 노드를
-찾는 map이다.
-@<자료 구조@>=
-type gamesBuilder struct {
-	g      *gbgraph.Graph
-	rng    *gbflip.RNG
-	nodes  []gbsort.Node[teamInfo]
-	lookup map[string]*gbsort.Node[teamInfo]
-
-	fileName string
-	seed     int64
-	n, ap0Weight, upi0Weight, ap1Weight, upi1Weight, firstDay, lastDay int64
-}
-
-@ 함수 |Games|는 대학 미식축구 점수를 무향 그래프로 짓는다. 씨앗으로 난수 스트림을 열고,
-매개변수를 다듬고, 자료 파일을 한 번 훑어 그래프를 짓는다. 파일의 앞 120줄은 팀 정보,
-나머지는 경기 점수다.
-
-\CEE/ 원본은 전역 난수 스트림 하나를 온 GraphBase가 나눠 쓰므로, |games|를 부른
-{\sc FOOTBALL} 같은 프로그램이 그 뒤에 |gb_unif_rand|를 부르면 |games|가 쓰다 만
-스트림을 {\sl 이어서\/} 쓴다. 우리가 |Games| 안에서 새 |RNG|를 열어 버리면 그
-호출자가 깨진다. 그래서 |RNG|를 직접 받는 변형 |GamesRNG|를 함께 내놓는다.
-함수 |Games|는 그 위에 씌운 얇은 껍데기다.
-@<|Games|...@>=
-func Games(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
-	firstDay, lastDay, seed int64, dir string) (*gbgraph.Graph, error) {
+@ @<Functions@>=
+func Games(n int64, // number of vertices desired
+	ap0Weight int64, // coefficient of \\{ap0} in the weight function
+	upi0Weight int64, // coefficient of \\{upi0} in the weight function
+	ap1Weight int64, // coefficient of \\{ap1} in the weight function
+	upi1Weight int64, // coefficient of \\{upi1} in the weight function
+	firstDay int64, // lower cutoff for games to be considered
+	lastDay int64, // upper cutoff for games to be considered
+	seed int64, // random number seed
+	dir string) (*gbgraph.Graph, error) {
 	return GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 		firstDay, lastDay, seed, gbflip.New(seed), dir)
 }
 
-@ 함수 |GamesRNG|는 |Games|와 같되 난수 생성기 |rng|를 직접 받는다.
-@<|Games|...@>=
+@ The original program used the random number generator of {\sc GB\_\,FLIP}, of
+which there was only one. Hence another routine could call |games| and then
+continue to use the same sequence of random numbers; indeed, {\sc FOOTBALL}
+does exactly that. In \GO/ there may be many generators, so
+such a routine should call |GamesRNG|, which is just like |Games| except that the caller
+supplies a generator that has already been initialized.
+
+@<Functions@>=
 func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 	firstDay, lastDay, seed int64, rng *gbflip.RNG, dir string) (*gbgraph.Graph, error) {
-	b := &gamesBuilder{
-		rng:        rng,
-		seed:       seed,
-		nodes:      make([]gbsort.Node[teamInfo], 0, maxN+2),
-		lookup:     make(map[string]*gbsort.Node[teamInfo]),
-		n:          n,
-		ap0Weight:  ap0Weight,
-		upi0Weight: upi0Weight,
-		ap1Weight:  ap1Weight,
-		upi1Weight: upi1Weight,
-		firstDay:   firstDay,
-		lastDay:    lastDay,
+	@<Check that the parameters are valid@>
+	@<Set up a graph with |n| vertices@>
+	@<Read the first part of \.{games.dat} and compute team weights@>
+	@<Determine the |n| teams to use in the graph@>
+	@<Put the appropriate edges into the graph@>
+	if f.Close() != nil {
+		return nil, gbgraph.LateDataFault // something's wrong with |"games.dat"|
 	}
-
-	b.fileName = filepath.Join(dir, "games.dat")
-	@<매개변수가 올바른지 확인한다@>
-	@<파일을 열어 그래프를 짓는다@>
-	return b.g, nil
+	return newGraph, nil
 }
 
-@ 조건 |n==0|이거나 120을 넘으면 120으로, |firstDay<0|이면 0으로, |lastDay==0|이거나
-128을 넘으면 128로 바로잡는다. 무게 계수가 너무 크면 물러난다.
-@<매개변수가 올바른지 확인한다@>=
-if b.n == 0 || b.n > maxN {
-	b.n = maxN
+@ @<Check that the parameters are valid@>=
+if n <= 0 || n > maxN {
+	n = maxN
 }
-if b.ap0Weight > maxWeight || b.ap0Weight < -maxWeight ||
-	b.upi0Weight > maxWeight || b.upi0Weight < -maxWeight ||
-	b.ap1Weight > maxWeight || b.ap1Weight < -maxWeight ||
-	b.upi1Weight > maxWeight || b.upi1Weight < -maxWeight {
-	return nil, gbgraph.BadSpecs // 무게가 너무 크다
-}
-if b.firstDay < 0 {
-	b.firstDay = 0
-}
-if b.lastDay == 0 || b.lastDay > maxDay {
-	b.lastDay = maxDay
-}
-
-@ 파일을 열고, 팀을 읽고, 그래프를 마련한 뒤 간선을 넣고 파일을 닫는다.
-@<파일을 열어 그래프를 짓는다@>=
-f, err := gbio.Open(b.fileName)
-if err != nil {
-	return nil, gbgraph.EarlyDataFault // 파일을 열 수 없다
-}
-if err := b.readTeams(f); err != nil {
-	return nil, err
-}
-@<빈 그래프를 마련하고 팀을 고른다@>
-if err := b.readGames(f); err != nil {
-	return nil, err
-}
-if f.Close() != nil {
-	return nil, gbgraph.LateDataFault // 검사합 등 실패
-}
-
-@* 정점. 자료를 읽으며 팀마다 노드를 만든다. 각 노드는 팀 이름·별명·컨퍼런스와
-무게를 담는다. 무게순으로 정렬한 뒤 위 |n|개가 새 그래프의 정점이 된다.
-
-함수 |readTeams|는 앞 120줄을 읽어 노드를 만들고, 무게(정렬 키)를 셈해 리스트로 엮는다.
-정렬 리스트는 \CEE/처럼 마지막 노드가 머리이고 |Link|가 앞 노드를 가리키게 한다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) readTeams(f *gbio.File) error {
-	for k := 0; k < maxN; k++ {
-		if err := b.readTeam(f); err != nil {
-			return err
-		}
+for _, w := range []int64{ap0Weight, upi0Weight, ap1Weight, upi1Weight} {
+	if w > maxWeight || w < -maxWeight {
+		return nil, gbgraph.BadSpecs // the magnitude of at least one weight is too big
 	}
-	return nil
+}
+firstDay = max(firstDay, 0)
+if lastDay == 0 || lastDay > maxDay {
+	lastDay = maxDay
 }
 
-@ \.{games.dat}의 자료는 두 부분으로 나뉜다. 앞의 120줄은 팀의 기본 정보를
+@ @<Set up a graph with |n| vertices@>=
+newGraph := gbgraph.NewGraph(n) // the graph constructed by |Games|
+newGraph.ID = fmt.Sprintf("games(%d,%d,%d,%d,%d,%d,%d,%d)",
+	n, ap0Weight, upi0Weight, ap1Weight, upi1Weight, firstDay, lastDay, seed)
+newGraph.UtilTypes = "IIZSSSIIZZZZZZ"
+
+@* Vertices.
+As we read in the data, we construct a list of nodes, each of which contains
+a team's name, nickname, conference, and weight. After this list
+has been sorted by weight, the top |n| entries will be the vertices of the
+new graph.
+
+@<Declarations@>=
+type (
+	node = gbsort.Node[team]
+		// records to be sorted; |Key| is the weight plus $2^{30}$, hence nonnegative
+	team struct {
+		name           string          // |"College Name"|
+		nick           string          // |"Team Nickname"|
+		abb            string          // |"ABBR"|
+		a0, u0, a1, u1 int64           // team scores in press polls
+		conf           string          // conference name, or empty
+		vert           *gbgraph.Vertex // vertex corresponding to this team
+	}
+)
+
+@ The data in \.{games.dat} appears in two parts. The first 120 lines
+have the form
 $$\hbox{\tt ABBR College Name(Team Nickname)Conference;a0,u0;a1,u1}$$
-꼴로 적는다. \.{ABBR}은 둘째 부분에서 팀을 가리키는 내부 약칭이다. 둘째 부분은
-경기 점수를 담는데, 그 꼴은 뒤의 ``호'' 장에서 다시 본다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) readTeam(f *gbio.File) error {
-	var t teamInfo
-	@<약칭·이름·별명·컨퍼런스를 읽는다@>
-	@<여론조사 점수를 읽고 무게를 셈한다@>
-	@<노드를 만들어 리스트와 map에 엮는다@>
-	f.NextLine()
-	return nil
-}
+and they give basic information about the teams. An internal abbreviation code
+\.{ABBR} is used to identify each team in the second part of the data.
 
-@ 약칭은 빈칸까지, 이름은 |'('|까지, 별명은 |')'|까지, 컨퍼런스는 |';'|까지
-읽는다. 컨퍼런스가 |"Independent"|이면 빈 문자열로 둔다.
-@<약칭·이름·별명·컨퍼런스를 읽는다@>=
-t.abb = f.String(' ')
-if len(t.abb) > 5 || f.Char() != ' ' {
-	return gbgraph.SyntaxError // 자료가 어긋났다
-}
-t.name = f.String('(')
-if len(t.name) > 23 || f.Char() != '(' {
-	return gbgraph.SyntaxError + 1 // 팀 이름이 너무 길다
-}
-t.nick = f.String(')')
-if len(t.nick) > 21 || f.Char() != ')' {
-	return gbgraph.SyntaxError + 2 // 별명이 너무 길다
-}
-t.conf = f.String(';')
-if f.Char() != ';' {
-	return gbgraph.SyntaxError + 3 // 컨퍼런스 이름이 망가졌다
-}
-if t.conf == "Independent" {
-	t.conf = ""
-}
+The second part presents scores of the games, and it
+contains two kinds of lines. If the first character of a line is
+`\.>', it means ``change the current date,'' and the remaining
+characters specify a date as a one-letter month code followed by the day
+of the month. Otherwise the line gives scores of a game, using the
+\.{ABBR} codes for two teams. The scores are separated by `\.@@' if
+the second team was the home team and by `\.,' if both teams were on
+neutral territory.
 
-@ 네 점수는 |','|와 |';'|로 갈린다. 각 점수가 관찰된 최댓값을 넘거나 구분자가
-어긋나면 물러난다. 무게에 |weightBias|를 더해 음이 아닌 정렬 키로 만드는데,
-무게 계수에 씌운 한계 덕분에 이 키는 늘 0과 $2^{31}$ 사이에 놓인다.
-@<여론조사 점수를 읽고 무게를 셈한다@>=
-t.a0 = f.Number(10)
-if t.a0 > ma0 || f.Char() != ',' {
-	return gbgraph.SyntaxError + 4
-}
-t.u0 = f.Number(10)
-if t.u0 > mu0 || f.Char() != ';' {
-	return gbgraph.SyntaxError + 5
-}
-t.a1 = f.Number(10)
-if t.a1 > ma1 || f.Char() != ',' {
-	return gbgraph.SyntaxError + 6
-}
-t.u1 = f.Number(10)
-if t.u1 > mu1 || f.Char() != '\n' {
-	return gbgraph.SyntaxError + 7
-}
-key := b.ap0Weight*t.a0 + b.upi0Weight*t.u0 +
-	b.ap1Weight*t.a1 + b.upi1Weight*t.u1 + weightBias
-
-@ 노드를 만들어 |nodes| 리스트 끝에 붙이고, |Link|로 앞 노드를 가리키게 하고,
-약칭을 열쇠로 map에 넣는다.
-@<노드를 만들어 리스트와 map에 엮는다@>=
-b.nodes = append(b.nodes, gbsort.Node[teamInfo]{Key: key, Data: t})
-i := len(b.nodes) - 1
-if i > 0 {
-	b.nodes[i].Link = &b.nodes[i-1]
-}
-b.lookup[t.abb] = &b.nodes[i]
-
-@ 그래프를 마련할 차례다. 정점 수 |n|의 빈 그래프를 짓고, 표식과 |UtilTypes|를
-못박는다. 문자열 |"IIZSSSIIZZZZZZ"|는 정점의 |U.I|에 |ap|($($|a0|$\ll16)+$|a1|$)$,
-|V.I|에 |upi|, |X.S|에 |abbr|, |Y.S|에 |nickname|, |Z.S|에 |conference|를,
-호의 |A.I|에 |venue|, |B.I|에 |date|를 둔다는 뜻이다.
-@<빈 그래프를 마련하고 팀을 고른다@>=
-b.g = gbgraph.NewGraph(b.n)
-b.g.UtilTypes = "IIZSSSIIZZZZZZ"
-b.g.ID = fmt.Sprintf("games(%d,%d,%d,%d,%d,%d,%d,%d)",
-	b.n, b.ap0Weight, b.upi0Weight, b.ap1Weight, b.upi1Weight,
-	b.firstDay, b.lastDay, b.seed)
-@<무게순으로 정렬해 위 |n|개 팀에 정점을 배정한다@>
-
-@ 함수 |gbsort.LinkSort|로 128개 통에 정렬한 뒤, 무게가 큰 차례로 훑어 앞 |n|개 팀에
-정점을 배정한다. 무게가 같으면 난수가 차례를 가른다. 고르지 못한 팀은 |vert|가
-|nil|로 남아, 아래에서 간선을 만들 때 걸러진다---\CEE/ 원본은 같은 일을 하려고
-고르지 못한 팀의 약칭을 빈 문자열로 지워 해시 탐색에서 걸리지 않게 했다.
-@<무게순으로 정렬해 위 |n|개 팀에 정점을 배정한다@>=
-buckets := gbsort.LinkSort(&b.nodes[maxN-1], b.rng)
-vi := int64(0)
-Outer:
-for j := 127; j >= 0; j-- {
-	for p := buckets[j]; p != nil; p = p.Link {
-		if vi >= b.n {
-			break Outer
-		}
-		b.addTeam(&b.g.Vertices[vi], p)
-		vi++
-	}
-}
-
-@ 팀 |p|를 정점 |v|에 배정한다: 여론조사 점수를 |ap|·|upi|로 꾸리고, 약칭·별명·
-컨퍼런스·이름을 옮기고, |vert|를 |v|로 둔다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) addTeam(v *gbgraph.Vertex, p *gbsort.Node[teamInfo]) {
-	d := &p.Data
-	v.U.I = (d.a0 << 16) + d.a1 // |ap|
-	v.V.I = (d.u0 << 16) + d.u1 // |upi|
-	v.X.S = d.abb               // |abbr|
-	v.Y.S = d.nick              // |nickname|
-	v.Z.S = d.conf              // |conference|
-	v.Name = d.name
-	d.vert = v
-}
-
-@* 호. 끝으로 \.{games.dat}의 나머지를 읽어, 고른 시간 구간에 놓이고 고른 두 팀이
-치른 경기마다 호 한 쌍을 더한다.
-
-자료의 둘째 부분에는 두 가지 줄이 섞여 있다. 첫 글자가 |'>'|인 줄은 ``현재
-날짜를 바꾸라''는 뜻으로, 나머지 글자가 한 글자 월 코드와 그달의 날을 적는다.
-그 밖의 줄은 두 팀의 \.{ABBR} 약칭으로 경기 점수를 적는데, 두 점수 사이의
-|'@@'|는 둘째 팀이 홈팀이었음을, |','|는 두 팀이 중립 경기장에서 겨뤘음을 뜻한다.
-
-@ 이를테면 12월 8일에는 두 경기가 있었다. 해마다 열리는 육군-해군 경기와
-캘리포니아 레이즌 보울이다. 이 둘이 \.{games.dat}에 세 줄로 이렇게 적혀 있다:
+For example, two games were played on December 8, namely the annual Army-Navy
+game and the California Raisin Bowl game. These are recorded in three lines
+of \.{games.dat} as follows:
 $$\vbox{\halign{\tt#\hfil\cr
 >D8\cr
 NAVY20@@ARMY30\cr
 SJSU48,CMICH24\cr}}$$
-여기서 해군이 육군의 홈구장에서 20 대 30으로 졌고, 새너제이 주립이 중부 미시간과
-중립 경기장에서 겨뤄 48 대 24로 이겼음을 읽어 낼 수 있다(캘리포니아 레이즌
-보울은 빅웨스트와 미드아메리칸 컨퍼런스의 우승 팀이 겨루는 것이 관례다).
+We deduce that Navy played at Army's home stadium, losing 20 to~30;
+moreover, San Jos\'e State played Central Michigan on neutral territory and
+won, 48 to~24. (The California Raisin Bowl is traditionally a playoff between
+the champions of the Big West and Mid-American conferences.)
 
-@ 함수 |readGames|는 파일이 끝날 때까지 경기 줄을 읽는다. 문자 |'>'|로 시작하는 줄은 현재
-날짜를 바꾼다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) readGames(f *gbio.File) error {
-	today := int64(0)
-	for !f.EOF() {
-		if f.Char() == '>' {
-			if err := b.changeDate(f, &today); err != nil {
-				return err
-			}
-		} else {
-			f.Backup()
+@ In order to map \.{ABBR} codes to teams, we use one of the maps that are built into \GO/.
+(The original program had to make its own provisions for this, using a simple
+hash coding scheme with 1009 lists. Two abbreviations with the same hash address were
+linked together via the |hash_link| address in their node.)
+
+The constants defined here are taken from the specific data in \.{games.dat},
+because this routine is not intended to be perfectly general.
+
+@<Declarations@>=
+const ma0, mu0, ma1, mu1 = 1451, 666, 1475, 847 // maximum poll values in the data
+
+@ @<Read the first part of \.{games.dat} and compute team weights@>=
+nodes := make([]node, maxN)         // array of nodes holding team info
+lookup := make(map[string]*node) // the node having a given abbreviation
+f, err := gbio.Open(filepath.Join(dir, "games.dat"))
+if err != nil {
+	return nil, gbgraph.EarlyDataFault // couldn't open |"games.dat"| using
+		// GraphBase conventions; |err| tells why
+}
+defer f.RawClose() // this has no effect if we succeed
+for k := range nodes {
+	@<Read and store data for team |k|@>
+}
+
+@ @<Read and store data for team |k|@>=
+if k > 0 {
+	nodes[k].Link = &nodes[k-1]
+}
+p := &nodes[k].Data
+p.abb = f.String(' ')
+if len(p.abb) > 5 || f.Char() != ' ' {
+	return nil, gbgraph.SyntaxError // out of sync in \.{games.dat}
+}
+lookup[p.abb] = &nodes[k]
+p.name = f.String('(')
+if len(p.name) > 23 || f.Char() != '(' {
+	return nil, gbgraph.SyntaxError + 1 // team name too long
+}
+p.nick = f.String(')')
+if len(p.nick) > 21 || f.Char() != ')' {
+	return nil, gbgraph.SyntaxError + 2 // team nickname too long
+}
+@<Read the conference name for |p|@>
+@<Read the press poll scores for |p| and compute the weight@>
+f.NextLine()
+
+@ Strings of \GO/ are compared by value, so there's no need to remember the
+conference names that have appeared before. (The original kept a table of them;
+then two teams in the same conference would share the same pointer.)
+
+@<Read the conference name for |p|@>=
+p.conf = f.String(';')
+if f.Char() != ';' {
+	return nil, gbgraph.SyntaxError + 3 // conference name clobbered
+}
+if p.conf == "Independent" {
+	p.conf = ""
+}
+
+@ The key value computed here will be between 0 and~$2^{31}$, because of
+the bound we've imposed on the weight parameters.
+
+@<Read the press poll scores for |p| and compute the weight@>=
+p.a0 = f.Number(10)
+if p.a0 > ma0 || f.Char() != ',' {
+	return nil, gbgraph.SyntaxError + 4 // first AP score clobbered
+}
+p.u0 = f.Number(10)
+if p.u0 > mu0 || f.Char() != ';' {
+	return nil, gbgraph.SyntaxError + 5 // first UPI score clobbered
+}
+p.a1 = f.Number(10)
+if p.a1 > ma1 || f.Char() != ',' {
+	return nil, gbgraph.SyntaxError + 6 // second AP score clobbered
+}
+p.u1 = f.Number(10)
+if p.u1 > mu1 || f.Char() != '\n' {
+	return nil, gbgraph.SyntaxError + 7 // second UPI score clobbered
+}
+nodes[k].Key = ap0Weight*p.a0 + upi0Weight*p.u0 +
+	ap1Weight*p.a1 + upi1Weight*p.u1 + 0x40000000
+
+@ Once all the nodes have been set up, we can use the |LinkSort|
+routine to sort them into the desired order. It builds 128
+lists from which the desired nodes are readily accessed in decreasing
+order of weight, using random numbers to break ties.
+
+Every team that isn't chosen will have |vert==nil|. Then
+games involving that team will be excluded when edges are generated below.
+
+@<Determine the |n| teams to use in the graph@>=
+sorted := gbsort.LinkSort(&nodes[maxN-1], rng)
+t := int64(0) // this many teams have been chosen
+choosing:
+for j := 127; j >= 0; j-- {
+	for p := sorted[j]; p != nil; p = p.Link {
+		if t == n {
+			break choosing // the remaining teams are not being used
 		}
-		if err := b.readOneGame(f, today); err != nil {
-			return err
-		}
-		f.NextLine()
+		v := &newGraph.Vertices[t] // the next vertex to use
+		@<Add team |p| to the graph@>
+		t++
 	}
-	return nil
 }
 
-@ 날짜 줄은 한 글자 월 코드에 그달의 날을 붙인 것이다. 코드를 시즌 일수로 옮기고
-날을 더한다. 이 절은 다음 경기 줄을 읽을 채비까지 마친다(|NextLine|).
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) changeDate(f *gbio.File, today *int64) error {
-	var d int64
-	switch f.Char() { // 월 코드
-	case 'A':
-		d = -26 // 8월
-	case 'S':
-		d = 5 // 9월
-	case 'O':
-		d = 35 // 10월
-	case 'N':
-		d = 66 // 11월
-	case 'D':
-		d = 96 // 12월
-	case 'J':
-		d = 127 // 1월
-	default:
-		d = 1000
+@ @<Add team |p| to the graph@>=
+d := &p.Data
+v.U.I = d.a0<<16 + d.a1 // |ap|
+v.V.I = d.u0<<16 + d.u1 // |upi|
+v.X.S = d.abb           // |abbr|
+v.Y.S = d.nick          // |nickname|
+v.Z.S = d.conf          // |conference|
+v.Name = d.name
+d.vert = v
+
+@* Arcs.
+Finally, we read through the rest of \.{games.dat}, adding a pair of
+arcs for each game that belongs to the selected time interval
+and was played by two of the selected teams.
+
+@<Put the appropriate edges into the graph@>=
+var today int64 // current day of play
+for ; !f.EOF(); f.NextLine() {
+	if f.Char() == '>' {
+		@<Change the current date@>
+	} else {
+		f.Backup()
 	}
-	d += f.Number(10)
-	if d < 0 || d > maxDay {
-		return gbgraph.SyntaxError - 1 // 날짜가 망가졌다
+	@<Read the teams |u| and |v|, their scores |su| and |sv|, and the |venue|@>
+	if u != nil && v != nil && today >= firstDay && today <= lastDay {
+		@<Enter a new edge@>
 	}
-	*today = d
-	f.NextLine() // 이제 날짜 아닌 줄을 읽을 채비가 됐다
-	return nil
 }
 
-@ 경기 줄 하나는 두 팀의 약칭과 점수를 담는다. 점수 사이의 |'@@'|는 둘째 팀이
-홈팀임을, |','|는 중립 경기임을 뜻한다. 두 팀이 다 고른 팀이고 날짜가 구간 안이면
-간선을 넣는다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) readOneGame(f *gbio.File, today int64) error {
-	u := b.teamLookup(f)
-	su := f.Number(10)
-	var venue int64
-	switch f.Char() {
-	case '@@':
-		venue = home
-	case ',':
-		venue = neutral
-	default:
-		return gbgraph.SyntaxError + 8 // 경기 줄 문법 오류
-	}
-	v := b.teamLookup(f)
-	sv := f.Number(10)
-	if f.Char() != '\n' {
-		return gbgraph.SyntaxError + 9 // 경기 줄 문법 오류
-	}
-	if u != nil && v != nil && today >= b.firstDay && today <= b.lastDay {
-		b.newGame(u, v, su, sv, venue, today)
-	}
-	return nil
+@ @<Read the teams |u| and |v|, their scores |su| and |sv|, and the |venue|@>=
+u := teamLookup(f, lookup)
+su := f.Number(10)  // points scored by |u|
+var venue int64 // |Home| if |v| is home team, |Neutral| if on neutral ground
+switch f.Char() {
+case '@@':
+	venue = Home
+case ',':
+	venue = Neutral
+default:
+	return nil, gbgraph.SyntaxError + 8 // bad syntax in game score line
+}
+v := teamLookup(f, lookup)
+sv := f.Number(10) // points scored by |v|
+if f.Char() != '\n' {
+	return nil, gbgraph.SyntaxError + 9 // bad syntax in game score line
 }
 
-@ 약칭을 읽어 정점을 찾는다. 숫자(점수)를 만날 때까지 글자를 모으고, 그 숫자는
-되돌려 놓는다. 고르지 못한 팀이거나 모르는 약칭이면 |nil|을 준다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) teamLookup(f *gbio.File) *gbgraph.Vertex {
-	var sb strings.Builder
+@ @<Change the current date@>=
+switch f.Char() { // month code
+case 'A':
+	today = -26 // August
+case 'S':
+	today = 5 // thirty days hath September
+case 'O':
+	today = 35 // October
+case 'N':
+	today = 66 // November
+case 'D':
+	today = 96 // December
+case 'J':
+	today = 127 // January
+default:
+	today = 1000
+}
+today += f.Number(10)
+if today < 0 || today > maxDay {
+	return nil, gbgraph.SyntaxError - 1 // date was clobbered
+}
+f.NextLine() // now ready to read a non-date line
+
+@ @<Functions@>=
+func teamLookup(f *gbio.File, lookup map[string]*node) *gbgraph.Vertex {
+		// read and decode an abbreviation
+	var abb []byte
 	for f.Digit(10) < 0 {
-		sb.WriteByte(f.Char())
+		c := f.Char()
+		if c == '\n' {
+			return nil // there's no score, so the line will be rejected
+		}
+		abb = append(abb, c)
 	}
-	f.Backup() // 약칭 뒤 숫자를 다시 읽도록 물러선다
-	if p := b.lookup[sb.String()]; p != nil {
+	f.Backup() // prepare to re-scan the digit following the abbreviation
+	if p := lookup[string(abb)]; p != nil {
 		return p.Data.vert
 	}
-	return nil
+	return nil // not found
 }
 
-@ 간선을 이루는 두 호를 만든다. 정점 |u|에서 |v|로 가는 호의 길이는 |su|, 그 짝의 길이는
-|sv|다. 필드 |venue|와 |date|를 두 호에 적는다. \CEE/ 원본은 |edge_trick|을 위해 |u<v|가
-되도록 두 팀을 맞바꾸지만, 우리는 |Partner| 필드로 짝을 밝히므로 맞바꿀 필요가 없다.
-@<그래프를 짓는 도우미들@>=
-func (b *gamesBuilder) newGame(u, v *gbgraph.Vertex, su, sv, venue, today int64) {
-	b.g.NewEdge(u, v, su)
-	a := u.Arcs // 방금 만든 |u|에서 |v|로 가는 호
-	a.Partner.Len = sv
-	a.A.I = venue                 // |venue|
-	a.Partner.A.I = home + away - venue
-	a.B.I, a.Partner.B.I = today, today // |date|
-}
+@ The |NewEdge| routine of {\sc GB\_\,GRAPH} gives the same length to both of its arcs,
+so we must correct the length of the arc from |v| to~|u|. (In the original, whose
+arcs had no |Partner| fields, the arc from |v| to |u| had to
+appear immediately after the matching arc from |u| to |v| when |u<v|. Therefore
+the teams, their scores, and the |venue| were interchanged at this point if |u>v|.)
 
-@* 시험. 기본 |Games(0,0,0,0,0,0,0,0)|은 120팀 638경기를 모두 담는다. 커누스의
-발표값과 대조한다.
+@<Enter a new edge@>=
+newGraph.NewEdge(u, v, su)
+a := u.Arcs // the new arc from |u| to |v|
+a.A.I, a.B.I = venue, today
+a.Partner.Len = sv
+a.Partner.A.I, a.Partner.B.I = Home+Away-venue, today
+
+@* Validation. The tests below verify the statements made in the introduction.
 
 @(gbgames_test.go@>=
 package gbgames
 
-import "testing"
+import (
+	"testing"
+	@#
+	"github.com/sjnam/go-sgb/gbgraph"
+)
 
-const dataDir = "../data"
+@<Test helpers@>
+@<Tests@>
 
-@<전체 그래프 시험@>
-@<팀 선택 시험@>
-@<호 필드 시험@>
+@ @<Test helpers@>=
+const dir = "../data"
 
-@ 호출 |Games(0,0,0,0,0,0,0,0)|은 정점 120개, 간선 638개짜리 그래프를 짓는다. 표식과
-정점·간선 수를 확인한다. 인자 |lastDay|는 0에서 128로 올라가야 한다.
-
-@<전체 그래프 시험@>=
-func TestFullGraph(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	if g.N != 120 {
-		t.Fatalf("N = %d, 원함 120", g.N)
-	}
-	if g.M != 2*638 {
-		t.Errorf("M = %d, 원함 %d", g.M, 2*638)
-	}
-	if g.ID != "games(120,0,0,0,0,0,128,0)" {
-		t.Errorf("ID = %q", g.ID)
-	}
+	return g
 }
 
-@ 인자 |firstDay=50|으로 시즌 후반만 담으면 간선이 줄어든다.
+@ First we look at the vertices of the full graph.
 
-@<전체 그래프 시험@>=
-func TestLatterHalf(t *testing.T) {
-	full, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+@<Tests@>=
+func TestTeams(t *testing.T) {
+	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
+	if g.N != 120 || g.M != 2*638 || g.ID != "games(120,0,0,0,0,0,128,0)" {
+		t.Fatalf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
 	}
-	half, err := Games(0, 0, 0, 0, 0, 50, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if half.M >= full.M {
-		t.Errorf("후반 간선이 안 줄었다: %d >= %d", half.M, full.M)
-	}
-	if half.ID != "games(120,0,0,0,0,50,128,0)" {
-		t.Errorf("ID = %q", half.ID)
-	}
-}
-
-@ 무게를 주면 여론조사에 뽑힌 팀만 고를 수 있다. 호출 |Games(53,1,1,1,1,0,0,0)|은
-한 번은 뽑힌 53팀을, |Games(67,-1,-1,-1,-1,0,0,0)|은 안 뽑힌 67팀을 낸다.
-
-@<팀 선택 시험@>=
-func TestSelectByVotes(t *testing.T) {
-	g, err := Games(53, 1, 1, 1, 1, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 53 {
-		t.Fatalf("N = %d, 원함 53", g.N)
-	}
-	g2, err := Games(67, -1, -1, -1, -1, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g2.N != 67 {
-		t.Fatalf("N = %d, 원함 67", g2.N)
-	}
-}
-
-@ 고른 팀에는 약칭·별명·컨퍼런스와 여론조사 점수가 채워져야 한다.
-
-@<팀 선택 시험@>=
-func TestVertexFields(t *testing.T) {
-	g, err := Games(30, 0, 0, 1, 2, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 30 {
-		t.Fatalf("N = %d, 원함 30", g.N)
-	}
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		if v.Name == "" || v.X.S == "" || v.Y.S == "" {
-			t.Fatalf("정점 %d의 이름/약칭/별명이 비었다", i)
+	conferences, nicknames := make(map[string]int), make(map[string]int)
+	var ap, upi int64
+	voteless := 0
+	for v := range g.AllVertices() {
+		conferences[v.Z.S]++
+		nicknames[v.Y.S]++
+		ap += v.U.I
+		upi += v.V.I
+		if v.U.I == 0 && v.V.I == 0 {
+			voteless++
 		}
 	}
+	@<Check the statistics of the teams@>
 }
 
-@ 앞서 산문에서 말한 것들이 참인지 확인한다: 컨퍼런스는 열한 개, 서로 다른
-별명은 94개, 스탠퍼드는 퍼시픽텐 소속으로 열한 경기 가운데 여덟 경기를 같은
-컨퍼런스 팀과 치렀다. 독립 팀은 원본이 24라 했지만 자료대로 25다.
-
-@<팀 선택 시험@>=
-func TestConferencesAndNicknames(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	confs, nicks := map[string]bool{}, map[string]bool{}
-	indep := 0
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		nicks[v.Y.S] = true
-		if v.Z.S == "" {
-			indep++
-		} else {
-			confs[v.Z.S] = true
-		}
-	}
-	if len(confs) != 11 || len(nicks) != 94 || indep != 25 {
-		t.Errorf("컨퍼런스 %d(원함 11), 별명 %d(원함 94), 독립 %d(원함 25)",
-			len(confs), len(nicks), indep)
-	}
-	@<스탠퍼드의 컨퍼런스 경기 수를 확인한다@>
+@ @<Check the statistics of the teams@>=
+if k := conferences[""]; k != 25 {
+	t.Errorf("%d teams are independent", k)
+}
+if k := conferences["Ivy"] + conferences["Patriot"]; k != 14 {
+	t.Errorf("%d teams belong to division I-AA", k)
+}
+if k := len(conferences) - 1; k != 11 {
+	t.Errorf("there are %d conferences", k)
+}
+if len(nicknames) != 94 || nicknames["Tigers"] != 6 || nicknames["Bulldogs"] != 5 {
+	t.Errorf("there are %d nicknames, %d Tigers, and %d Bulldogs",
+		len(nicknames), nicknames["Tigers"], nicknames["Bulldogs"])
+}
+if ap != 19500<<16+19500 || upi != 5760<<16+7080 {
+	t.Errorf("the polls total %d,%d and %d,%d", ap>>16, ap&0xffff, upi>>16, upi&0xffff)
+}
+if voteless != 67 {
+	t.Errorf("%d teams received no votes", voteless)
 }
 
-@ @<스탠퍼드의 컨퍼런스 경기 수를 확인한다@>=
-for i := int64(0); i < g.N; i++ {
-	v := &g.Vertices[i]
-	if v.Name != "Stanford" {
-		continue
-	}
-	all, same := 0, 0
-	for a := range v.AllArcs() {
-		all++
-		if a.Tip.Z.S == v.Z.S {
-			same++
-		}
-	}
-	if v.Z.S != "Pacific Ten" || all != 11 || same != 8 {
-		t.Errorf("Stanford: %q, %d경기 중 같은 컨퍼런스 %d경기", v.Z.S, all, same)
-	}
-}
+@ Now we look at the arcs, in particular at the games that have been mentioned above.
 
-@ 호 목록은 날짜의 역순이어야 한다---마지막 경기가 맨 앞이다.
-
-@<호 필드 시험@>=
-func TestArcsInReverseDateOrder(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+@<Tests@>=
+func TestArcs(t *testing.T) {
+	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
+	type game struct {
+		u, v               string
+		su, sv, venue, day int64
 	}
-	for i := int64(0); i < g.N; i++ {
-		prev := int64(maxDay + 1)
-		for a := range g.Vertices[i].AllArcs() {
-			if a.B.I > prev {
-				t.Fatalf("정점 %d의 호가 날짜 역순이 아니다: %d 뒤에 %d",
-					i, prev, a.B.I)
+	games := make(map[game]bool)
+	for v := range g.AllVertices() {
+		day := int64(maxDay)
+		for a := range v.AllArcs() {
+			b := a.Partner
+			if b.Tip != v || a.A.I+b.A.I != Home+Away || a.B.I != b.B.I {
+				t.Errorf("bad arcs between %s and %s", v.Name, a.Tip.Name)
 			}
-			prev = a.B.I
+			if a.B.I > day {
+				t.Errorf("%s played on day %d after day %d", v.Name, a.B.I, day)
+			}
+			day = a.B.I
+			games[game{v.X.S, a.Tip.X.S, a.Len, b.Len, a.A.I, day}] = true
+		}
+	}
+	for _, x := range []game{
+		{"COLO", "TENN", 31, 31, Neutral, 0},
+		{"NAVY", "ARMY", 20, 30, Home, 104},
+		{"ARMY", "NAVY", 30, 20, Away, 104},
+		{"CMICH", "SJSU", 24, 48, Neutral, 104},
+	} {
+		if !games[x] {
+			t.Errorf("the game %v wasn't played", x)
 		}
 	}
 }
 
-@ 각 호의 |venue|는 |home|·|neutral|·|away| 가운데 하나여야 하고, 짝의 |venue|는
-|home+away|에서 뺀 값이어야 한다. 필드 |date|는 두 짝이 같아야 한다.
-
-@<호 필드 시험@>=
-func TestArcFields(t *testing.T) {
-	g, err := Games(0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := &g.Vertices[0]
-	for a := range v.AllArcs() {
-		if a.A.I < home || a.A.I > away {
-			t.Fatalf("venue = %d, 범위 밖", a.A.I)
+@ @<Tests@>=
+func TestStanford(t *testing.T) {
+	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
+	for v := range g.AllVertices() {
+		if v.Name != "Stanford" {
+			continue
 		}
-		if a.A.I+a.Partner.A.I != home+away {
-			t.Errorf("짝의 venue가 어긋났다: %d, %d", a.A.I, a.Partner.A.I)
+		inside, outside := 0, make(map[string]string)
+		for a := range v.AllArcs() {
+			if u := a.Tip; u.Z.S == v.Z.S {
+				inside++
+			} else {
+				outside[u.Name] = u.Z.S
+			}
 		}
-		if a.B.I != a.Partner.B.I {
-			t.Errorf("짝의 date가 다르다: %d, %d", a.B.I, a.Partner.B.I)
+		if v.Z.S != "Pacific Ten" || inside != 8 || len(outside) != 3 ||
+			outside["Colorado"] != "Big Eight" || outside["San Jose State"] != "Big West" {
+			t.Errorf("Stanford of the %s played %d games inside, and %v", v.Z.S, inside, outside)
+		}
+		if c, ok := outside["Notre Dame"]; !ok || c != "" {
+			t.Error("Stanford didn't play against the independent team of Notre Dame")
 		}
 	}
 }
 
-@* 찾아보기.
+@ The examples in the introduction that select only part of the teams or part of the season
+are checked here. We also check that different seeds produce different orderings of the
+same teams.
+
+@<Tests@>=
+func TestSelections(t *testing.T) {
+	best := must(Games(53, 1, 1, 1, 1, 0, 0, 0, dir))
+	rest := must(Games(67, -1, -1, -1, -1, 0, 0, 0, dir))
+	for v := range best.AllVertices() {
+		if v.U.I == 0 && v.V.I == 0 {
+			t.Errorf("nobody voted for %s", v.Name)
+		}
+	}
+	for v := range rest.AllVertices() {
+		if v.U.I != 0 || v.V.I != 0 {
+			t.Errorf("somebody voted for %s", v.Name)
+		}
+	}
+	half := must(Games(0, 0, 0, 0, 0, 50, 0, 0, dir))
+	if half.ID != "games(120,0,0,0,0,50,128,0)" || half.M < 600 || half.M > 700 {
+		t.Errorf("%s has %d arcs", half.ID, half.M)
+	}
+	@<Compare the results of two different seeds@>
+	if _, err := Games(0, 0, 0, maxWeight+1, 0, 0, 0, 0, dir); err != gbgraph.BadSpecs {
+		t.Error("a weight was too large, but the error was", err)
+	}
+}
+
+@ @<Compare the results of two different seeds@>=
+g, h := must(Games(0, 0, 0, 0, 0, 0, 0, 1, dir)), must(Games(0, 0, 0, 0, 0, 0, 0, 2, dir))
+position := make(map[string]int64)
+for v := range g.AllVertices() {
+	position[v.Name] = g.Index(v)
+}
+fixed := 0
+for v := range h.AllVertices() {
+	if i, ok := position[v.Name]; !ok {
+		t.Errorf("%s is missing", v.Name)
+	} else if i == h.Index(v) {
+		fixed++
+	}
+}
+if fixed > 10 {
+	t.Errorf("%d teams appear in the same position", fixed)
+}
+
+@* Index. As usual, we close with an index that
+shows where the identifiers of \\{gbgames} are defined and used.
