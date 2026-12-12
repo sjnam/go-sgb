@@ -1,26 +1,28 @@
-# go-sgb 빌드용 Makefile.
+# Makefile for go-sgb.
 #
-#   make            # tangle + go vet + go test
-#   make tangle     # 라이브러리 패키지의 .gw -> .go (+ _test.go)
-#   make doc        # 각 .gw의 .pdf 조판 (한글이라 luatex)
-#   make twill      # gtwill로 오른쪽 쪽마다 미니 색인을 단 책꼴 .pdf 조판
+#   make            # tangle everything, then go vet + go test
+#   make tangle     # .gw -> .go (and _test.go) for the library packages
+#   make doc        # typeset a .pdf of every web, with gweave
+#   make twill      # typeset book-style .pdf files with gtwill, with a mini-index
+#                   #   on every right-hand page
 #   make test       # go vet + go test
-#   make clean      # 생성물 삭제 (.gw 원본과 data/는 남김)
+#   make clean      # remove generated files (but not the .go of the packages)
 #
-# 라이브러리 패키지의 .go는 go get이 되도록 커밋한다(일차 산출물은 .gw). 데모와
-# 루트 설치 검증 프로그램의 .go는 커밋하지 않는다.
+# The .go files of the library packages are committed, so that `go get' works
+# (although the .gw files are the primary artifacts). The .go files of the demos
+# and of the installation test in the root directory are not committed.
 
 GTANGLE ?= gtangle
 GWEAVE  ?= gweave
 GTWILL  ?= gtwill
 REFSORT ?= gtwill-refsort
 LUATEX  ?= luatex
-WARNS   := 'Overfull\|Underfull\|Error\|Missing\|Undefined'
+# every line of a .log file that matches this pattern is a defect
+WARNS   := '^! \|Overfull\|Underfull\|Error\|Missing\|Undefined'
 
-# 포팅이 진행되면서 여기에 패키지가 하나씩 늘어난다.
 PKGS  := gbflip gbio gbgraph gbsort gbwords gbdijk gbmiles gbsave gbbasic gbbooks gbgames gbrand gbroget gblisa gbecon gbplane gbgates gbraman
 DEMOS := demos/word_components demos/ladders demos/miles_span demos/queen demos/book_components demos/football demos/chain_bound demos/roget_components demos/assign_lisa demos/econ_order demos/take_risc demos/multiply demos/girth
-# 설치 검증 프로그램은 데모가 아니라서 원본처럼 저장소 루트에 둔다.
+# The installation test is not a demo; it stays in the root directory, as in the original.
 ROOTS := test_sample
 
 .PHONY: all tangle doc twill test clean queen_wrap $(PKGS) $(DEMOS) $(ROOTS)
@@ -36,8 +38,9 @@ $(PKGS) $(DEMOS):
 $(ROOTS):
 	$(GTANGLE) $@.gw
 
-# queen_wrap은 .gw가 따로 없다 — 변경 파일 queen_wrap.ch를 queen.gw에 물려 얻는다.
-# 출력이 queen.go라는 이름으로 나오므로 원본과 겹치지 않게 다른 디렉터리에 둔다.
+# There is no web called queen_wrap.gw: The program comes from queen.gw and the
+# change file queen_wrap.ch. The output is called queen.go too, so it goes into
+# another directory, where it does not clash with the program it was made from.
 queen_wrap:
 	mkdir -p demos/queen_wrap
 	cd demos/queen && $(GTANGLE) -o ../queen_wrap queen.gw queen_wrap.ch
@@ -46,7 +49,7 @@ test:
 	go vet ./...
 	go test ./...
 
-# luatex은 nonstopmode라야 오류가 나도 멈추지 않고 .log에 다 남긴다.
+# In nonstopmode, luatex does not wait after an error; it puts everything into the .log.
 doc:
 	for p in $(PKGS) $(DEMOS); do \
 	  (cd $$p && $(GWEAVE) $$(basename $$p).gw && \
@@ -59,13 +62,17 @@ doc:
 	cd demos/queen && $(GWEAVE) -o ../queen_wrap queen.gw queen_wrap.ch
 	cd demos/queen_wrap && luatex --interaction=nonstopmode queen.tex
 
-# 원본 SGB 책은 CTWILL로 조판했다. gtwill이 그 GWEB판이다: gtwill이 .tex와 .aux를
-# 쓰고, TeX 첫 판이 미니 색인 항목을 .mref로 내놓으면 gtwill-refsort가 그것을
-# 가나다순으로 .smref에 갈무리하고, TeX 둘째 판이 그것을 읽어 미니 색인을 짠다.
-# 묵은 .smref는 이제 없는 쪽을 가리키므로 첫 판 전에 지운다. 출력 이름이 gweave와
-# 같아서(foo.tex, foo.pdf) make doc과 make twill은 서로의 결과를 덮어쓴다.
-# 셸 변수 j에 웹 이름을 두고 그 디렉터리에서 부른다. luatex이 치명적 오류로 죽으면
-# 로그에는 소문자 `error'만 남아 WARNS에 걸리지 않으니, PDF가 생겼는지도 따로 본다.
+# The original SGB book was typeset with CTWILL, and gtwill is its counterpart for
+# GWEB: It writes the .tex and .aux files; the first run of TeX puts the entries of
+# the mini-indexes into the .mref file; gtwill-refsort sorts them into the .smref
+# file; and the second run of TeX reads that file and makes the mini-indexes.
+# An old .smref refers to pages that might not exist any more, so we delete it
+# before the first run. The names of the output files are the same as with gweave
+# (foo.tex, foo.pdf); hence `make doc' and `make twill' overwrite each other's results.
+#
+# These commands are executed in the web's own directory, when the shell variable j
+# holds its name. If luatex dies of a fatal error, the log might say only `error'
+# in lowercase letters, which WARNS does not catch; so we also see if a PDF was made.
 TWILL_TEX = rm -f $$j.smref; \
 	  $(LUATEX) --interaction=nonstopmode $$j.tex >/dev/null; \
 	  $(REFSORT) < $$j.mref > $$j.smref && \
@@ -73,15 +80,16 @@ TWILL_TEX = rm -f $$j.smref; \
 	  if [ -s $$j.pdf ]; then echo "$$j.pdf: `grep -ac $(WARNS) $$j.log` warnings"; \
 	  else echo "$$j.pdf: NOT PRODUCED (see $$j.log)"; fi
 
-# chain_bound는 뺀다. 커밋해 둔 그 PDF는 커누스에게 보이는 gweave판이고, 바깥의
-# decoframe.pdf를 그림으로 읽어야 조판된다.
+# We leave chain_bound out. Its PDF, which is committed, was made with gweave; and
+# it cannot be typeset without decoframe.pdf, a picture that is not in the repository.
 TWILL_DEMOS := $(filter-out demos/chain_bound,$(DEMOS))
 
-# 웹마다 gtwill 앞에서 twill/bux.py가 그 디렉터리에 system.bux(가져온 패키지의
-# 이름)와 웹이름.bux(twill/hints.txt의 힌트)를 쓴다. 무엇을 어떻게 고르는지는 그
-# 두 파일에 적혀 있다. 힌트는 다른 웹의 .aux를 빌려 쓰기도 하는데 그 웹이 차례상
-# 뒤에 올 수도 있으므로, 먼저 모든 웹에 gtwill을 한 번씩 돌려 .aux를 마련한다.
-# 셸 변수 j는 웹 이름이다.
+# Before gtwill processes a web, twill/bux.py writes two files into the web's
+# directory: system.bux (the names of the packages that it imports) and, if the web
+# is called foo, foo.bux (the hints from twill/hints.txt). The comments in those two
+# files of twill/ explain how they work. Some hints borrow from the .aux file of
+# another web, which might come later in the list; so first we run gtwill once on
+# every web, to make all of the .aux files. The shell variable j is the web's name.
 BUX = python3 $(CURDIR)/twill/bux.py
 
 twill:
@@ -104,13 +112,13 @@ twill:
 clean:
 	rm -f */*.tex */*.idx */*.scn */*.toc */*.log */*.pdf */*.dvi
 	rm -f demos/*/*.go demos/*/*.tex demos/*/*.idx demos/*/*.scn demos/*/*.toc demos/*/*.log demos/*/*.dvi
-	rm -f */*.aux */*.mref */*.smref demos/*/*.aux demos/*/*.mref demos/*/*.smref  # gtwill 생성물
-	rm -f */*.bux demos/*/*.bux *.bux    # make twill이 twill/bux.py로 만든 것
-	# 커밋된 PDF(.gitignore에서 !로 예외 처리한 chain_bound.pdf)는 남기고
-	# 재생성 가능한 나머지 데모 PDF만 지운다.
+	rm -f */*.aux */*.mref */*.smref demos/*/*.aux demos/*/*.mref demos/*/*.smref  # made by gtwill
+	rm -f */*.bux demos/*/*.bux *.bux    # made by twill/bux.py
+	# chain_bound.pdf is committed (.gitignore makes an exception for it), so it stays;
+	# the PDFs of all other demos can be made again.
 	find demos -mindepth 2 -maxdepth 2 -name '*.pdf' \
 	  ! -name chain_bound.pdf -delete
-	rm -f demos/*/*.mpx demos/*/*.[0-9]*        # MetaPost 중간물 (pic.tex, *.mp 원본은 남김)
+	rm -f demos/*/*.mpx demos/*/*.[0-9]*        # made by MetaPost (but the *.mp files stay)
 	for r in $(ROOTS); do \
 	  rm -f $$r.go $$r.tex $$r.idx $$r.scn $$r.toc $$r.log $$r.pdf $$r.aux $$r.mref $$r.smref; \
 	done

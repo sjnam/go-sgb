@@ -1,27 +1,33 @@
-# gtwill 힌트: 서술의 |...|에는 나오지만 웹의 코드가 정의하지 않는 이름들의 뜻.
-# make twill이 웹마다 twill/bux.py로 이 표에서 웹이름.bux를 만든다.
+# Hints for gtwill: the meanings of names that appear between vertical bars |...| in
+# the commentary of a web, although the web's code does not define them.
+# For every web foo, `make twill' uses twill/bux.py to make foo.bux from this table.
 #
-# "== 웹이름" 줄 아래에 한 줄에 하나씩:  이름  자리  뜻
+# Each line below "== foo" has the form:  name  place  meaning
 #
-# 자리
-#   §            이 웹에서 그 이름이 |...| 안에 처음 나오는 절. 절 번호는 조판할
-#                때마다 찾으니, 절을 보태거나 빼도 어긋나지 않는다.
-#   §12          이 웹의 12절. 이름이 그 절의 |...|에 정말 나오는지 검사한다.
-#   gbwords§     다른 웹의 절(§12도 된다).
-#   "gb_graph.w" 문자열. 커누스의 C 원본 파일이면 그 원본에 있던 이름이고, "C"면
-#                C 언어나 표준 라이브러리의 이름, "io"·"flag"·"math/big"이면 Go
-#                패키지다. TeX 특수 문자는 gtwill이 막아 준다.
-#   -            뜻이 aux:일 때 자리는 그 .aux가 정한다.
+# place
+#   §            The first section of this web in which the name appears between bars.
+#                The section number is looked up whenever the web is typeset, so it
+#                stays right when sections are added or deleted.
+#   §12          Section 12 of this web. The name must really appear there.
+#   gbwords§     A section of another web (gbwords§12 is also possible).
+#   "gb_graph.w" A string. If it names one of Knuth's CWEB files, the name in question
+#                was used in that file; "C" means the C language or its standard library;
+#                "io", "flag", "math/big", etc., are packages of Go. Characters that are
+#                special to TeX are taken care of by gtwill.
+#   -            If the meaning starts with aux:, the .aux file determines the place.
 #
-# 뜻
-#   =EXPR        `= EXPR'로 적힌다. EXPR은 Go 원문이고 gweave로 조판한다. C 이름이면
-#                이 포팅에서 그것을 대신하는 Go 쪽 이름이나 식이다.
-#   :EXPR        `: EXPR'로 적힌다(형, package 따위).
-#   -            자리만 적힌다(\zip).
-#   aux:gbwords  그 웹의 .aux에 있는 이 이름의 첫 정의를 그대로 쓴다. 가져오지 않는
-#                패키지의 이름이나, 내보내지 않는 매개변수 이름에 쓴다.
+# meaning
+#   =EXPR        Appears as `= EXPR'. Here EXPR is Go text, to be typeset by gweave. When
+#                the name comes from C, EXPR is the name or expression that takes its
+#                place in the Go version.
+#   :EXPR        Appears as `: EXPR' (a type, or `package', etc.).
+#   -            Only the place is shown (\zip).
+#   aux:gbwords  The first definition of this name in the .aux file of that web is used
+#                as it stands. This is for names that belong to packages that aren't
+#                imported, and for the names of parameters, which aren't exported.
 #
-# 다른 go-sgb 패키지에서 가져온 이름은 bux.py가 system.bux로 모으므로 여기 없다.
+# Names that are imported from other packages of go-sgb aren't listed here, because
+# bux.py collects them in system.bux.
 
 == gbflip
 A "gb_flip.w" =a
@@ -250,6 +256,67 @@ risc_state "gb_gates.w" -
 tip "gb_graph.w" =Tip
 typ § =Y.I
 val § =X.I
+
+== word_components
+link § =Z.V
+master § =Y.V
+
+== ladders
+gb_recycle "gb_graph.w" -
+loc "ladders.w" -
+restart "ladders.w" -
+sscanf "C" =fmt.Sscanf
+weight "ladders.w" =U.I
+
+== miles_span
+backlink § =Y.V
+child § =X.V
+clink § =Z.V
+comp § =Y.V
+csize § =X.I
+dist § =Z.I
+e § -
+findex § =X.I
+from § =A.V
+heap_elt § =gv[i].U.V
+klink § =B.A
+lsib § =V.V
+maxDegree - aux:gbmiles
+miles "gb_miles.w" =Miles
+next "gb_graph.w" =Next
+northWeight - aux:gbmiles
+o "miles_span.w" =mems++
+oo "miles_span.w" =mems+=2
+ooo "miles_span.w" =mems+=3
+oooo "miles_span.w" =mems+=4
+parent § =U.V
+popWeight - aux:gbmiles
+qchild § =A.A
+qcount § =A.I
+qsib § =B.A
+rank_tag § =X.I
+rsib § =W.V
+westWeight - aux:gbmiles
+
+== queen
+wrap - aux:gbbasic
+
+== book_components
+link § =W.V
+parent § =Y.V
+rank § =Z.I
+untagged § =X.A
+w § -
+
+== football
+Area "gb_graph.w" -
+blocked § =U.I
+del § =A.I
+link § =W.V
+node_storage "football.w" -
+parent § =U.V
+rank § =Z.I
+valid § =V.V
 
 == roget_components
 arc_from § =X.V

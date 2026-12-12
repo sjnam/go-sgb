@@ -1,10 +1,10 @@
-# tangle 생성물 — .gw가 일차 산출물이다. 다만 라이브러리 패키지(PKGS)의 .go는
-# `go get github.com/sjnam/go-sgb`가 되도록 커밋한다. 데모와 루트 설치 검증
-# 프로그램의 .go만 무시한다.
+# Made by gtangle. The .gw files are the primary artifacts; but the .go files of the
+# library packages are committed, so that `go get github.com/sjnam/go-sgb` works. Only
+# the .go files of the demos and of the installation test are ignored.
 demos/**/*.go
 test_sample.go
 
-# weave/조판 생성물
+# Made by gweave and TeX
 *.tex
 *.idx
 *.scn
@@ -13,14 +13,15 @@ test_sample.go
 *.dvi
 *.pdf
 !chain_bound.pdf
+!decoframe.pdf
 
-# gtwill 생성물 (*.bux는 make twill이 twill/hints.txt에서 만든다)
+# Made by gtwill (and the *.bux files by twill/bux.py)
 *.aux
 *.mref
 *.smref
 *.bux
 
-# MetaPost 중간 산출물 (그림 원본 *.mp는 커밋한다)
+# Made by MetaPost (the sources *.mp are committed)
 *.mpx
 *.[0-9]*
 
