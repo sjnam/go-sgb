@@ -1,103 +1,154 @@
-% go-sgb: 커누스의 Stanford GraphBase를 한글 GWEB로 옮긴 것.
-% 이 파일은 gb_lisa.w를 Go로 이식한다.
+% This is a GWEB (Go) version of gb_lisa.w, (c) 1993 Stanford University.
+% It is not part of the Stanford GraphBase.
+@i ../boilerplate.gw
 @i ../gbtypes.gw
 
-\input kotexgweb
 \def\title{GB\_\,LISA}
 
-@* 들어가며. 이 모듈은 레오나르도 다 빈치의 {\sl 조콘다\/}(일명 모나리자)를
+\prerequisites{GB\_\,GRAPH}{GB\_\,IO}
+@* Introduction. This GraphBase module contains the |Lisa| subroutine,
+which creates rectangular matrices of data based on Leonardo da Vinci's
 @^Vinci, Leonardo da@>
-디지털화한 자료에 바탕한 자료 구조를 짓는다. 세 서브루틴이 있다. 함수 |Lisa|는
-\.{lisa.dat}의 픽셀 자료로 직사각형 정수 행렬을 만들고, |PlaneLisa|는 그
-행렬에서 무향 평면 그래프를 얽어내며, |BiLisa|는 무향 이분 그래프를 짓는다.
-함수 |Lisa|의 또 다른 쓰임새는 데모 {\sc ASSIGN\_\,LISA}에서 볼 수 있다.
+{\sl Gioconda\/} (aka Mona Lisa). It also contains the |PlaneLisa|
+subroutine, which constructs undirected planar graphs based on |Lisa|,
+and the |BiLisa| subroutine, which constructs undirected bipartite graphs.
+Another example of the use of |Lisa| can be
+found in the demo program {\sc ASSIGN\_\,LISA}.
 
-\.{lisa.dat}의 자료는 360행 250열이다. 행은 위에서 아래로 0부터 359까지,
-열은 왼쪽에서 오른쪽으로 0부터 249까지 번호가 매겨진다. 픽셀 값은 0(검정)에서
-255(흰색)까지이고 그 사이는 회색조다. 함수 |Lisa|의 출력은 그림의 직사각형
-조각---|m1-m0|행과 |n1-n0|열---에서 만들어진다. 더 정확히 말하면 |m0|$\,\le
-k<\,$|m1|이고 |n0|$\,\le l<\,$|n1|인 자리 $(k,l)$의 자료를 쓴다. 두 구간이
-모두 {\it 오른쪽이 열린\/} 구간임에 유의하라---이 약속이 뒤에 이름난 부분들의
-크기를 셈할 때 다시 나온다.
+@ The subroutine call |Lisa(m,n,d,m0,m1,n0,n1,d0,d1,dir)|
+constructs an $m\times n$ matrix of integers in the range
+$[0\,.\,.\,d\mskip1mu]$,
+based on the information in \.{lisa.dat}.
+The entries of the matrix can be regarded as pixel data, with
+0~representing black and $d$~representing white, and with intermediate
+values representing shades of gray.
 
-@ 크기 |M=|\thinspace|m1-m0|행과 |N=|\thinspace|n1-n0|열의 입력을 |m|행 |n|열의
-출력으로 옮기는 과정은, 거대한 $mM\times nN$ 행렬을 상상하면 이해하기 쉽다.
-이 거대 행렬에는 원래 입력 자료가 $M\times N$개의 부분행렬 배열로 복제되어
-들어 있고, 부분행렬 하나하나는 크기가 $m\times n$이며 그 안의 $mn$개 값이 모두
-같다. 그런데 같은 거대 행렬을 크기 $M\times N$인 부분행렬 $m\times n$개의
-배열로 볼 수도 있다. 출력할 픽셀 값은 이 {\it 두 번째\/} 해석에서 부분행렬
-하나에 든 $MN$개 픽셀 값을 평균해 얻는다.
+The data in \.{lisa.dat} has 360 rows and 250 columns. The rows are numbered
+0 to 359 from top to bottom, and the columns are numbered 0 to 249 from left
+to right. The output of |Lisa| is generated from a rectangular section
+of the picture consisting of |m1-m0| rows and |n1-n0| columns; more
+precisely, |Lisa| uses the data in positions $(k,l)$ for
+$|m0|\le k<|m1|$ and $|n0|\le l<|n1|$.
 
-좀 더 정확히는 두 단계를 밟는다. 먼저 해당 부분행렬의 $MN$개 값을 모두 더해
-$0$과 $255MN$ 사이의 값 $D$를 얻는다. 그런 다음 $D$를 원하는 최종 범위
-$[0,d]$로 선형으로 옮긴다: $D<|d0|$이면 0, $D\ge|d1|$이면 $d$, 그 사이면
-$\lfloor d(D-|d0|)/(|d1|-|d0|)\rfloor$이다.
+One way to understand the process of mapping $M=|m1|-|m0|$ rows and $N=|n1|-|n0|$
+columns of input into |m|~rows and |n|~columns of output is to imagine
+a giant matrix of $mM$ rows and $nN$ columns in which the original input
+data has been replicated as an $M\times N$ array of submatrices of
+size $m\times n$; each of the submatrices contains $mn$ identical pixel
+values. We can also regard the giant matrix as an $m\times n$ array of
+submatrices of size $M\times N$. The pixel values to be output are obtained
+by averaging the $M_{}N$ pixel values in the submatrices of this second
+interpretation.
 
-@ 인자 |m|·|n|·|d|·|m1|·|n1|·|d1|을 0으로 주면 기본값이 자동으로 채워진다.
-인자 |m1|이 0이거나 360보다 크면 360으로, |n1|이 0이거나 250보다 크면 250으로
-바뀐다. 그러고 나서 |m|이 0이면 |m1-m0|으로, |n|이 0이면 |n1-n0|으로 바뀐다.
-인자 |d|가 0이면 255가 되고, |d1|이 0이면 $255(|m1|-|m0|)(|n1|-|n0|)$이 된다.
-이 치환이 모두 끝난 뒤의 매개변수는 반드시
-$$\hbox{|m0<m1|,\qquad |n0<n1|,\qquad |d0<d1|}$$
-을 만족해야 한다. (|d0|만은 기본값 치환의 대상이 아니다.)
+More precisely, the output pixel value in a given row and column is obtained
+in two steps. First we sum the $M_{}N$ entries in the corresponding submatrix
+of the giant matrix, obtaining a value $D$ between 0 and~$255M_{}N$. Then we
+scale the value~$D$ linearly into the desired final range
+$[0\,.\,.\,d\mskip1mu]$ by
+setting the result to~0 if $D<|d0|$, to~$d$ if $D\ge|d1|$, and to
+$\lfloor d(D-|d0|)/(|d1|-|d0|)\rfloor$ if $|d0|\le D<|d1|$.
 
-@ 보기를 몇 가지 들어 보자. 호출 |Lisa(0,0,0,0,0,0,0,0,0,dir)|은
-|Lisa(360,250,255,0,360,0,250,0,22950000,dir)|과 같다---끝의 수는
-$255\times360\times250$이다. 이 특별한 경우는 \.{lisa.dat}의 원래 자료를
-$[0,255]$ 범위 정수의 $360\times250$ 배열로 그대로 내어 준다. 행 $k$·열 $l$의
-픽셀은 |Pix[n*k+l]|로 꺼내면 되고, 여기서 |n|은 250이다.
+The final parameter, |dir|, was not present in the original; it
+names the directory in which \.{lisa.dat} can be found.
 
-호출 |Lisa(250,250,255,0,250,0,250,0,0,dir)|은 그림 위쪽에서 잘라 낸 정사각 배열을
-준다. 아래쪽 모나리자의 두 손은 빠진다.
-
-호출 |Lisa(36,25,25500,0,0,0,0,0,0,dir)|은 원래 자료의 $10\times10$ 부분정사각형을
-더해 만든, 값이 $[0,25500]$ 범위인 $36\times25$ 배열을 준다.
-
-@ 호출 |Lisa(100,100,100,0,0,0,0,0,0,dir)|은 값이 $[0,100]$ 범위인 $100\times100$
-배열을 준다. 이 경우 원래 자료가 사실상 부분픽셀로 쪼개졌다가 알맞게 평균된다.
-그런데 이 보기에서는 출력 픽셀 하나가 입력 3.6행과 2.5열에서 나옴에 유의하라.
-그러니 이미지가 일그러진다(세로로 눌린다). 다만 우리의 GraphBase 응용은
-대체로 이미지 자체보다 조합적 시험 자료에 더 관심이 있다.
-
-비 |(m1-m0)/m|과 |(n1-n0)/n|이 같으면 |Lisa|의 출력은 ``정사각 픽셀''을
-나타낸다. 비 |(m1-m0)/m|이 더 작으면 이 출력으로 만든 하프톤이 가로로 눌리고,
-더 크면 세로로 눌린다.
-
-@ 원래 이미지를 이진 자료로 줄이고 싶다면---원래 픽셀이 어떤 문턱값 $t$보다
-작은 곳은 0, $t$ 이상인 곳은 1---이렇게 부르면 된다:
-$$|Lisa(m,n,1,m0,m1,n0,n1,0,t*(m1-m0)*(n1-n0),dir)|$$
-
-호출 |Lisa(1000,1000,255,0,250,0,250,0,0,dir)|은 원래 이미지 위쪽에서 백만 개의
-픽셀을 만들어 낸다. 이 행렬은 \.{lisa.dat}의 원래 자료보다 원소가 많지만,
-물론 더 정확하지는 않다. 그저 선형 보간으로---사실은 원래 자료를 $4\times4$
-부분배열로 복제해서---얻은 것일 뿐이다.
-
-@ 모나리자의 저 유명한 미소는 |m0=94|, |m1=110|, |n0=97|, |n1=129|가 정하는
-$16\times32$ 부분배열에 나타난다. 두 눈은 |m0=61|, |m1=80|, |n0=91|,
-|n1=140|에 있다. 원본은 이 둘을 \CEE/ 매크로 |smile|과 |eyes|\footnote*{
-\ninepoint 원본은 |eyes|에 ``$20\times50$''이라는 주석을 달았지만, 구간이 오른쪽이
-열려 있으므로 실제 크기는 $80-61=19$행, $140-91=49$열이다. 바로 옆의
-|smile|은 $110-94=16$, $129-97=32$로 이 약속과 잘 맞으니, |eyes|의 주석이
-1씩 어긋난 것으로 보인다. SGB 정오표에는 이 항목이 없다. 아래 |Eyes|의
-주석은 자료에서 실제로 나오는 값을 적는다.}로 두어
-|lisa(0,0,0,smile,0,0,area)|처럼 쓸 수 있게 했다. \GO/에는 그런 매크로가
-없으므로, 같은 구실을 하도록 구간을 값으로 내어 준다.
-
-@<타입 정의@>=
-// |Region|은 그림에서 이름난 부분을 가리키는 입력 구간이다.
-// 구간은 $[M0,M1)$행, $[N0,N1)$열로 오른쪽이 열려 있다.
-type Region struct{ M0, M1, N0, N1 int64 }
-
-var (
-	Smile = Region{94, 110, 97, 129} // $16\times32$짜리 미소
-	Eyes  = Region{61, 80, 91, 140}  // $19\times49$짜리 두 눈
+@<Declarations@>=
+const (
+	maxM = 360 // the total number of rows of input data
+	maxN = 250 // the total number of columns of input data
+	maxD = 255 // maximum pixel value in the input data
 )
 
-@ 원본은 세 서브루틴을 각각 |long*|·|Graph*|로 돌려주고, 기본값을 채운 뒤의
-실제 매개변수는 전역 문자열 |lisa_id|에 담아 두었다가 |plane_lisa|와 |bi_lisa|가
-|sscanf|로 되읽었다. \GO/에서는 패키지 수준 가변 상태를 두지 않으므로, |Lisa|가
-픽셀 행렬과 함께 기본값이 채워진 매개변수·식별 문자열을 |Matrix| 값 하나에 담아
-돌려준다. 그러면 |PlaneLisa|·|BiLisa|는 |sscanf| 없이 그 값을 그대로 읽는다.
+@ Default parameter values are automatically substituted when |m|, |n|, |d|,
+|m1|, |n1|, and/or |d1| are given as~0: If |m1==0| or |m1>360|,
+|m1|~is changed to 360; if |n1==0| or |n1>250|, |n1|~is
+changed to~250. Then if |m| is zero, it is changed
+to~|m1-m0|; if |n| is zero, it is changed to~|n1-n0|.
+If |d| is zero, it is changed to~255.
+If |d1| is zero, it is changed to |255*(m1-m0)*(n1-n0)|.
+After these substitutions have been made, the parameters must satisfy
+$$\hbox{|m0<m1|, \qquad|n0<n1|, \qquad and \qquad |d0<d1|.}$$
+
+Examples: The call |Lisa(0,0,0,0,0,0,0,0,0,dir)|
+is equivalent to the call
+|Lisa(360,250,255,0,360,0,250,0,255*360*250,dir)|;
+this special case delivers the original \.{lisa.dat} data as a
+$360\times250$ array of integers in the range $[0\,.\,.\,255]$. If the result has been
+assigned to |pix|, you can access the pixel in row~$k$ and column~$l$ by writing
+$$\hbox{|pix.Pix[n*k+l]|}\,,$$ where |n| in this case is
+250. A square array extracted from the top part of the picture,
+leaving out Mona's hands at the bottom, can be obtained by calling
+|Lisa(250,250,255,0,250,0,250,0,0,dir)|.
+
+The call |Lisa(36,25,25500,0,0,0,0,0,0,dir)| gives a $36\times25$ array
+of pixel values in the range $[0\,.\,.\,25500]$, obtained by summing
+$10\times10$ subsquares of the original data.
+
+The call |Lisa(100,100,100,0,0,0,0,0,0,dir)| gives a $100\times100$ array
+of pixel values in the range $[0\,.\,.\,100]$; in this case the original
+data is effectively broken into subpixels and averaged appropriately.
+Notice that each output pixel in this example comes from 3.6 input
+rows and 2.5 input columns; therefore the image is being distorted
+(compressed vertically). However, our GraphBase applications are generally
+interested more in combinatorial test data, not in images per~se.
+If $(|m1|-|m0|)/m=(|n1|-|n0|)/n$, the output of |Lisa| will represent ``square
+pixels.'' But if $(|m1|-|m0|)/m<(|n1|-|n0|)/n$, a halftone generated from the
+output will be compressed in the horizontal dimension; if
+$(|m1|-|m0|)/m>(|n1|-|n0|)/n$, it will be compressed in the vertical dimension.
+
+If you want to reduce the original image to binary data, with the value~0
+wherever the original pixels are less than some threshold value~|t|
+and the value~1 whenever they are |t| or more, call
+{\advance\thinmuskip 0mu plus 4mu |Lisa(m,n,1,m0,m1,n0,n1,0,t*(m1-m0)*(n1-n0),dir)|}.
+
+The subroutine call |Lisa(1000,1000,255,0,250,0,250,0,0,dir)| produces a
+million pixels from the upper part of the original image. This matrix
+contains more entries than the original data in \.{lisa.dat}, but of course
+it is not any more accurate; it has simply been obtained by linear
+interpolation---in fact, by replicating the original
+data in $4\times4$ subarrays.
+
+@ Mona Lisa's famous smile appears in the $16\times32$ subarray defined by
+|m0=94|, |m1=110|, |n0=97|, |n1=129|. The variable |Smile| makes this
+easily accessible. (See also |Eyes|. The original program defined macros called
+|smile| and |eyes|, which assigned values to four variables at once; it said that
+|eyes| is a $20\times50$ subarray, but $80-61=19$ and $140-91=49$.)
+
+@<Declarations@>=
+type Region struct { // rows $[|M0|\,.\,.\,|M1|)$ and columns $[|N0|\,.\,.\,|N1|)$
+	M0, M1, N0, N1 int64
+}
+
+var (
+	Smile = Region{94, 110, 97, 129} // $16\times32$
+	Eyes  = Region{61, 80, 91, 140}  // $19\times49$
+)
+
+@ The matrix is delivered in a record of type |Matrix|, together with the
+actual parameter values used by |Lisa| after defaults have been supplied.
+A string |ID| is constructed, showing all of those values except~|dir|.
+
+(In the original, |lisa| returned merely a pointer to the first pixel, in a storage area specified by
+another parameter, |area|. The string, called |lisa_id|, was a
+global variable; and programs that wanted to know the actual parameter values used
+|sscanf| to read them from~|lisa_id|.)
+
+@<Declarations@>=
+type Matrix struct {
+	M, N   int64   // the number of rows and columns
+	D      int64   // the maximum pixel value
+	M0, M1 int64   // the input came from rows $[|M0|\,.\,.\,|M1|)$
+	N0, N1 int64   // and from columns $[|N0|\,.\,.\,|N1|)$
+	Pix    []int64 // the |M*N| pixel values, row by row
+	ID     string  // for example, |"lisa(360,250,255,0,360,0,250,0,22950000)"|
+}
+
+@ If the |Lisa| routine encounters a problem, it returns |nil| and an error,
+namely a |gbgraph.PanicCode| that identifies the type of failure.
+Otherwise |Lisa| returns a pointer to the newly created matrix, and the error
+is~|nil|.
+
+@ The \GO/ file \.{gblisa.go} begins as follows. (Other subroutines
+come later.)
 
 @c
 package gblisa
@@ -107,669 +158,732 @@ import (
 	"path/filepath"
 	"strconv"
 	@#
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbio"
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
 )
 
-const (
-	maxM = 360 // 입력 자료의 전체 행 수
-	maxN = 250 // 입력 자료의 전체 열 수
-	maxD = 255 // 입력 자료의 최대 픽셀 값
-)
+@<Declarations@>
 
-@<타입 정의@>
-@<서브루틴@>
-
-@ 타입 |Matrix|는 |Lisa|가 돌려주는 값이다. 필드 |Pix|는 길이 $|M|\times|N|$인 픽셀
-행렬이고(행 |k|·열 |l|의 픽셀은 |Pix[k*N+l]|), 나머지 필드는 기본값이 채워진
-뒤의 실제 매개변수와 원본의 |lisa_id|에 해당하는 식별 문자열 |ID|다.
-
-@<타입 정의@>=
-type Matrix struct {
-	M, N           int64   // 기본값 적용 뒤의 행·열 수
-	D              int64   // 기본값 적용 뒤의 최대 픽셀 값
-	M0, M1, N0, N1 int64   // 실제 쓰인 입력 구간
-	Pix            []int64 // 길이 |M*N|의 픽셀 행렬
-	ID             string  // \.{"lisa(...)"} 꼴의 식별 문자열
+func Lisa(m, n int64, // number of rows and columns desired
+	d int64, // maximum pixel value desired
+	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
+	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
+	d0, d1 int64, // lower and upper threshold of raw pixel scores
+	dir string) (*Matrix, error) {
+	@<Check the parameters and adjust them for defaults@>
+	matx := make([]int64, m*n) // the matrix constructed by |Lisa|
+	@<Read \.{lisa.dat} and map it to the desired output form@>
+	return &Matrix{m, n, d, m0, m1, n0, n1, matx, id}, nil
 }
 
-@* Lisa 서브루틴.
-함수 |Lisa(m,n,d,m0,m1,n0,n1,d0,d1,dir)|은 |dir| 디렉터리의 \.{lisa.dat}에서
-$[|m0|,|m1|)$행·$[|n0|,|n1|)$열의 직사각형 조각을 뽑아, 값이 $[0,d]$ 범위인
-$|m|\times|n|$ 정수 행렬을 만든다. 인자 |m|·|n|·|d|·|m1|·|n1|·|d1| 가운데 0으로
-주어진 것은 기본값으로 바뀐다.
+@<Functions@>
 
-출력 픽셀 값은 두 단계로 얻는다. 먼저 대응하는 입력 부분행렬의 값을 모두 더해
-$0$과 $255MN$ 사이의 합 $D$를 얻는다($M=|m1|-|m0|$, $N=|n1|-|n0|$). 그런 다음
-$D$를 $[0,d]$로 눈금을 옮긴다: $D<|d0|$이면 0, $D\ge|d1|$이면 $d$, 그 사이면
-$\lfloor d(D-|d0|)/(|d1|-|d0|)\rfloor$이다.
+@ The parameters were unsigned in the original, so they couldn't be negative.
 
-@ 문제가 생기면 |Lisa|는 |nil|과 함께 무엇이 잘못됐는지 알리는 |error|(곧
-|gbgraph.PanicCode|)를 돌려준다.
-
-원본에는 여기에 ``정수 눈금 조정''이라는 장이 통째로 하나 더 있었다. 마지막
-눈금 조정 단계가 $\lfloor d(D-|d0|)/|capD|\rfloor$을 셈해야 하는데, 세 값이
-모두 $2^{31}$에 육박할 수 있어 32비트 |long|에서는 곱 $d(D-|d0|)$가 넘쳐
-버리기 때문이다. 커누스는 이를 피하려고 |na_over_b|라는 서브루틴을 두었다.
-수 $n$을 2진법으로 쪼개 비트를 스택에 밀어 넣었다가 되꺼내면서, 몫과 나머지를
-한 비트씩 갱신해 $\lfloor na/b\rfloor$을 넘침 없이 구하는 방식이다.
-
-\GO/의 |int64|에서는 그럴 필요가 없다. 두 인자가 $2^{31}$ 미만이므로 곱해도
-$2^{62}$ 안쪽이라, 곱하고 나누기만 하면 그만이다. 그래서 그 장은 이 문서에
-남지 않았다---이식이 원본보다 짧아지는 몇 안 되는 자리다.
-
-@<서브루틴@>=
-func Lisa(m, n, d, m0, m1, n0, n1, d0, d1 int64, dir string) (*Matrix, error) {
-	@<매개변수를 검사하고 기본값을 채운다@>
-	matx := make([]int64, m*n)
-	@<\.{lisa.dat}을 읽어 원하는 출력 꼴로 옮긴다@>
-	return &Matrix{M: m, N: n, D: d, M0: m0, M1: m1, N0: n0, N1: n1,
-		Pix: matx, ID: id}, nil
-}
-
-@ 인자 |d0|는 기본값을 채우지 않는다. 인자 |d1|만 0일 때 $255MN$으로 바뀐다. 식별
-문자열은 이 모두가 채워진 뒤의 값으로 짓는다.
-
-@<매개변수를 검사하고 기본값을 채운다@>=
-if m1 == 0 || m1 > maxM {
+@<Check the param...@>=
+if m1 <= 0 || m1 > maxM {
 	m1 = maxM
 }
-if m1 <= m0 {
-	return nil, gbgraph.BadSpecs + 1 // |m0|는 |m1|보다 작아야 한다
+if m0 < 0 || m1 <= m0 {
+	return nil, gbgraph.BadSpecs + 1 // |m0| must be less than |m1|
 }
-if n1 == 0 || n1 > maxN {
+if n1 <= 0 || n1 > maxN {
 	n1 = maxN
 }
-if n1 <= n0 {
-	return nil, gbgraph.BadSpecs + 2 // |n0|는 |n1|보다 작아야 한다
+if n0 < 0 || n1 <= n0 {
+	return nil, gbgraph.BadSpecs + 2 // |n0| must be less than |n1|
 }
-capM, capN := m1-m0, n1-n0
-if m == 0 {
+capM, capN := m1-m0, n1-n0 // the dimensions of the input
+if m <= 0 {
 	m = capM
 }
-if n == 0 {
+if n <= 0 {
 	n = capN
 }
-if d == 0 {
+if d <= 0 {
 	d = maxD
 }
 if d1 == 0 {
 	d1 = maxD * capM * capN
 }
-if d1 <= d0 {
-	return nil, gbgraph.BadSpecs + 3 // |d0|는 |d1|보다 작아야 한다
+if d0 < 0 || d1 <= d0 {
+	return nil, gbgraph.BadSpecs + 3 // |d0| must be less than |d1|
 }
 if d1 >= 0x80000000 {
-	return nil, gbgraph.BadSpecs + 4 // |d1|은 $2^{31}$보다 작아야 한다
+	return nil, gbgraph.BadSpecs + 4 // |d1| must be less than $2^{31}$
 }
-capD := d1 - d0
-id := fmt.Sprintf("lisa(%d,%d,%d,%d,%d,%d,%d,%d,%d)",
-	m, n, d, m0, m1, n0, n1, d0, d1)
+capD := d1 - d0 // scale factor
+id := fmt.Sprintf("lisa(%d,%d,%d,%d,%d,%d,%d,%d,%d)", m, n, d, m0, m1, n0, n1, d0, d1)
 
-@ 자료 파일을 열어 |m0| 앞의 원치 않는 행들을 건너뛴 뒤 출력 |m|행을 만들고,
-|m1| 뒤의 남은 행들을 건너뛰고 파일을 닫는다. 각 입력 행은 파일에서 다섯 줄을
-차지한다.
+@ @<Read \.{lisa.dat} and map it to the desired output form@>=
+@<Open the data file, skipping unwanted rows at the beginning@>
+@<Generate the $m$ rows of output@>
+@<Close the data file, skipping unwanted rows at the end@>
 
-@<\.{lisa.dat}을 읽어 원하는 출력 꼴로 옮긴다@>=
-df, err := gbio.Open(filepath.Join(dir, "lisa.dat"))
-if err != nil {
-	return nil, gbgraph.EarlyDataFault // 파일을 열 수 없다
-}
-for i := int64(0); i < m0; i++ {
-	for j := 0; j < 5; j++ {
-		df.NextLine() // 입력 한 행을 건너뛴다
-	}
-}
-inRow := make([]int64, maxN)
-@<출력 |m|행을 만든다@>
-for i := m1; i < maxM; i++ {
-	for j := 0; j < 5; j++ {
-		df.NextLine() // 입력 한 행을 건너뛴다
-	}
-}
-if df.Close() != nil {
-	return nil, gbgraph.LateDataFault // 검사합 따위의 오류
-}
+@* Elementary image processing.
+As mentioned in the introduction, we can visualize the input as a giant
+$mM\times nN$ matrix, into which an $M\times N$ image is placed by replication
+of pixel values, and from which an $m\times n$ image is derived by summation
+of pixel values and subsequent scaling. Here $M=|m1|-|m0|$ and $N=|n1|-|n0|$;
+the program calls them |capM| and |capN|.
 
-@* 기본적인 이미지 처리.
-입력을 거대한 $mM\times nN$ 행렬로 상상하자. 여기에 $M\times N$ 이미지가 픽셀
-값의 복제로 채워지고, 여기서 $m\times n$ 이미지가 픽셀 값의 합산과 눈금 조정으로
-얻어진다. 바깥 고리(행 |k|)는 안쪽 고리(열 |l|)와 짜임새가 같되, 합의 벡터
-하나를 통째로 다루고 한 입력 행을 다 쓰면 입력 루틴을 부른다는 점만 다르다.
+Let $(\kappa,\lambda)$ be a position in the giant matrix, where $0\le\kappa<mM$
+and $0\le\lambda<nN$. The corresponding indices of the input image are
+then $\bigl(|m0|+\lfloor\kappa/m\rfloor, |n0|+\lfloor\lambda/n\rfloor\bigr)$,
+and the corresponding indices of the output image are
+$\bigl(\lfloor\kappa/M\rfloor,\lfloor\lambda/N\rfloor\bigr)$. Our main job
+is to compute the sum of all pixel values that lie in each given row~|k|
+and column~|l| of the output image. Many elements are repeated in
+the sum, so we want to use multiplication instead of simple addition whenever
+possible.
 
-변수 |kappa|는 |inRow|에 담긴 입력 픽셀의 거대 행렬 속 아래 경계, |kap|은 아직 쓰지
-않은 첫 거대 행, |nextKap|은 출력 행 |k|의 아래 경계다. 배수 |fac|은 지금 입력 합을
-몇 곱해 복제할지를 나타내는 인자다.
+For example, let's consider the inner loop first, the loop on $l$ and
+$\lambda$.  Suppose $n=3$, and suppose the input pixels in the current
+row of interest are $\langle a_0,\ldots,a_{N-1}\rangle$. Then if $N=3$,
+we want to compute the output pixels $\langle3a_0,3a_1,3a_2\rangle$;
+if $N=4$, we want to compute
+$\langle3a_0+a_1,2a_1+2a_2,a_2+3a_3\rangle$; if $N=2$, we want to
+compute $\langle2a_0,a_0+a_1,2a_1\rangle$. The logic for doing this
+computation with the proper timing can be expressed conveniently in
+terms of four local variables:
 
-@<출력 |m|행을 만든다@>=
-kappa, kap := int64(0), int64(0)
-for k := int64(0); k < m; k++ {
-	base := k * n
-	for l := int64(0); l < n; l++ {
-		matx[base+l] = 0 // 합의 벡터를 지운다
-	}
-	nextKap := kap + capM
-	for {
-		if kap >= kappa {
-			@<입력 한 행을 |inRow|에 읽는다@>
-			kappa += m
-		}
-		nk := kappa
-		if nextKap < nk {
-			nk = nextKap
-		}
-		fac := nk - kap
-		@<픽셀 합 한 행을 구해 |fac|배 한다@>
-		kap = nk
-		if kap >= nextKap {
-			break
-		}
-	}
-	@<이 행의 합들을 눈금 맞춘다@>
-}
-
-@ 안쪽 고리다. 변수 |lambda|는 |curPix|의 입력 픽셀이 차지하는 거대 열의 오른쪽
-경계, |lam|은 이 행에서 아직 쓰지 않은 첫 거대 열, |nextLam|은 출력 열 |l|의
-오른쪽 경계다. 많은 원소가 되풀이되므로 덧셈 대신 곱셈으로 몰아 센다.
-
-@<픽셀 합 한 행을 구해 |fac|배 한다@>=
-lambda := n
-curPix := n0
-lam := int64(0)
-for l := int64(0); l < n; l++ {
+@<Process one row of pixel sums, multiplying them by~|f|@>=
+var (
+	curPix  = n0 // current position within |inRow|
+	lambda  = n  // right boundary in giant for the input pixel in |inRow[curPix]|
+	lam     int64 // the first giant column not yet used in the current row
+	nextLam int64 // right boundary in giant for the output pixel in column~|l|
+)
+for l := range out {
 	sum := int64(0)
-	nextLam := lam + capN
-	for {
+	for nextLam += capN; lam < nextLam; {
 		if lam >= lambda {
 			curPix++
 			lambda += n
 		}
-		nl := lambda
-		if nextLam < nl {
-			nl = nextLam
-		}
+		nl := min(lambda, nextLam) // giant column where something new might happen
 		sum += (nl - lam) * inRow[curPix]
 		lam = nl
-		if lam >= nextLam {
-			break
+	}
+	out[l] += f * sum
+}
+
+@ The outer loop (on $k$ and $\kappa$) is similar but slightly more
+complicated, because it deals with a vector of sums instead of a single
+sum and because it must invoke the input routine when we're done
+with a row of input data.
+
+@<Generate the $m$ rows of output@>=
+var (
+	inRow   [maxN]int64 // a row of input
+	kappa   int64       // bottom boundary in giant for the input pixels in |inRow|
+	kap     int64       // the first giant row not yet used
+	nextKap int64       // bottom boundary in giant for the output pixel in row~|k|
+)
+for k := range m {
+	out := matx[k*n : (k+1)*n] // the vector of sums, initially zero
+	for nextKap += capM; kap < nextKap; {
+		if kap >= kappa {
+			@<Read a row of input into |inRow|@>
+			kappa += m
 		}
+		nk := min(kappa, nextKap) // giant row where something new might happen
+		f := nk - kap // factor by which current input sums should be replicated
+		@<Process one row of pixel sums, multiplying them by~|f|@>
+		kap = nk
 	}
-	matx[base+l] += fac * sum
+	@<Scale the sums found in |out|@>
 }
 
-@ 합 $D$를 최종 범위 $[0,d]$로 옮긴다. 앞서 밝혔듯 |int64|에서는 넘침 걱정이
-없어 곱하고 나누기만 하면 된다.
+@* Integer scaling.
+In this place the original program had a general-purpose routine called |na_over_b|,
+to compute $\lfloor na/b\rfloor$ exactly
+without risking integer overflow, given integers $n\ge0$ and $0<a\le b$.
+The idea was to solve the problem first for $\lfloor n/2\rfloor$, if $n$ is too large: From the
+quotient~$q$ and the remainder~$r$ of that problem we get $2q$ and~$2r$, or
+$2q$ and $2r+a$, for the original one, except that $b$
+must perhaps be subtracted from the remainder once or twice. In this way the
+bits of~$n$ were shifted out until $na$ didn't
+overflow, and then $q$ and~$r$ were maintained while $n$ was increased back to its
+original value.
+Knuth was careful to precompute values so that integer overflow could not
+occur when $b$ was very large.
 
-@<이 행의 합들을 눈금 맞춘다@>=
-for l := int64(0); l < n; l++ {
-	switch s := matx[base+l]; {
-	case s <= d0:
-		matx[base+l] = 0
-	case s >= d1:
-		matx[base+l] = d
+But we can do without such a routine, because an |int64| is twice as long as the |long| integers for
+which it was designed. A sum that needs to be scaled is at most
+$255\cdot360\cdot250=22950000$, which is less than~$2^{25}$; hence the product
+below will not overflow unless $d$ exceeds~$2^{38}$.
+
+@<Scale the sums found in |out|@>=
+for l, sum := range out {
+	switch {
+	case sum <= d0:
+		out[l] = 0
+	case sum >= d1:
+		out[l] = d
 	default:
-		matx[base+l] = d * (s - d0) / capD
+		out[l] = d * (sum - d0) / capD
 	}
 }
 
-@* 입력 자료 형식.
-\.{lisa.dat}은 360행의 픽셀 자료를 담고, 한 행은 이어지는 다섯 줄에 걸친다.
-앞 네 줄은 60픽셀씩을 담는데, 네 픽셀마다 {\sc GB\_\,IO}의 |icode| 대응으로 다섯
-자리 85진수 하나가 된다. 마지막 다섯째 줄은 $4+4+2=10$픽셀을 $5+5+3$자리
-85진수로 담는다.
+@* Input data format.
+The file \.{lisa.dat} contains 360 rows of pixel data, and each row
+appears on five consecutive lines of the file. The first four lines contain
+the data for 60 pixels; each sequence of four pixels is represented by five
+radix-85 digits, using the |icode| mapping of {\sc GB\_\,IO}.
+The fifth and final line of each row contains $4+4+2=10$ more pixels,
+represented as $5+5+3$ radix-85 digits.
 
-포인터 산술을 |inRow|의 인덱스 |p|로 옮긴다. 변수 |dd|는 고리 밖에 두어야
-|p==maxN-2|에서 빠져나온 뒤에도 마지막 세 자리로 읽은 두 픽셀을 쓸 수 있다.
+@<Open the data file, skipping unwanted rows at the beginning@>=
+df, err := gbio.Open(filepath.Join(dir, "lisa.dat"))
+if err != nil {
+	return nil, gbgraph.EarlyDataFault // couldn't open the file
+}
+defer df.RawClose() // this has no effect if we succeed
+for range 5 * m0 {
+	df.NextLine() // ignore one fifth of a row of data
+}
 
-@<입력 한 행을 |inRow|에 읽는다@>=
-j := int64(15)
-p := int64(0)
-var dd int64
-for {
-	dd = df.Digit(85)
+@ @<Close the data file, skipping unwanted rows at the end@>=
+for range 5 * (maxM - m1) {
+	df.NextLine() // ignore one fifth of a row of data
+}
+if df.Close() != nil {
+	return nil, gbgraph.LateDataFault // checksum or other failure in data file
+}
+
+@ @<Read a row of input into |inRow|@>=
+for p := 0; ; p += 4 {
+	dd := df.Digit(85)
 	dd = dd*85 + df.Digit(85)
 	dd = dd*85 + df.Digit(85)
 	if p == maxN-2 {
+		inRow[p], inRow[p+1] = dd>>8, dd&0xff
 		break
 	}
 	dd = dd*85 + df.Digit(85)
 	dd = dd*85 + df.Digit(85)
-	inRow[p+3] = dd & 0xff
-	dd = (dd >> 8) & 0xffffff
-	inRow[p+2] = dd & 0xff
-	dd >>= 8
-	inRow[p+1] = dd & 0xff
-	inRow[p] = dd >> 8
-	if j--; j == 0 {
+	inRow[p], inRow[p+1] = dd>>24&0xff, dd>>16&0xff
+	inRow[p+2], inRow[p+3] = dd>>8&0xff, dd&0xff
+	if p%60 == 56 {
 		df.NextLine()
-		j = 15
 	}
-	p += 4
 }
-inRow[p+1] = dd & 0xff
-inRow[p] = dd >> 8
 df.NextLine()
 
-@* 평면 그래프.
-모나리자의 디지털화에서 평면 그래프의 커다란 집안 하나를 다음의 간단한
-방식으로 얻을 수 있다. 픽셀 행렬은 값이 같은 픽셀들의 연결 영역 집합을
-이룬다(두 픽셀은 변을 맞대면 이웃이다). 이 영역들을 무향 그래프의 정점으로
-삼고, 두 영역이 픽셀 변을 하나라도 공유하면 두 정점이 이웃이라고 한다.
+@* Planar graphs. We can obtain a large family of planar graphs based on
+digitizations of Mona Lisa by using the following simple scheme: Each matrix
+of pixels defines a set of connected regions containing pixels of the same
+value. (Two pixels are considered adjacent if they share an edge.)
+These connected regions are taken to be vertices of an undirected graph;
+two vertices are adjacent if the corresponding regions have at least
+one pixel edge in common.
 
-이 구성을 달리 말할 수도 있다. 평면 그래프에서 이웃한 두 정점을 하나로
-합치면(collapse) 다시 평면 그래프가 된다. 이제 $0\le k<m$, $0\le l<n$인
-$mn$개 정점 $[k,l]$을 가지며, $l>0$일 때 $[k,l]$이 $[k,l-1]$과 이웃이고
-$k>0$일 때 $[k-1,l]$과 이웃인 평면 그래프에서 출발한다고 하자. 각 정점에 픽셀
-값을 붙인 다음, 픽셀 값이 같은 이웃 정점들을 거듭 하나로 합쳐 나간다. 그렇게
-얻은 평면 그래프가 바로 앞 문단에서 말한 연결 영역의 그래프다.
+We can also state the construction another way. If we take any planar
+graph and collapse two adjacent vertices, we obtain another planar
+graph. Suppose we start with the planar graph having $mn$ vertices
+$[k,l]$ for $0\le k<m$ and $0\le l<n$, where $[k,l]$ is adjacent to
+$[k,l-1]$ when $l>0$ and to $[k-1,l]$ when $k>0$. Then we can attach
+pixel values to each vertex, after which we can repeatedly collapse
+adjacent vertices whose pixel values are equal. The resulting planar
+graph is the same as the graph of connected regions that was described
+in the previous paragraph.
 
-함수 |PlaneLisa(m,n,d,m0,m1,n0,n1,d0,d1,dir)|은 |Lisa|가 낸 디지털화에 대응하는
-이 평면 그래프를 짓는다. 매개변수의 뜻은 앞서 |Lisa|를 설명하며 밝힌 그대로다.
-정점은 많아야 $mn$개이며, |d|가 충분히 작아서 이웃한 픽셀이 같은 값을 가질 수
-있게 되지 않는 한 그래프는 그냥 $m\times n$ 격자다. 거꾸로 |d|가 너무 작아도
-그래프는 시시해진다---모든 것이 한 덩이로 합쳐져 버리기 때문이다.
+The subroutine call |PlaneLisa(m,n,d,m0,m1,n0,n1,d0,d1,dir)| constructs
+the planar graph associated with the digitization produced by |Lisa|.
+The description of |Lisa|, given earlier, explains the significance of
+parameters |m|, |n|, |d|, |m0|, |m1|, |n0|, |n1|, |d0|, |d1|, and |dir|. There will
+be at most $mn$ vertices, and the graph will be simply an $m\times n$
+grid unless |d| is small enough to permit adjacent pixels to have
+equal values. The graph will also become rather trivial if |d| is
+too small.
 
-@ 정점의 유틸리티 필드에는 원래 픽셀 값과, 그 영역의 맨 위·왼쪽 자리 및
-맨 아래·오른쪽 자리를 $k*n+l$ 꼴의 수로 담는다:
-$$\vbox{\offinterlineskip
-\def\rs{\vrule height 13pt depth 6pt width 0pt}%
-\halign{\vrule\enspace\hfil\rs#\hfil\enspace&\vrule\enspace#\hfil\enspace&\vrule\enspace#\hfil\enspace\vrule\cr
-\noalign{\hrule}
-원본&\GO/&뜻\cr
-\noalign{\hrule}
-|pixel_value|&|X.I|&(정점) 이 영역의 픽셀 값\cr
-|first_pixel|&|Y.I|&(정점) 맨 위·왼쪽 자리 $k*n+l$\cr
-|last_pixel|&|Z.I|&(정점) 맨 아래·오른쪽 자리\cr
-|matrix_rows|&|UU.I|&(그래프) |m|\cr
-|matrix_cols|&|VV.I|&(그래프) |n|\cr
-\noalign{\hrule}}}$$
-|first_pixel|과 |last_pixel|을 낱낱의 좌표로 되풀려면 |n|을 알아야 하는데,
-바로 그 값이 |g.VV.I|에 들어 있다. 그래서 그래프만 받아 든 쪽에서도
-$k=|Y.I|/|g.VV.I|$, $l=|Y.I|\bmod|g.VV.I|$로 자리를 복원할 수 있다.
+Utility fields |first_pixel| and |last_pixel| give, for each vertex,
+numbers of the form $k*n+l$, identifying the topmost/leftmost
+and bottommost/rightmost positions $[k,l]$ in the region corresponding
+to that vertex. Utility fields |matrix_rows| and |matrix_cols| in
+the |Graph| record contain the values of |m| and~|n|; thus, in particular,
+the value of |n| needed to decompose |first_pixel| and |last_pixel| into
+individual coordinates can be found in |g.matrix_cols|.
 
-@<서브루틴@>=
-func PlaneLisa(m, n, d, m0, m1, n0, n1, d0, d1 int64, dir string) (*gbgraph.Graph, error) {
-	mx, err := Lisa(m, n, d, m0, m1, n0, n1, d0, d1, dir)
-	if err != nil {
-		return nil, err // |Lisa|가 이미 사정을 알렸다
-	}
-	a := mx.Pix
-	m, n = mx.M, mx.N
-	@<연결 영역 수 |regs|를 센다@>
-	@<정점 |regs|개짜리 그래프를 세운다@>
-	@<알맞은 간선들을 그래프에 넣는다@>
-	return g, nil
+The original pixel value of a vertex is placed into its |pixel_value|
+utility field.
+
+These names were macros in the original. In \GO/ we must say what they stand for:
+$$\vcenter{\halign{#\hfil&\quad#\hfil\cr
+|v.pixel_value|& means |v.X.I|;\cr
+|v.first_pixel|& means |v.Y.I|;\cr
+|v.last_pixel|& means |v.Z.I|;\cr
+|g.matrix_rows|& means |g.UU.I|;\cr
+|g.matrix_cols|& means |g.VV.I|.\cr}}$$
+
+@<Functions@>=
+func PlaneLisa(m, n int64, // number of rows and columns desired
+	d int64, // maximum value desired
+	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
+	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
+	d0, d1 int64, // lower and upper threshold of raw pixel scores
+	dir string) (*gbgraph.Graph, error) {
+	@<Figure out the number of connected regions, |regs|@>
+	@<Set up a graph with |regs| vertices@>
+	@<Put the appropriate edges into the graph@>
+	return newGraph, nil
 }
 
-@ 영역 수를 세는 알고리즘은 배열 원소 |a[k,l]|을 메모리에 놓인 차례대로,
-곧 한 줄로 늘어선 것으로 여긴다. 그러면 $k>0$일 때 주어진 원소 |a[k,l]|
-{\it 앞의 |n|개 원소\/}를 말할 수 있다. 그것들은
-$$|a[k,l-1]|,\ \ldots,\ |a[k,0]|,\ |a[k-1,n-1]|,\ \ldots,\ |a[k-1,l]|$$
-이다. 여기서 결정적인 점은, {\it 이 |n|개 원소가 서로 다른 |n|개의 열에
-하나씩 놓인다\/}는 것이다. 그래서 길이가 |n|인 표 하나로 이들 전부를 갈무리할
-수 있다.
+@ The following algorithm for counting the connected regions considers
+the array elements $a[k,l]$ to be linearly ordered as they appear
+in memory. Thus we can speak of the $n$ elements preceding a given
+element $a[k,l]$, if $k>0$; these are the elements $a[k,l-1]$, \dots,
+$a[k,0]$, $a[k-1,n-1]$, \dots, $a[k-1,l]$. These $n$ elements appear
+in $n$ different columns.
 
-@ 알고리즘은 배열을 오른쪽 아래에서 왼쪽 위로 훑으며 보조 표
-$\langle f[0],\ldots,f[n-1]\rangle$을 다음 뜻으로 유지한다. 현재 자리
-|[k,l]| 앞의 |n|개 원소 가운데 둘이 값이 같은 픽셀들의 사슬로 서로 이어져
-있고 그 이음새가 현재 자리에서 |n|걸음보다 더 앞선 픽셀을 거치지 않는다면,
-그 둘은 $f$ 배열에서 서로 엮여 있다. 더 정확히는, 열 $c_1$, \dots, $c_j$에
-동치인 원소가 $j$개 있을 때
-$$f[c_1]=c_2,\quad\ldots,\quad f[c_{j-1}]=c_j,\quad f[c_j]=c_j$$
-가 된다. 여기서 감아 도는 차례로 볼 때 $c_1$이 ``마지막'' 열이고 $c_j$가
-``첫'' 열이며, $f[c]\ne c$인 원소는 저마다 더 앞선 원소를 가리킨다.
+During the algorithm, we move through the array from bottom right
+to top left, maintaining an auxiliary table $\langle f[0],\ldots,f[n-1]
+\rangle$ with the following significance: Whenever two of the
+$n$ elements preceding our current position $[k,l]$ are connected to
+each other by a sequence of pixels with equal value, where the connecting
+links do not involve pixels more than $n$ steps before our current
+position, those elements will be linked together in the $f$ array.
+More precisely, we will have $f[c_1]=c_2$, \dots, $f[c_{j-1}]=c_j$,
+and $f[c_j]=c_j$, when there are $j$ equivalent elements in columns
+$c_1$, \dots,~$c_j$. Here $c_1$ will be the ``last'' column and
+$c_j$ the ``first,'' in wraparound order; each element with $f[c]\ne c$
+points to an earlier element.
 
-표 $f$의 주된 구실은 한 영역의 맨 위·왼쪽 픽셀을 가려내는 것이다. 자리
-|[k,l]|에 이르러 $f[l]=l$이면서 $a[k-1,l]\ne a[k,l]$이면, 이 자리를 앞선
-자리들과 이을 길이 전혀 없다는 뜻이므로 새 정점을 만든다.
+The main function of the |f| table is to identify the topmost/leftmost
+pixel of a region. If we are at position $[k,l]$ and if we find $f[l]=l$
+while $a[k-1,l]\ne a[k,l]$, there is no way to connect $[k,l]$ to
+earlier positions, so we create a new vertex for it.
 
-@ 또 뒤에 올 알고리즘을 돕도록 |a| 행렬 자체를 고쳐 쓴다. 자리 |[k,l]|이
-어떤 영역의 맨 위·왼쪽 픽셀이면 |a[k,l]|을 $-1-|a[k,l]|$로 바꾸고(음수라는
-사실이 곧 표시가 된다), 아니면 같은 영역에 속하는 앞선 원소의 열 번호
-$f[l]$로 바꾼다. 픽셀 값은 음수 쪽에 부호를 뒤집어 넣어 두었으므로 잃지
-않는다.
+We also change the |a| matrix, to facilitate another algorithm
+below. If position $[k,l]$ is the topmost/leftmost pixel of a region,
+we set $a[k,l]=-1-a[k,l]$; otherwise we set $a[k,l]=f[l]$, the column of
+a preceding element belonging to the same region.
 
-@<연결 영역 수 |regs|를 센다@>=
-f := make([]int64, n)
-regs := int64(0)
-apos := n*(m+1) - 1
-for k := m; k >= 0; k-- {
-	for l := n - 1; l >= 0; l-- {
-		@<자리 |[k,l]|을 살펴 |a[apos]|와 영역 수를 갱신한다@>
+@<Figure out the number...@>=
+pix, err := Lisa(m, n, d, m0, m1, n0, n1, d0, d1, dir)
+if err != nil {
+	return nil, err // |Lisa| has explained the problem
+}
+a := pix.Pix // the matrix constructed by |Lisa|
+m, n = pix.M, pix.N // adjust for defaults
+f := make([]int64, n) // |f[j]| is the column of an equivalent element
+regs := int64(0) // number of vertices generated so far
+@<Pass over |a| from bottom right to top left, looking for new regions@>
+
+@ We maintain an index |apos|, the location of $a[k,l]$, so that
+$|a[apos-1]|=a[k,l-1]$ and $|a[apos-n]|=a[k-1,l]$ when $l>0$ and $k>0$.
+(At the beginning, when |k=m|, it points beyond the end of the matrix.)
+
+The loop that replaces $f[j]$ by $j$ can cause this algorithm to
+take time $mn^2$. We could improve the worst case by using path
+compression, but the extra complication is rarely worth the trouble.
+
+@<Pass over |a| from bottom right to top left, looking for new regions@>=
+for k, apos := m, n*(m+1)-1; k >= 0; k-- {
+	for l := n - 1; l >= 0; l, apos = l-1, apos-1 {
+		if k < m {
+			@<Update |a[apos]|, |f|, and |regs| for the pixel in position $[k,l]$@>
+		}
 		if k > 0 && l < n-1 && a[apos-n] == a[apos-n+1] {
 			f[l+1] = l
 		}
 		f[l] = l
-		apos--
 	}
 }
 
-@ 첫째 행(|k==m|)은 거대 행렬 너머를 가리키는 파수꾼이라 |a[apos]|를 건드리지
-않는다. 값 |f[j]|를 |j|로 되돌리는 안쪽 고리 탓에 최악의 경우 $mn^2$ 시간이 들 수
-있지만, 경로 압축까지 들일 만큼은 아니다.
-
-@<자리 |[k,l]|을 살펴 |a[apos]|와 영역 수를 갱신한다@>=
-if k < m {
-	switch {
-	case k > 0 && a[apos-n] == a[apos]:
-		j := l
-		for f[j] != j {
-			j = f[j] // 이 영역의 첫 원소를 찾는다
-		}
-		f[j] = l // 새 첫 원소에 잇는다
-		a[apos] = l
-	case f[l] == l:
-		a[apos] = -1 - a[apos]
-		regs++ // 새 영역을 찾았다
-	default:
-		a[apos] = f[l]
+@ @<Update |a[apos]|, |f|, and |regs| for the pixel in position $[k,l]$@>=
+if k > 0 && a[apos-n] == a[apos] {
+	j := l
+	for f[j] != j {
+		j = f[j] // find the first element
 	}
+	f[j] = l // link it to the new first element
+	a[apos] = l
+} else if f[l] == l {
+	a[apos] = -1 - a[apos]
+	regs++ // new region found
+} else {
+	a[apos] = f[l]
 }
 
-@ @<정점 |regs|개짜리 그래프를 세운다@>=
-g := gbgraph.NewGraph(regs)
-g.ID = "plane_" + mx.ID
-g.UtilTypes = "ZZZIIIZZIIZZZZ"
-g.UU.I = m // |matrix_rows|
-g.VV.I = n // |matrix_cols|
+@ @<Set up a graph with |regs| vertices@>=
+newGraph := gbgraph.NewGraph(regs) // the graph constructed by |PlaneLisa|
+newGraph.ID = "plane_" + pix.ID
+newGraph.UtilTypes = "ZZZIIIZZIIZZZZ"
+newGraph.UU.I = m // |matrix_rows|
+newGraph.VV.I = n // |matrix_cols|
 
-@ 이번엔 왼쪽 위에서 오른쪽 아래로 다시 훑는다. 길이 |n|짜리 보조 벡터 |u|가
-현재 자리 앞 |n|개 자리의 정점 포인터를 담아, 한 영역이 앞 영역과 이웃인지
-알려 준다. \CEE/ 원본은 |unsigned long| 배열 |f|의 자리를 |**Vertex|로 재활용해
-아꼈지만, \GO/에서는 그런 형 재활용이 없으므로 |u|를 새로 잡는다. 정점 이름은
-0부터의 정수다.
+@ Now we make another pass over the matrix, this time from top left
+to bottom right. An auxiliary vector of length |n| is once again
+sufficient to tell us when one region is adjacent to a previous one.
+In this case the vector is called |u|, and it contains pointers to
+the vertices in the $n$ positions before our current position.
+(In the original, |u| shared the space formerly
+occupied by~|f|.)
 
-@<알맞은 간선들을 그래프에 넣는다@>=
+The vertex names are simply integers, starting with 0.
+
+@<Put the appropriate edges into the graph@>=
 regs = 0
-u := make([]*gbgraph.Vertex, n)
-ap, aloc := int64(0), int64(0)
-for k := int64(0); k < m; k++ {
-	for l := int64(0); l < n; l++ {
-		w := u[l] // 자리 |[k-1,l]|의 정점
-		var v *gbgraph.Vertex
-		@<자리 |[k,l]|의 정점 |v|를 정한다@>
+u := make([]*gbgraph.Vertex, n) // table of vertices for previous |n| pixels
+for k, aloc := int64(0), int64(0); k < m; k++ {
+	for l := int64(0); l < n; l, aloc = l+1, aloc+1 { // |aloc=k*n+l|
+		w := u[l] // vertex corresponding to position $[k-1,l]$
+		var v *gbgraph.Vertex // vertex corresponding to position $[k,l]$
+		if a[aloc] < 0 {
+			@<Let |v| be a new vertex, for the region that begins here@>
+		} else {
+			v = u[a[aloc]]
+		}
 		u[l] = v
 		v.Z.I = aloc // |last_pixel|
 		if k > 0 && v != w {
-			adjac(g, v, w)
+			adjac(newGraph, v, w)
 		}
 		if l > 0 && v != u[l-1] {
-			adjac(g, v, u[l-1])
+			adjac(newGraph, v, u[l-1])
 		}
-		ap++
-		aloc++
 	}
 }
 
-@ 값 |a[ap]|이 음수이면 이 자리가 새 영역의 시작이므로 새 정점을 만들고, 아니면
-같은 영역의 앞선 원소가 가리키는 열 |a[ap]|의 정점을 잇는다.
+@ @<Let |v| be a new vertex, for the region that begins here@>=
+v = &newGraph.Vertices[regs]
+v.Name = strconv.FormatInt(regs, 10)
+v.X.I = -a[aloc] - 1 // |pixel_value|
+v.Y.I = aloc // |first_pixel|
+regs++
 
-@<자리 |[k,l]|의 정점 |v|를 정한다@>=
-if a[ap] < 0 {
-	v = &g.Vertices[regs]
-	v.Name = strconv.FormatInt(regs, 10)
-	v.X.I = -a[ap] - 1 // |pixel_value|
-	v.Y.I = aloc       // |first_pixel|
-	regs++
-} else {
-	v = u[a[ap]]
-}
+@ The |adjac| routine makes two vertices adjacent, if they aren't already.
+A faster way to recognize duplicates would probably speed things up.
 
-@ 함수 |adjac|은 두 정점이 아직 이웃이 아니면 이웃으로 만든다. 두 곳에서 부르므로
-따로 함수로 둔다. 중복을 알아내는 데 인접 리스트를 처음부터 훑으므로, 커누스의
-말마따나 중복을 더 빨리 알아내는 방법을 쓰면 아마 속도가 붙을 것이다. 다만
-영역의 차수가 대개 작아서 실제로는 문제가 되지 않는다.
-
-@<서브루틴@>=
+@<Functions@>=
 func adjac(g *gbgraph.Graph, u, v *gbgraph.Vertex) {
 	for a := range u.AllArcs() {
 		if a.Tip == v {
-			return // 이미 이웃이다
+			return
 		}
 	}
 	g.NewEdge(u, v, 1)
 }
 
-@* 이분 그래프.
-모나리자에 바탕한 그래프의 더 단순한 갈래는, |m|개의 행과 |n|개의 열을
-저마다 정점으로 삼고 해당 픽셀 값이 충분히 크거나 충분히 작을 때 행과 열을
-잇는 것이다. 간선의 길이는 모두 1이다.
+@* Bipartite graphs. An even simpler class of Mona-Lisa-based graphs
+is obtained by considering the |m| rows and |n| columns to be individual
+vertices, with a row adjacent to a column if the associated pixel value
+is sufficiently large or sufficiently small. All edges have length~1.
 
-함수 |BiLisa(m,n,m0,m1,n0,n1,thresh,c,dir)|은 |Lisa|가 낸 $m\times n$ 디지털화에
-대응하는 이분 그래프를 짓는다. 인자 |m0|·|m1|·|n0|·|n1|은 앞서 설명한 대로
-직사각형 부분 그림을 정한다. 문턱 |thresh|는 0과 65535 사이여야 한다. 행
-|k|·열 |l|의 픽셀 값이 최댓값의 |thresh|$/65535$ 이상이면 정점 |k|와 |l|이
-이웃이다. 다만 |c|가 참이면 규약이 뒤집혀, 픽셀 값이 그보다 {\sl작을\/} 때
-이웃이다. 곧 |c|가 거짓이면 다 빈치 그림의 ``밝은'' 곳에서, 참이면 ``어두운''
-곳에서 이웃이 생긴다. 정점은 |m+n|개이고 간선은 많아야 $m\times n$개다.
+The subroutine call |BiLisa(m,n,m0,m1,n0,n1,thresh,c,dir)| constructs
+the bipartite graph corresponding to the $m\times n$
+digitization produced by |Lisa|, using parameters |(m0,m1,n0,n1)| to
+define a rectangular subpicture as described earlier.
+The threshold parameter |thresh| should be between 0 and~65535.
+If the pixel value in row |k| and column |l| is at least |thresh/65535| of
+its maximum, vertices |k| and~|l| will be adjacent.
+If |c| is true, however, the convention is reversed; vertices are then
+adjacent when the corresponding pixel value is {\sl smaller\/} than
+|thresh/65535|. Thus adjacencies come from ``light'' areas of
+da Vinci's painting when |c| is false and from ``dark'' areas when |c| is true. There
+are |m+n| vertices and up to $m\times n$ edges.
 
-실제 픽셀 값은 $[0,65535]$로 눈금 맞춰 각 호의 유틸리티 필드 |B.I|에 새긴다.
-그래서 |Lisa|를 |d=65535|로 부른다---그러면 이웃 판정이 픽셀 값과 |thresh|를
-곧바로 견주는 일로 끝난다.
+The actual pixel value is recorded in utility field |B.I| of each arc,
+and scaled to be in the range $[0,65535]$.
 
-@<서브루틴@>=
-func BiLisa(m, n, m0, m1, n0, n1, thresh int64, c bool, dir string) (*gbgraph.Graph, error) {
-	mx, err := Lisa(m, n, 65535, m0, m1, n0, n1, 0, 0, dir)
-	if err != nil {
-		return nil, err // |Lisa|가 이미 사정을 알렸다
-	}
-	m, n = mx.M, mx.N
-	m0, m1, n0, n1 = mx.M0, mx.M1, mx.N0, mx.N1
-	@<정점 |m+n|개짜리 이분 그래프를 세운다@>
-	@<알맞은 간선들을 이분 그래프에 넣는다@>
-	return g, nil
+@<Functions@>=
+func BiLisa(m, n int64, // number of rows and columns desired
+	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
+	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
+	thresh int64, // threshold defining adjacency
+	c bool, // should we prefer dark pixels to light pixels?
+	dir string) (*gbgraph.Graph, error) {
+	@<Set up a bipartite graph with |m+n| vertices@>
+	@<Put the appropriate edges into the bigraph@>
+	return newGraph, nil
 }
 
-@ 함수 |Lisa|를 |d=65535|로 불렀으므로 이웃 판정이 간단하다. 행 정점은 |"r0"|,
-|"r1"|, \dots, 열 정점은 |"c0"|, |"c1"|, \dots 로 이름 붙인다.
-
-@<정점 |m+n|개짜리 이분 그래프를 세운다@>=
-g := gbgraph.NewGraph(m + n)
-cflag := byte('0')
+@ @<Set up a bipartite graph...@>=
+pix, err := Lisa(m, n, 65535, m0, m1, n0, n1, 0, 0, dir)
+if err != nil {
+	return nil, err // |Lisa| has explained the problem
+}
+m, n = pix.M, pix.N // adjust for defaults
+newGraph := gbgraph.NewGraph(m + n) // the graph constructed by |BiLisa|
+dark := 0
 if c {
-	cflag = '1'
+	dark = 1
 }
-g.ID = fmt.Sprintf("bi_lisa(%d,%d,%d,%d,%d,%d,%d,%c)",
-	m, n, m0, m1, n0, n1, thresh, cflag)
-g.SetUtilType(7, 'I') // 호의 |B.I| 필드를 켠다
-g.MarkBipartite(m)
-for k := int64(0); k < m; k++ {
-	g.Vertices[k].Name = "r" + strconv.FormatInt(k, 10)
+newGraph.ID = fmt.Sprintf("bi_lisa(%d,%d,%d,%d,%d,%d,%d,%d)",
+	m, n, pix.M0, pix.M1, pix.N0, pix.N1, thresh, dark)
+newGraph.SetUtilType(7, 'I') // enable field |B.I|
+newGraph.MarkBipartite(m)
+for k := range m { // row vertices are called |"r0"|, |"r1"|, etc.
+	newGraph.Vertices[k].Name = fmt.Sprintf("r%d", k)
 }
-for l := int64(0); l < n; l++ {
-	g.Vertices[m+l].Name = "c" + strconv.FormatInt(l, 10)
+for l := range n { // column vertices are called |"c0"|, |"c1"|, etc.
+	newGraph.Vertices[m+l].Name = fmt.Sprintf("c%d", l)
 }
 
-@ @<알맞은 간선들을 이분 그래프에 넣는다@>=
-ap := int64(0)
-for k := int64(0); k < m; k++ {
-	uu := &g.Vertices[k]
-	for l := int64(0); l < n; l++ {
-		v := &g.Vertices[m+l]
-		pix := mx.Pix[ap]
-		adj := pix >= thresh
-		if c {
-			adj = pix < thresh
+@ Since we've called |Lisa| with |d=65535|, the determination of
+adjacency is simple.
+
+@<Put the appropriate edges into the bigraph@>=
+for k := range m {
+	u := &newGraph.Vertices[k]
+	for l := range n {
+		v := &newGraph.Vertices[m+l]
+		if val := pix.Pix[k*n+l]; (val < thresh) == c {
+			newGraph.NewEdge(u, v, 1)
+			u.Arcs.B.I, v.Arcs.B.I = val, val
 		}
-		if adj {
-			g.NewEdge(uu, v, 1)
-			uu.Arcs.B.I = pix // 두 짝 호에 픽셀 값을 새긴다
-			v.Arcs.B.I = pix
-		}
-		ap++
 	}
 }
 
-@* 시험. \.{lisa.dat}이 \.{../data}에 있다고 보고, {\sc GB\_\,SAMPLE}이 내놓는
-\.{sample.correct}와 대조한다. 여기서는 |PlaneLisa|가 |Lisa|의 픽셀 처리 전체를
-end-to-end로 거치므로 가장 든든한 검사다.
+@* Validation. The first test makes sure that |Lisa| agrees with what was said about the
+giant matrix. Every element of that matrix is added individually, without any cleverness.
 
 @(gblisa_test.go@>=
 package gblisa
 
-import "testing"
+import (
+	"slices"
+	"testing"
+	@#
+	"github.com/sjnam/go-sgb/gbgraph"
+)
 
-const dataDir = "../data"
+@<Test helpers@>
+@<Tests@>
 
-@ 호출 |plane_lisa(100,100,50,1,300,1,200,2975050,11900200)|은 정점 2452개·호
-10814개짜리 그래프이고, 그 1294번 정점은 픽셀 값 11, |first_pixel| 2407,
-|last_pixel| 2408이며, 네 호가 각각 정점 ``1295''(12, 2409, 2409),
-``1256''(8, 2308, 2308), ``1293''(10, 2406, 2508), ``1255''(10, 2307, 2307)로
-간다. 정점 이름·유틸리티 필드·호 차례까지 글자 그대로 맞아야 |Lisa|의 픽셀
-처리와 |PlaneLisa|의 영역 이음, 그리고 |NewEdge|의 호 삽입 차례가 모두 \CEE/와
-비트까지 같다는 뜻이다.
-
-@(gblisa_test.go@>=
-func TestPlaneLisa(t *testing.T) {
-	g, err := PlaneLisa(100, 100, 50, 1, 300, 1, 200, 2975050, 11900200, dataDir)
+@ @<Test helpers@>=
+func must[T any](result T, err error) T {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	@<그래프의 크기와 머리글을 확인한다@>
-	@<정점 1294와 그 호들을 확인한다@>
+	return result
 }
 
-@ @<그래프의 크기와 머리글을 확인한다@>=
-if g.ID != "plane_lisa(100,100,50,1,300,1,200,2975050,11900200)" {
-	t.Errorf("ID = %q", g.ID)
-}
-if g.N != 2452 || g.M != 10814 {
-	t.Fatalf("N=%d M=%d, 원함 N=2452 M=10814", g.N, g.M)
-}
-if g.UtilTypes != "ZZZIIIZZIIZZZZ" {
-	t.Errorf("UtilTypes = %q", g.UtilTypes)
-}
-if g.UU.I != 100 || g.VV.I != 100 {
-	t.Errorf("matrix_rows,cols = %d,%d, 원함 100,100", g.UU.I, g.VV.I)
-}
+const dir = "../data"
 
-@ @<정점 1294와 그 호들을 확인한다@>=
-v := &g.Vertices[1294]
-if v.Name != "1294" || v.X.I != 11 || v.Y.I != 2407 || v.Z.I != 2408 {
-	t.Fatalf("정점 1294 = %q[%d][%d][%d], 원함 1294[11][2407][2408]",
-		v.Name, v.X.I, v.Y.I, v.Z.I)
-}
-type arc struct {
-	name             string
-	pix, first, last int64
-}
-var got []arc
-for a := range v.AllArcs() {
-	tip := a.Tip
-	got = append(got, arc{tip.Name, tip.X.I, tip.Y.I, tip.Z.I})
-}
-want := []arc{
-	{"1295", 12, 2409, 2409}, {"1256", 8, 2308, 2308},
-	{"1293", 10, 2406, 2508}, {"1255", 10, 2307, 2307},
-}
-@<|got|과 |want|를 견준다@>
-
-@ @<|got|과 |want|를 견준다@>=
-if len(got) != len(want) {
-	t.Fatalf("정점 1294의 호 %d개, 원함 %d개", len(got), len(want))
-}
-for i, a := range want {
-	if got[i] != a {
-		t.Errorf("호 %d = %v, 원함 %v", i, got[i], a)
-	}
-}
-
-@ 함수 |BiLisa|는 \.{sample.correct}에 없으므로, 짜임새만 확인한다. 미소 영역의
-$16\times32$ 그림에서 밝은 픽셀로 이분 그래프를 지으면 정점이 $16+32=48$개이고,
-첫 부분 크기 |N1|이 16이며, 켜 둔 |B.I|에는 문턱 이상의 값이 담겨야 한다.
-
-@(gblisa_test.go@>=
-func TestBiLisa(t *testing.T) {
-	g, err := BiLisa(0, 0, 94, 110, 97, 129, 30000, false, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 48 || g.N1() != 16 {
-		t.Fatalf("N=%d N1=%d, 원함 N=48 N1=16", g.N, g.N1())
-	}
-	@<모든 호의 |B.I|가 문턱 이상인지 본다@>
-}
-
-@ @<모든 호의 |B.I|가 문턱 이상인지 본다@>=
-for k := int64(0); k < g.N; k++ {
-	for a := range g.Vertices[k].AllArcs() {
-		if a.B.I < 30000 {
-			t.Fatalf("호의 B.I = %d, 문턱 30000 미만", a.B.I)
-		}
-	}
-}
-
-@ 들어가며의 보기들을 그대로 돌려 본다. 기본값만 준 |Lisa|는 $360\times250$
-행렬을 값 범위 $[0,255]$로 내며, 그 식별 문자열의 |d1|은
-$255\times360\times250=22950000$이라야 한다. 백만 픽셀짜리 보기는 원래 자료를
-$4\times4$로 복제한 것이므로 왼쪽 위 $4\times4$ 값이 모두 같아야 한다.
-
-@(gblisa_test.go@>=
-func TestDocumentedExamples(t *testing.T) {
-	full, err := Lisa(0, 0, 0, 0, 0, 0, 0, 0, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if full.M != 360 || full.N != 250 || full.D != 255 {
-		t.Fatalf("기본값 = %dx%d D=%d, 원함 360x250 D=255",
-			full.M, full.N, full.D)
-	}
-	if full.ID != "lisa(360,250,255,0,360,0,250,0,22950000)" {
-		t.Errorf("ID = %q", full.ID)
-	}
-	@<픽셀 값이 $[0,255]$ 안에 있는지 본다@>
-	@<$4\times4$ 복제를 확인한다@>
-}
-
-@ @<픽셀 값이 $[0,255]$ 안에 있는지 본다@>=
-for i, v := range full.Pix {
-	if v < 0 || v > 255 {
-		t.Fatalf("픽셀 %d = %d, 범위 밖", i, v)
-	}
-}
-
-@ @<$4\times4$ 복제를 확인한다@>=
-big, err := Lisa(1000, 1000, 255, 0, 250, 0, 250, 0, 0, dataDir)
-if err != nil {
-	t.Fatal(err)
-}
-if big.M != 1000 || big.N != 1000 {
-	t.Fatalf("%dx%d, 원함 1000x1000", big.M, big.N)
-}
-for k := int64(0); k < 4; k++ {
-	for l := int64(0); l < 4; l++ {
-		if big.Pix[k*1000+l] != big.Pix[0] {
-			t.Fatalf("왼쪽 위 4x4가 균일하지 않다: [%d,%d]", k, l)
-		}
-	}
-}
-
-@ 이름난 두 부분의 크기를 확인한다. 변수 |Smile|은 원본 주석대로 $16\times32$이고,
-|Eyes|는 원본이 $20\times50$이라 적었으나 실제로는 $19\times49$다---구간이
-오른쪽이 열려 있기 때문이다(들어가며의 단서를 보라).
-
-@(gblisa_test.go@>=
-func TestNamedRegions(t *testing.T) {
-	for _, c := range []struct {
-		name       string
-		r          Region
-		rows, cols int64
-	}{
-		{"Smile", Smile, 16, 32},
-		{"Eyes", Eyes, 19, 49},
+@ @<Tests@>=
+func TestGiantMatrix(t *testing.T) {
+	full := must(Lisa(0, 0, 0, 0, 0, 0, 0, 0, 0, dir)).Pix
+	for _, s := range [][9]int64{
+		{3, 3, 1000, 100, 103, 100, 103, 0, 0},
+		{3, 3, 1000, 100, 104, 100, 102, 100, 1200},
+		{7, 11, 255, 0, 5, 246, 250, 1, 0},
+		{5, 3, 99, 340, 360, 0, 17, 10000, 20000},
+		{1, 1, 22950000, 0, 0, 0, 0, 0, 0},
 	} {
-		mx, err := Lisa(0, 0, 0, c.r.M0, c.r.M1, c.r.N0, c.r.N1, 0, 0, dataDir)
-		if err != nil {
-			t.Fatal(err)
+		a := must(Lisa(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], dir))
+		m, n, d, m0, n0, capM, capN := a.M, a.N, a.D, a.M0, a.N0, a.M1-a.M0, a.N1-a.N0
+		sum := make([]int64, m*n)
+		for kappa := range m * capM {
+			for lambda := range n * capN {
+				sum[kappa/capM*n+lambda/capN] += full[(m0+kappa/m)*maxN+n0+lambda/n]
+			}
 		}
-		if mx.M != c.rows || mx.N != c.cols {
-			t.Errorf("%s = %dx%d, 원함 %dx%d",
-				c.name, mx.M, mx.N, c.rows, c.cols)
+		@<Scale |sum| and compare it to |a.Pix|@>
+	}
+}
+
+@ @<Scale |sum| and compare it to |a.Pix|@>=
+d0, d1 := s[7], s[8]
+if d1 == 0 {
+	d1 = 255 * capM * capN
+}
+for i, x := range sum {
+	sum[i] = max(0, min(d, d*(x-d0)/(d1-d0)))
+}
+if !slices.Equal(sum, a.Pix) {
+	t.Errorf("%s is %v, not %v", a.ID, a.Pix, sum)
+}
+
+@ The next test tries the examples that were mentioned in the introduction.
+
+@<Tests@>=
+func TestExamples(t *testing.T) {
+	full := must(Lisa(0, 0, 0, 0, 0, 0, 0, 0, 0, dir))
+	if full.ID != "lisa(360,250,255,0,360,0,250,0,22950000)" {
+		t.Errorf("the default matrix is %s", full.ID)
+	}
+	if slices.Min(full.Pix) < 0 || slices.Max(full.Pix) > 255 {
+		t.Error("the original data isn't between 0 and 255")
+	}
+	tenths := must(Lisa(36, 25, 25500, 0, 0, 0, 0, 0, 0, dir))
+	million := must(Lisa(1000, 1000, 255, 0, 250, 0, 250, 0, 0, dir))
+	binary := must(Lisa(0, 0, 1, 0, 0, 0, 0, 0, 100*360*250, dir))
+	sum := make([]int64, 36*25)
+	for i, x := range full.Pix {
+		k, l := i/250, i%250
+		sum[k/10*25+l/10] += x
+		if (x >= 100) != (binary.Pix[i] == 1) {
+			t.Errorf("pixel [%d,%d] is %d, but its bit is %d", k, l, x, binary.Pix[i])
 		}
-		if mx.M != c.r.M1-c.r.M0 || mx.N != c.r.N1-c.r.N0 {
-			t.Errorf("%s가 반열린 구간 약속과 어긋난다", c.name)
+		@<Check the $4\times4$ subarray that corresponds to |x|@>
+	}
+	if !slices.Equal(sum, tenths.Pix) {
+		t.Error("the sums of 10 by 10 subsquares are wrong")
+	}
+}
+
+@ @<Check the $4\times4$ subarray that corresponds to |x|@>=
+for j := range 16 {
+	if k < 250 && million.Pix[(4*k+j/4)*1000+4*l+j%4] != x {
+		t.Errorf("pixel [%d,%d] isn't replicated", k, l)
+	}
+}
+
+@ @<Tests@>=
+func TestRegions(t *testing.T) {
+	for _, r := range []struct {
+		Region
+		m, n int64
+	}{{Smile, 16, 32}, {Eyes, 19, 49}} {
+		a := must(Lisa(0, 0, 0, r.M0, r.M1, r.N0, r.N1, 0, 0, dir))
+		if a.M != r.m || a.N != r.n {
+			t.Errorf("%s isn't %d by %d", a.ID, r.m, r.n)
 		}
 	}
 }
 
-@* 찾아보기.
+func TestBadSpecs(t *testing.T) {
+	for _, s := range [][7]int64{
+		{100, 100, 0, 0, 0, 0, 1}, {360, 400, 0, 0, 0, 0, 1}, {-1, 0, 0, 0, 0, 0, 1},
+		{0, 0, 250, 0, 0, 0, 2}, {0, 0, 9, 8, 0, 0, 2},
+		{0, 0, 0, 0, 22950000, 0, 3}, {0, 0, 0, 0, 5, 5, 3},
+		{0, 0, 0, 0, 0, 1 << 31, 4},
+	} {
+		_, err := Lisa(0, 0, 0, s[0], s[1], s[2], s[3], s[4], s[5], dir)
+		if err != gbgraph.BadSpecs+gbgraph.PanicCode(s[6]) {
+			t.Errorf("%v gives %v", s, err)
+		}
+	}
+}
+
+@ We can check |PlaneLisa| by finding the regions in a more obvious way: Start
+with all pixels in different regions, and let the number of a region spread to neighboring pixels
+of the same value until nothing changes. Then every pair of neighboring pixels
+in different regions should lead to an edge, and there should be no other edges.
+
+@<Tests@>=
+func TestRegionGraph(t *testing.T) {
+	for d := int64(1); d <= 20; d++ {
+		a := must(Lisa(40, 50, d, 0, 0, 0, 0, 0, 0, dir)).Pix
+		g := must(PlaneLisa(40, 50, d, 0, 0, 0, 0, 0, 0, dir))
+		@<Compute the smallest pixel number in the region of each pixel@>
+		edges := make(map[[2]int64]bool)
+		neighbors(func(i, j int) {
+			if p, q := least[i], least[j]; p != q {
+				edges[[2]int64{p, q}], edges[[2]int64{q, p}] = true, true
+			}
+		})
+		@<Check the vertices and arcs of |g|@>
+	}
+}
+
+func neighbors(visit func(i, j int)) { // all neighboring pixels of a $40\times50$ matrix
+	for i := range 2000 {
+		if i%50 > 0 {
+			visit(i-1, i)
+		}
+		if i >= 50 {
+			visit(i-50, i)
+		}
+	}
+}
+
+@ @<Compute the smallest pixel number in the region of each pixel@>=
+least := make([]int64, 2000)
+for i := range least {
+	least[i] = int64(i)
+}
+for changed := true; changed; {
+	changed = false
+	neighbors(func(i, j int) {
+		if a[i] == a[j] && least[i] != least[j] {
+			least[i] = min(least[i], least[j])
+			least[j] = least[i]
+			changed = true
+		}
+	})
+}
+
+@ @<Check the vertices and arcs of |g|@>=
+last := make(map[int64]int64)
+for i, p := range least {
+	last[p] = int64(i)
+}
+if g.N != int64(len(last)) || g.M != int64(len(edges)) {
+	t.Errorf("%s has %d vertices and %d arcs, not %d and %d",
+		g.ID, g.N, g.M, len(last), len(edges))
+}
+for v := range g.AllVertices() {
+	p := v.Y.I
+	if least[p] != p || last[p] != v.Z.I || a[p] != v.X.I {
+		t.Errorf("region %s of %s is [%d,%d], with value %d", v.Name, g.ID, p, v.Z.I, v.X.I)
+	}
+	for e := range v.AllArcs() {
+		if !edges[[2]int64{p, e.Tip.Y.I}] {
+			t.Errorf("%s: regions %s and %s don't touch", g.ID, v.Name, e.Tip.Name)
+		}
+	}
+}
+
+@ The graph |PlaneLisa(100,100,50,1,300,1,200,50*299*199,200*299*199,dir)| is tested
+also by {\sc TEST\_\,SAMPLE}. Here are the facts about vertex~1294 that are
+recorded in the file \.{sample.correct} of the original distribution.
+
+@<Tests@>=
+func TestVertex1294(t *testing.T) {
+	g := must(PlaneLisa(100, 100, 50, 1, 300, 1, 200, 50*299*199, 200*299*199, dir))
+	if g.ID != "plane_lisa(100,100,50,1,300,1,200,2975050,11900200)" ||
+		g.N != 2452 || g.M != 10814 || g.UU.I != 100 || g.VV.I != 100 {
+		t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
+	}
+	facts := func(v *gbgraph.Vertex) [3]int64 { return [3]int64{v.X.I, v.Y.I, v.Z.I} }
+	v := &g.Vertices[1294]
+	if v.Name != "1294" || facts(v) != [3]int64{11, 2407, 2408} {
+		t.Errorf("vertex 1294 is %s: %v", v.Name, facts(v))
+	}
+	var tips [][3]int64
+	for a := range v.AllArcs() {
+		tips = append(tips, facts(a.Tip))
+	}
+	if !slices.Equal(tips, [][3]int64{{12, 2409, 2409}, {8, 2308, 2308},
+		{10, 2406, 2508}, {10, 2307, 2307}}) {
+		t.Errorf("vertex 1294 is adjacent to %v", tips)
+	}
+}
+
+@ @<Tests@>=
+func TestBiLisa(t *testing.T) {
+	a := must(Lisa(0, 0, 65535, Smile.M0, Smile.M1, Smile.N0, Smile.N1, 0, 0, dir)).Pix
+	for _, dark := range []bool{false, true} {
+		g := must(BiLisa(0, 0, Smile.M0, Smile.M1, Smile.N0, Smile.N1, 30000, dark, dir))
+		if g.N != 48 || g.N1() != 16 {
+			t.Errorf("%s has %d+%d vertices", g.ID, g.N1(), g.N-g.N1())
+		}
+		count := int64(0)
+		for _, x := range a {
+			if (x < 30000) == dark {
+				count++
+			}
+		}
+		if g.M != 2*count {
+			t.Errorf("%s has %d arcs, not %d", g.ID, g.M, 2*count)
+		}
+		@<Check the pixel values in the arcs of |g|@>
+	}
+}
+
+@ @<Check the pixel values in the arcs of |g|@>=
+for v := range g.AllVertices() {
+	for e := range v.AllArcs() {
+		k, l := min(g.Index(v), g.Index(e.Tip)), max(g.Index(v), g.Index(e.Tip))-16
+		if x := a[k*32+l]; e.B.I != x || (x < 30000) != dark {
+			t.Errorf("%s: %s--%s has value %d, not %d", g.ID, v.Name, e.Tip.Name, e.B.I, x)
+		}
+	}
+}
+
+@* Index. As usual, we close with an index that
+shows where the identifiers of \\{gblisa} are defined and used.

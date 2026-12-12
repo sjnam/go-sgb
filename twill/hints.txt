@@ -192,8 +192,8 @@ cat_no § =U.I
 gb_string "gb_io.w" =String
 
 == gblisa
+a § :[]int64
 area "gb_lisa.w" -
-bi_lisa "gb_lisa.w" =BiLisa
 eyes "gb_lisa.w" =Eyes
 first_pixel § =Y.I
 icode - aux:gbio
@@ -204,11 +204,10 @@ long "C" =int64
 matrix_cols § =VV.I
 matrix_rows § =UU.I
 na_over_b "gb_lisa.w" -
+pix § :*Matrix
 pixel_value § =X.I
-plane_lisa "gb_lisa.w" =PlaneLisa
 smile "gb_lisa.w" =Smile
 sscanf "C" =fmt.Sscanf
-unsigned "C" -
 
 == gbecon
 Next - aux:gbgraph
@@ -335,25 +334,13 @@ rank § =Z.I
 untagged § =X.A
 
 == assign_lisa
-INF "assign_lisa.w" -
-aa "assign_lisa.w" =mtx[k*n+l]
 breakthru "assign_lisa.w" -
 c § -
-col_inc "assign_lisa.w" =colInc
-col_mate "assign_lisa.w" =colMate
 done "assign_lisa.w" -
 eyes "gb_lisa.w" =Eyes
-long "C" =int64
-o "assign_lisa.w" =mems++
-oo "assign_lisa.w" =mems+=2
-ooo "assign_lisa.w" =mems+=3
-parent_row "assign_lisa.w" =parentRow
-register "C" -
-row_dec "assign_lisa.w" =rowDec
-row_mate "assign_lisa.w" =rowMate
-slack_row "assign_lisa.w" =slackRow
-smile "gb_lisa.w" =Smile
-unchosen_row "assign_lisa.w" =unchosenRow
+o "assign_lisa.w" -
+oo "assign_lisa.w" -
+ooo "assign_lisa.w" -
 
 == econ_order
 flow "gb_econ.w" =A.I

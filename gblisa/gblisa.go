@@ -1,4 +1,4 @@
-//line gblisa.gw:103
+//line gblisa.gw:154
 package gblisa
 
 import (
@@ -6,353 +6,329 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbio"
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
 )
 
+//line gblisa.gw:55
 const (
-	maxM = 360 // 입력 자료의 전체 행 수
-	maxN = 250 // 입력 자료의 전체 열 수
-	maxD = 255 // 입력 자료의 최대 픽셀 값
+	maxM = 360 // the total number of rows of input data
+	maxN = 250 // the total number of columns of input data
+	maxD = 255 // maximum pixel value in the input data
 )
 
-// |Region|은 그림에서 이름난 부분을 가리키는 입력 구간이다.
-// 구간은 $[M0,M1)$행, $[N0,N1)$열로 오른쪽이 열려 있다.
-//
-//line gblisa.gw:87
-//line gblisa.gw:88
-//line gblisa.gw:89
-type Region struct{ M0, M1, N0, N1 int64 }
-
-var (
-	Smile = Region{94, 110, 97, 129} // $16\times32$짜리 미소
-	Eyes  = Region{61, 80, 91, 140}  // $19\times49$짜리 두 눈
-)
-
-//line gblisa.gw:128
-type Matrix struct {
-	M, N           int64   // 기본값 적용 뒤의 행·열 수
-	D              int64   // 기본값 적용 뒤의 최대 픽셀 값
-	M0, M1, N0, N1 int64   // 실제 쓰인 입력 구간
-	Pix            []int64 // 길이 |M*N|의 픽셀 행렬
-	ID             string  // \.{"lisa(...)"} 꼴의 식별 문자열
+//line gblisa.gw:117
+type Region struct { // rows $[|M0|\,.\,.\,|M1|)$ and columns $[|N0|\,.\,.\,|N1|)$
+	M0, M1, N0, N1 int64
 }
 
-//line gblisa.gw:162
-func Lisa(m, n, d, m0, m1, n0, n1, d0, d1 int64, dir string) (*Matrix, error) {
+var (
+	Smile = Region{94, 110, 97, 129} // $16\times32$
+	Eyes  = Region{61, 80, 91, 140}  // $19\times49$
+)
 
-//line gblisa.gw:174
-	if m1 == 0 || m1 > maxM {
+//line gblisa.gw:136
+type Matrix struct {
+	M, N   int64   // the number of rows and columns
+	D      int64   // the maximum pixel value
+	M0, M1 int64   // the input came from rows $[|M0|\,.\,.\,|M1|)$
+	N0, N1 int64   // and from columns $[|N0|\,.\,.\,|N1|)$
+	Pix    []int64 // the |M*N| pixel values, row by row
+	ID     string  // for example, |"lisa(360,250,255,0,360,0,250,0,22950000)"|
+}
+
+//line gblisa.gw:167
+func Lisa(m, n int64, // number of rows and columns desired
+	d int64, // maximum pixel value desired
+	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
+	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
+	d0, d1 int64, // lower and upper threshold of raw pixel scores
+	dir string) (*Matrix, error) {
+
+//line gblisa.gw:184
+	if m1 <= 0 || m1 > maxM {
 		m1 = maxM
 	}
-	if m1 <= m0 {
-		return nil, gbgraph.BadSpecs + 1 // |m0|는 |m1|보다 작아야 한다
+	if m0 < 0 || m1 <= m0 {
+		return nil, gbgraph.BadSpecs + 1 // |m0| must be less than |m1|
 	}
-	if n1 == 0 || n1 > maxN {
+	if n1 <= 0 || n1 > maxN {
 		n1 = maxN
 	}
-	if n1 <= n0 {
-		return nil, gbgraph.BadSpecs + 2 // |n0|는 |n1|보다 작아야 한다
+	if n0 < 0 || n1 <= n0 {
+		return nil, gbgraph.BadSpecs + 2 // |n0| must be less than |n1|
 	}
-	capM, capN := m1-m0, n1-n0
-	if m == 0 {
+	capM, capN := m1-m0, n1-n0 // the dimensions of the input
+	if m <= 0 {
 		m = capM
 	}
-	if n == 0 {
+	if n <= 0 {
 		n = capN
 	}
-	if d == 0 {
+	if d <= 0 {
 		d = maxD
 	}
 	if d1 == 0 {
 		d1 = maxD * capM * capN
 	}
-	if d1 <= d0 {
-		return nil, gbgraph.BadSpecs + 3 // |d0|는 |d1|보다 작아야 한다
+	if d0 < 0 || d1 <= d0 {
+		return nil, gbgraph.BadSpecs + 3 // |d0| must be less than |d1|
 	}
 	if d1 >= 0x80000000 {
-		return nil, gbgraph.BadSpecs + 4 // |d1|은 $2^{31}$보다 작아야 한다
+		return nil, gbgraph.BadSpecs + 4 // |d1| must be less than $2^{31}$
 	}
-	capD := d1 - d0
-	id := fmt.Sprintf("lisa(%d,%d,%d,%d,%d,%d,%d,%d,%d)",
-		m, n, d, m0, m1, n0, n1, d0, d1)
+	capD := d1 - d0 // scale factor
+	id := fmt.Sprintf("lisa(%d,%d,%d,%d,%d,%d,%d,%d,%d)", m, n, d, m0, m1, n0, n1, d0, d1)
 
-//line gblisa.gw:164
-	matx := make([]int64, m*n)
+//line gblisa.gw:174
+	matx := make([]int64, m*n) // the matrix constructed by |Lisa|
 
-//line gblisa.gw:214
+//line gblisa.gw:338
 	df, err := gbio.Open(filepath.Join(dir, "lisa.dat"))
 	if err != nil {
-		return nil, gbgraph.EarlyDataFault // 파일을 열 수 없다
+		return nil, gbgraph.EarlyDataFault // couldn't open the file
 	}
-	for i := int64(0); i < m0; i++ {
-		for j := 0; j < 5; j++ {
-			df.NextLine() // 입력 한 행을 건너뛴다
-		}
+	defer df.RawClose() // this has no effect if we succeed
+	for range 5 * m0 {
+		df.NextLine() // ignore one fifth of a row of data
 	}
-	inRow := make([]int64, maxN)
 
-//line gblisa.gw:245
-	kappa, kap := int64(0), int64(0)
-	for k := int64(0); k < m; k++ {
-		base := k * n
-		for l := int64(0); l < n; l++ {
-			matx[base+l] = 0 // 합의 벡터를 지운다
-		}
-		nextKap := kap + capM
-		for {
+//line gblisa.gw:277
+	var (
+		inRow   [maxN]int64 // a row of input
+		kappa   int64       // bottom boundary in giant for the input pixels in |inRow|
+		kap     int64       // the first giant row not yet used
+		nextKap int64       // bottom boundary in giant for the output pixel in row~|k|
+	)
+	for k := range m {
+		out := matx[k*n : (k+1)*n] // the vector of sums, initially zero
+		for nextKap += capM; kap < nextKap; {
 			if kap >= kappa {
 
-//line gblisa.gw:325
-				j := int64(15)
-				p := int64(0)
-				var dd int64
-				for {
-					dd = df.Digit(85)
+//line gblisa.gw:356
+				for p := 0; ; p += 4 {
+					dd := df.Digit(85)
 					dd = dd*85 + df.Digit(85)
 					dd = dd*85 + df.Digit(85)
 					if p == maxN-2 {
+						inRow[p], inRow[p+1] = dd>>8, dd&0xff
 						break
 					}
 					dd = dd*85 + df.Digit(85)
 					dd = dd*85 + df.Digit(85)
-					inRow[p+3] = dd & 0xff
-					dd = (dd >> 8) & 0xffffff
-					inRow[p+2] = dd & 0xff
-					dd >>= 8
-					inRow[p+1] = dd & 0xff
-					inRow[p] = dd >> 8
-					if j--; j == 0 {
+					inRow[p], inRow[p+1] = dd>>24&0xff, dd>>16&0xff
+					inRow[p+2], inRow[p+3] = dd>>8&0xff, dd&0xff
+					if p%60 == 56 {
 						df.NextLine()
-						j = 15
 					}
-					p += 4
 				}
-				inRow[p+1] = dd & 0xff
-				inRow[p] = dd >> 8
 				df.NextLine()
 
-//line gblisa.gw:255
+//line gblisa.gw:288
 				kappa += m
 			}
-			nk := kappa
-			if nextKap < nk {
-				nk = nextKap
-			}
-			fac := nk - kap
+			nk := min(kappa, nextKap) // giant row where something new might happen
+			f := nk - kap             // factor by which current input sums should be replicated
 
-//line gblisa.gw:276
-			lambda := n
-			curPix := n0
-			lam := int64(0)
-			for l := int64(0); l < n; l++ {
+//line gblisa.gw:251
+			var (
+				curPix  = n0  // current position within |inRow|
+				lambda  = n   // right boundary in giant for the input pixel in |inRow[curPix]|
+				lam     int64 // the first giant column not yet used in the current row
+				nextLam int64 // right boundary in giant for the output pixel in column~|l|
+			)
+			for l := range out {
 				sum := int64(0)
-				nextLam := lam + capN
-				for {
+				for nextLam += capN; lam < nextLam; {
 					if lam >= lambda {
 						curPix++
 						lambda += n
 					}
-					nl := lambda
-					if nextLam < nl {
-						nl = nextLam
-					}
+					nl := min(lambda, nextLam) // giant column where something new might happen
 					sum += (nl - lam) * inRow[curPix]
 					lam = nl
-					if lam >= nextLam {
-						break
-					}
 				}
-				matx[base+l] += fac * sum
+				out[l] += f * sum
 			}
 
-//line gblisa.gw:263
+//line gblisa.gw:293
 			kap = nk
-			if kap >= nextKap {
-				break
-			}
 		}
 
-//line gblisa.gw:304
-		for l := int64(0); l < n; l++ {
-			switch s := matx[base+l]; {
-			case s <= d0:
-				matx[base+l] = 0
-			case s >= d1:
-				matx[base+l] = d
+//line gblisa.gw:318
+		for l, sum := range out {
+			switch {
+			case sum <= d0:
+				out[l] = 0
+			case sum >= d1:
+				out[l] = d
 			default:
-				matx[base+l] = d * (s - d0) / capD
+				out[l] = d * (sum - d0) / capD
 			}
 		}
 
-//line gblisa.gw:269
+//line gblisa.gw:296
 	}
 
-//line gblisa.gw:225
-	for i := m1; i < maxM; i++ {
-		for j := 0; j < 5; j++ {
-			df.NextLine() // 입력 한 행을 건너뛴다
-		}
+//line gblisa.gw:348
+	for range 5 * (maxM - m1) {
+		df.NextLine() // ignore one fifth of a row of data
 	}
 	if df.Close() != nil {
-		return nil, gbgraph.LateDataFault // 검사합 따위의 오류
+		return nil, gbgraph.LateDataFault // checksum or other failure in data file
 	}
 
-//line gblisa.gw:166
-	return &Matrix{M: m, N: n, D: d, M0: m0, M1: m1, N0: n0, N1: n1,
-		Pix: matx, ID: id}, nil
+//line gblisa.gw:176
+	return &Matrix{m, n, d, m0, m1, n0, n1, matx, id}, nil
 }
 
-//line gblisa.gw:391
-func PlaneLisa(m, n, d, m0, m1, n0, n1, d0, d1 int64, dir string) (*gbgraph.Graph, error) {
-	mx, err := Lisa(m, n, d, m0, m1, n0, n1, d0, d1, dir)
+//line gblisa.gw:421
+func PlaneLisa(m, n int64, // number of rows and columns desired
+	d int64, // maximum value desired
+	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
+	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
+	d0, d1 int64, // lower and upper threshold of raw pixel scores
+	dir string) (*gbgraph.Graph, error) {
+
+//line gblisa.gw:464
+	pix, err := Lisa(m, n, d, m0, m1, n0, n1, d0, d1, dir)
 	if err != nil {
-		return nil, err // |Lisa|가 이미 사정을 알렸다
+		return nil, err // |Lisa| has explained the problem
 	}
-	a := mx.Pix
-	m, n = mx.M, mx.N
+	a := pix.Pix          // the matrix constructed by |Lisa|
+	m, n = pix.M, pix.N   // adjust for defaults
+	f := make([]int64, n) // |f[j]| is the column of an equivalent element
+	regs := int64(0)      // number of vertices generated so far
 
-//line gblisa.gw:433
-	f := make([]int64, n)
-	regs := int64(0)
-	apos := n*(m+1) - 1
-	for k := m; k >= 0; k-- {
-		for l := n - 1; l >= 0; l-- {
-
-//line gblisa.gw:452
+//line gblisa.gw:483
+	for k, apos := m, n*(m+1)-1; k >= 0; k-- {
+		for l := n - 1; l >= 0; l, apos = l-1, apos-1 {
 			if k < m {
-				switch {
-				case k > 0 && a[apos-n] == a[apos]:
+
+//line gblisa.gw:496
+				if k > 0 && a[apos-n] == a[apos] {
 					j := l
 					for f[j] != j {
-						j = f[j] // 이 영역의 첫 원소를 찾는다
+						j = f[j] // find the first element
 					}
-					f[j] = l // 새 첫 원소에 잇는다
+					f[j] = l // link it to the new first element
 					a[apos] = l
-				case f[l] == l:
+				} else if f[l] == l {
 					a[apos] = -1 - a[apos]
-					regs++ // 새 영역을 찾았다
-				default:
+					regs++ // new region found
+				} else {
 					a[apos] = f[l]
 				}
-			}
 
-//line gblisa.gw:439
+//line gblisa.gw:487
+			}
 			if k > 0 && l < n-1 && a[apos-n] == a[apos-n+1] {
 				f[l+1] = l
 			}
 			f[l] = l
-			apos--
 		}
 	}
 
-//line gblisa.gw:399
+//line gblisa.gw:428
 
-//line gblisa.gw:470
-	g := gbgraph.NewGraph(regs)
-	g.ID = "plane_" + mx.ID
-	g.UtilTypes = "ZZZIIIZZIIZZZZ"
-	g.UU.I = m // |matrix_rows|
-	g.VV.I = n // |matrix_cols|
+//line gblisa.gw:511
+	newGraph := gbgraph.NewGraph(regs) // the graph constructed by |PlaneLisa|
+	newGraph.ID = "plane_" + pix.ID
+	newGraph.UtilTypes = "ZZZIIIZZIIZZZZ"
+	newGraph.UU.I = m // |matrix_rows|
+	newGraph.VV.I = n // |matrix_cols|
 
-//line gblisa.gw:400
+//line gblisa.gw:429
 
-//line gblisa.gw:483
+//line gblisa.gw:528
 	regs = 0
-	u := make([]*gbgraph.Vertex, n)
-	ap, aloc := int64(0), int64(0)
-	for k := int64(0); k < m; k++ {
-		for l := int64(0); l < n; l++ {
-			w := u[l] // 자리 |[k-1,l]|의 정점
-			var v *gbgraph.Vertex
+	u := make([]*gbgraph.Vertex, n) // table of vertices for previous |n| pixels
+	for k, aloc := int64(0), int64(0); k < m; k++ {
+		for l := int64(0); l < n; l, aloc = l+1, aloc+1 { // |aloc=k*n+l|
+			w := u[l]             // vertex corresponding to position $[k-1,l]$
+			var v *gbgraph.Vertex // vertex corresponding to position $[k,l]$
+			if a[aloc] < 0 {
 
-//line gblisa.gw:508
-			if a[ap] < 0 {
-				v = &g.Vertices[regs]
+//line gblisa.gw:551
+				v = &newGraph.Vertices[regs]
 				v.Name = strconv.FormatInt(regs, 10)
-				v.X.I = -a[ap] - 1 // |pixel_value|
-				v.Y.I = aloc       // |first_pixel|
+				v.X.I = -a[aloc] - 1 // |pixel_value|
+				v.Y.I = aloc         // |first_pixel|
 				regs++
-			} else {
-				v = u[a[ap]]
-			}
 
-//line gblisa.gw:491
+//line gblisa.gw:536
+			} else {
+				v = u[a[aloc]]
+			}
 			u[l] = v
 			v.Z.I = aloc // |last_pixel|
 			if k > 0 && v != w {
-				adjac(g, v, w)
+				adjac(newGraph, v, w)
 			}
 			if l > 0 && v != u[l-1] {
-				adjac(g, v, u[l-1])
+				adjac(newGraph, v, u[l-1])
 			}
-			ap++
-			aloc++
 		}
 	}
 
-//line gblisa.gw:401
-	return g, nil
+//line gblisa.gw:430
+	return newGraph, nil
 }
 
-//line gblisa.gw:524
+//line gblisa.gw:561
 func adjac(g *gbgraph.Graph, u, v *gbgraph.Vertex) {
 	for a := range u.AllArcs() {
 		if a.Tip == v {
-			return // 이미 이웃이다
+			return
 		}
 	}
 	g.NewEdge(u, v, 1)
 }
 
-//line gblisa.gw:551
-func BiLisa(m, n, m0, m1, n0, n1, thresh int64, c bool, dir string) (*gbgraph.Graph, error) {
-	mx, err := Lisa(m, n, 65535, m0, m1, n0, n1, 0, 0, dir)
+//line gblisa.gw:592
+func BiLisa(m, n int64, // number of rows and columns desired
+	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
+	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
+	thresh int64, // threshold defining adjacency
+	c bool, // should we prefer dark pixels to light pixels?
+	dir string) (*gbgraph.Graph, error) {
+
+//line gblisa.gw:604
+	pix, err := Lisa(m, n, 65535, m0, m1, n0, n1, 0, 0, dir)
 	if err != nil {
-		return nil, err // |Lisa|가 이미 사정을 알렸다
+		return nil, err // |Lisa| has explained the problem
 	}
-	m, n = mx.M, mx.N
-	m0, m1, n0, n1 = mx.M0, mx.M1, mx.N0, mx.N1
-
-//line gblisa.gw:567
-	g := gbgraph.NewGraph(m + n)
-	cflag := byte('0')
+	m, n = pix.M, pix.N                 // adjust for defaults
+	newGraph := gbgraph.NewGraph(m + n) // the graph constructed by |BiLisa|
+	dark := 0
 	if c {
-		cflag = '1'
+		dark = 1
 	}
-	g.ID = fmt.Sprintf("bi_lisa(%d,%d,%d,%d,%d,%d,%d,%c)",
-		m, n, m0, m1, n0, n1, thresh, cflag)
-	g.SetUtilType(7, 'I') // 호의 |B.I| 필드를 켠다
-	g.MarkBipartite(m)
-	for k := int64(0); k < m; k++ {
-		g.Vertices[k].Name = "r" + strconv.FormatInt(k, 10)
+	newGraph.ID = fmt.Sprintf("bi_lisa(%d,%d,%d,%d,%d,%d,%d,%d)",
+		m, n, pix.M0, pix.M1, pix.N0, pix.N1, thresh, dark)
+	newGraph.SetUtilType(7, 'I') // enable field |B.I|
+	newGraph.MarkBipartite(m)
+	for k := range m { // row vertices are called |"r0"|, |"r1"|, etc.
+		newGraph.Vertices[k].Name = fmt.Sprintf("r%d", k)
 	}
-	for l := int64(0); l < n; l++ {
-		g.Vertices[m+l].Name = "c" + strconv.FormatInt(l, 10)
+	for l := range n { // column vertices are called |"c0"|, |"c1"|, etc.
+		newGraph.Vertices[m+l].Name = fmt.Sprintf("c%d", l)
 	}
 
-//line gblisa.gw:559
+//line gblisa.gw:599
 
-//line gblisa.gw:584
-	ap := int64(0)
-	for k := int64(0); k < m; k++ {
-		uu := &g.Vertices[k]
-		for l := int64(0); l < n; l++ {
-			v := &g.Vertices[m+l]
-			pix := mx.Pix[ap]
-			adj := pix >= thresh
-			if c {
-				adj = pix < thresh
+//line gblisa.gw:629
+	for k := range m {
+		u := &newGraph.Vertices[k]
+		for l := range n {
+			v := &newGraph.Vertices[m+l]
+			if val := pix.Pix[k*n+l]; (val < thresh) == c {
+				newGraph.NewEdge(u, v, 1)
+				u.Arcs.B.I, v.Arcs.B.I = val, val
 			}
-			if adj {
-				g.NewEdge(uu, v, 1)
-				uu.Arcs.B.I = pix // 두 짝 호에 픽셀 값을 새긴다
-				v.Arcs.B.I = pix
-			}
-			ap++
 		}
 	}
 
-//line gblisa.gw:560
-	return g, nil
+//line gblisa.gw:600
+	return newGraph, nil
 }
