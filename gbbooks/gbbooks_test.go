@@ -1,4 +1,4 @@
-//line gbbooks.gw:641
+//line gbbooks.gw:575
 package gbbooks
 
 import (
@@ -8,169 +8,137 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-const dataDir = "../data"
+//line gbbooks.gw:588
+const dir = "../data"
 
-//line gbbooks.gw:661
-func TestAnnaFull(t *testing.T) {
-	g, err := Book("anna", 0, 0, 0, 0, 0, 0, 0, dataDir)
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	if g.N != 138 {
-		t.Fatalf("N = %d, 원함 138", g.N)
-	}
-	if g.ID != `book("anna",138,0,1,239,0,0,0)` {
-		t.Errorf("ID = %q", g.ID)
-	}
-	if g.M == 0 {
-		t.Error("간선이 하나도 없다")
-	}
+	return g
 }
 
-//line gbbooks.gw:681
-func TestAnnaVertexFields(t *testing.T) {
-	g, err := Book("anna", 0, 0, 0, 0, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := &g.Vertices[0]
-	if v.Name == "" || v.Z.S == "" {
-		t.Errorf("정점 이름/설명이 비었다: %q / %q", v.Name, v.Z.S)
-	}
-	if v.U.I <= 0 || v.U.I >= maxCode {
-		t.Errorf("short_code = %d, 범위 밖", v.U.I)
-	}
-}
-
-//line gbbooks.gw:700
-func TestAnnaKareninEntry(t *testing.T) {
-	g, err := Book("anna", 0, 0, 0, 0, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range g.N {
-		v := &g.Vertices[i]
-		if v.U.I != 10*36+21 {
-			continue
-		}
-		if v.Name != "Alexey Alexandrovitch Karenin" {
-			t.Errorf("이름 = %q", v.Name)
-		}
-		if v.Z.S != "minister of state" {
-			t.Errorf("설명 = %q", v.Z.S)
-		}
-		return
-	}
-	t.Fatal("코드 AL인 인물을 찾지 못했다")
-}
-
-//line gbbooks.gw:725
-func TestAnnaSelect(t *testing.T) {
-	g, err := Book("anna", 50, 0, 0, 0, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 50 {
-		t.Fatalf("N = %d, 원함 50", g.N)
-	}
-	sub, err := Book("anna", 50, 0, 10, 120, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sub.N != 50 {
-		t.Fatalf("N = %d, 원함 50", sub.N)
-	}
-	if sub.M > g.M {
-		t.Errorf("장을 한정했는데 간선이 늘었다: %d > %d", sub.M, g.M)
-	}
-}
-
-//line gbbooks.gw:749
-func TestDavidExclude(t *testing.T) {
-	g, err := Book("david", 0, 1, 0, 0, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.N != 86 {
-		t.Errorf("N = %d, 원함 86", g.N)
-	}
-	if g.ID != `book("david",87,1,1,64,1,1,0)` {
-		t.Errorf("ID = %q", g.ID)
-	}
-}
-
-//line gbbooks.gw:768
-func TestChapterCounts(t *testing.T) {
+//line gbbooks.gw:602
+func TestBooks(t *testing.T) {
 	for _, c := range []struct {
-		title        string
-		chars, chaps int64
+		title                string
+		characters, chapters int64
+		first, last          string
 	}{
-		{"anna", 138, 239},
-		{"david", 87, 64},
-		{"jean", 80, 356},
-		{"huck", 74, 43},
-		{"homer", 561, 24},
+		{"anna", 138, 239, "1.1", "8.19"},
+		{"david", 87, 64, "1", "64"},
+		{"jean", 80, 356, "1.1.1", "5.9.6"},
+		{"huck", 74, 43, "1", "43"},
+		{"homer", 561, 24, "1", "24"},
 	} {
-
-//line gbbooks.gw:784
-		g, err := Book(c.title, 0, 0, 0, 0, 1, 1, 0, dataDir)
-		if err != nil {
-			t.Fatalf("%s: %v", c.title, err)
-		}
-		if g.N != c.chars {
-			t.Errorf("%s: N = %d, 원함 %d", c.title, g.N, c.chars)
-		}
-		want := fmt.Sprintf("book(%q,%d,0,1,%d,1,1,0)", c.title, c.chars, c.chaps)
-		if g.ID != want {
-			t.Errorf("%s: ID = %q, 원함 %q", c.title, g.ID, want)
+		g := must(Book(c.title, 0, 0, 0, 0, 1, 1, 0, dir))
+		if s := fmt.Sprintf("book(%q,%d,0,1,%d,1,1,0)", c.title, c.characters, c.chapters); g.ID != s {
+			t.Errorf("the graph is %s, not %s", g.ID, s)
 		}
 
-//line gbbooks.gw:780
+//line gbbooks.gw:624
+		weight := c.chapters
+		for v := range g.AllVertices() {
+			if v.Y.I < 1 || v.Y.I > weight || v.X.I != 0 || v.U.I <= 0 || v.U.I >= maxCode {
+				t.Errorf("%s: %s appears %d+%d times", c.title, v.Name, v.Y.I, v.X.I)
+			}
+			weight = v.Y.I
+		}
+
+//line gbbooks.gw:619
+
+//line gbbooks.gw:633
+		names, err := ChapNames(c.title, dir)
+		if err != nil || int64(len(names)) != c.chapters+1 {
+			t.Fatalf("%s has %d chapters, error %v", c.title, len(names)-1, err)
+		}
+		if names[0] != "" || names[1] != c.first || names[c.chapters] != c.last {
+			t.Errorf("%s has chapters %s to %s", c.title, names[1], names[c.chapters])
+		}
+
+//line gbbooks.gw:620
 	}
 }
 
-//line gbbooks.gw:800
-func TestBiBookAnna(t *testing.T) {
-	g, err := BiBook("anna", 50, 0, 10, 120, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbbooks.gw:644
+func TestKarenin(t *testing.T) {
+	for v := range must(Book("anna", 0, 0, 0, 0, 0, 0, 0, dir)).AllVertices() {
+		if v.U.I == 10*36+21 { // \.{AL}
+			if v.Name != "Alexey Alexandrovitch Karenin" || v.Z.S != "minister of state" {
+				t.Errorf("AL is %s, %s", v.Name, v.Z.S)
+			}
+			return
+		}
 	}
-	if g.N != 50+111 {
-		t.Fatalf("N = %d, 원함 161", g.N)
-	}
-	if g.N1() != 50 {
-		t.Errorf("N1 = %d, 원함 50", g.N1())
-	}
-	if !isBipartite(g) {
-		t.Error("이분 그래프가 아니다")
-	}
+	t.Error("AL isn't in the book")
 }
 
-//line gbbooks.gw:821
-func TestBiBookChapterNames(t *testing.T) {
-	g, err := BiBook("jean", 80, 0, 0, 0, 1, 1, 0, dataDir)
-	if err != nil {
-		t.Fatal(err)
+//line gbbooks.gw:657
+func TestExamples(t *testing.T) {
+	g := must(Book("anna", 50, 0, 0, 0, 1, 1, 0, dir))
+	h := must(Book("anna", 50, 0, 10, 120, 1, 1, 0, dir))
+	for i := range 50 {
+		if g.Vertices[i].Name != h.Vertices[i].Name {
+			t.Errorf("vertex %d is either %s or %s", i, g.Vertices[i].Name, h.Vertices[i].Name)
+		}
 	}
-	first, last := &g.Vertices[g.N1()], &g.Vertices[g.N-1]
-	if first.Name != "1.1.1" {
-		t.Errorf("첫 장 이름 = %q, 원함 1.1.1", first.Name)
-	}
-	if last.Name != "5.9.6" {
-		t.Errorf("끝 장 이름 = %q, 원함 5.9.6", last.Name)
-	}
-}
-
-//line gbbooks.gw:839
-func isBipartite(g *gbgraph.Graph) bool {
-	n1 := g.N1()
-	for i := int64(0); i < g.N; i++ {
-		left := i < n1
-		for a := range g.Vertices[i].AllArcs() {
-			if (g.Index(a.Tip) < n1) == left {
-				return false
+	for v := range h.AllVertices() {
+		for a := range v.AllArcs() {
+			if a.A.I < 10 || a.A.I > 120 || a.A.I != a.Partner.A.I || a.Len != 1 {
+				t.Errorf("%s met %s in chapter %d", v.Name, a.Tip.Name, a.A.I)
 			}
 		}
 	}
-	return true
+	if names, _ := ChapNames("anna", dir); names[10] != "1.10" || names[120] != "4.19" {
+		t.Errorf("chapters 10 and 120 are %s and %s", names[10], names[120])
+	}
+
+//line gbbooks.gw:680
+	d, e := must(Book("david", 0, 0, 0, 0, 1, 1, 0, dir)), must(Book("david", 0, 1, 0, 0, 1, 1, 0, dir))
+	if e.N != 86 || d.Vertices[0].Name != "David Copperfield" || d.Vertices[1].Name != e.Vertices[0].Name {
+		t.Errorf("%d characters remain after the exclusion of %s", e.N, d.Vertices[0].Name)
+	}
+
+//line gbbooks.gw:676
+
+//line gbbooks.gw:686
+	if _, err := Book("anna", 0, 0, 0, 0, 1000001, 0, 0, dir); err != gbgraph.BadSpecs {
+		t.Error("a weight was too large, but the error was", err)
+	}
+	if _, err := Book("emma", 0, 0, 0, 0, 0, 0, 0, dir); err != gbgraph.EarlyDataFault {
+		t.Error("Emma isn't here, but the error was", err)
+	}
+	if g := must(BiBook("anna", 5, 9, 500, 300, 0, 0, 0, dir)); g.N != 0 {
+		t.Error("nothing was selected, but there are", g.N, "vertices")
+	}
+
+//line gbbooks.gw:677
+}
+
+//line gbbooks.gw:700
+func TestBiBook(t *testing.T) {
+	g := must(Book("anna", 50, 0, 10, 120, 1, 1, 0, dir))
+	h := must(BiBook("anna", 50, 0, 10, 120, 1, 1, 0, dir))
+	if h.N != 50+111 || h.N1() != 50 {
+		t.Fatalf("%s has %d vertices, %d in the first part", h.ID, h.N, h.N1())
+	}
+	for i := range h.N {
+		v := &h.Vertices[i]
+		if i < 50 && v.Name != g.Vertices[i].Name {
+			t.Errorf("vertex %d is %s, not %s", i, v.Name, g.Vertices[i].Name)
+		}
+		degree := int64(0)
+		for a := range v.AllArcs() {
+			degree++
+			if (i < 50) == (h.Index(a.Tip) < 50) {
+				t.Errorf("%s is adjacent to %s", v.Name, a.Tip.Name)
+			}
+		}
+		if degree != v.Y.I {
+			t.Errorf("%s has degree %d, not %d", v.Name, degree, v.Y.I)
+		}
+	}
+	if s, e := h.Vertices[50].Name, h.Vertices[160].Name; s != "1.10" || e != "4.19" {
+		t.Errorf("the chapters go from %s to %s", s, e)
+	}
 }

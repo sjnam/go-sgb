@@ -157,20 +157,11 @@ tlen § =Z.A
 tmp § =U.V
 
 == gbbooks
-MAX_CODE "gb_books.w" -
-arcs "gb_graph.w" =Arcs
-bi_ "gb_books.w" -
-book "gb_books.w" =Book
-chap_name "gb_books.w" -
 chap_no § =A.I
 desc § =Z.S
-file_name "gb_books.w" -
 in_count § =Y.I
-node_block "gb_books.w" -
 out_count § =X.I
-panic_code "gb_graph.w" =PanicCode
 short_code § =U.I
-sprintf "C" =fmt.Sprintf
 
 == gbgames
 Complement - aux:gbbasic
@@ -321,16 +312,10 @@ westWeight - aux:gbmiles
 wrap - aux:gbbasic
 
 == book_components
-active_stack "book_components.w" -
-artic_pt "book_components.w" -
-f § -
-i § -
-l § -
 link § =W.V
-o § -
 parent § =Y.V
 rank § =Z.I
-short_code "gb_books.w" =U.I
+short_code § =U.I
 untagged § =X.A
 w § -
 

@@ -1,4 +1,4 @@
-//line gbbooks.gw:92
+//line gbbooks.gw:132
 package gbbooks
 
 import (
@@ -6,387 +6,337 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/sjnam/go-sgb/gbflip"
-	"github.com/sjnam/go-sgb/gbgraph"
-	"github.com/sjnam/go-sgb/gbio"
-	"github.com/sjnam/go-sgb/gbsort"
+	"github.com/sjnam/go-sgb/gbflip"  // we will use the {\sc GB\_\,FLIP} routines for random numbers
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
+	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
+	"github.com/sjnam/go-sgb/gbsort"  // and the |LinkSort| routine
 )
 
-//line gbbooks.gw:114
+//line gbbooks.gw:179
 const (
-	maxChaps   = 360     // 어떤 책도 이만큼 장이 많지 않다
-	maxChars   = 600     // 인물도 이만큼 많지 않다
-	maxCode    = 1296    // $36\times36$, 36진법 두 자리 코드의 수
-	weightBias = 1 << 30 // 무게를 음이 아닌 정렬 키로 만드는 치우침
-	cliqueMax  = 30      // 한 클릭에 담기는 정점 수의 상한
-	maxWeight  = 1000000 // 무게 계수의 절댓값 상한
+	maxChaps = 360 // no book will have this many chapters
+	maxChars = 600 // there won't be more characters than this
 )
 
-//line gbbooks.gw:129
-type bookBuilder struct {
-	g                                                    *gbgraph.Graph
-	rng                                                  *gbflip.RNG
-	bipartite                                            bool
-	fileName                                             string
-	nodes                                                []gbsort.Node[charInfo]
-	xnode                                                map[int64]*gbsort.Node[charInfo]
-	characters                                           int64
-	chapters                                             int64
-	chapName                                             []string // 1번부터 쓰는 장 이름 배열
-	chapBase                                             int64    // 이분 그래프에서 장 정점의 색인 치우침
-	seed                                                 int64    // 표식에 쓸 난수 씨앗
-	n, x, firstChapter, lastChapter, inWeight, outWeight int64
-}
+//line gbbooks.gw:236
+const maxCode = 1296 // $36\times36$, the number of two-digit codes in radix 36
 
-//line gbbooks.gw:242
-type charInfo struct {
-	code    int64
-	in, out int64
-	chap    int64
-	vert    *gbgraph.Vertex
-}
-
-// |Book|은 책의 인물 마주침을 무향 그래프로 짓는다.
-//
-//line gbbooks.gw:147
-//line gbbooks.gw:148
-func Book(title string, n, x, firstChapter, lastChapter, inWeight, outWeight, seed int64,
-	dir string) (*gbgraph.Graph, error) {
-	b := newBuilder(false)
-	return b.bgraph(title, n, x, firstChapter, lastChapter, inWeight, outWeight, seed, dir)
-}
-
-// |BiBook|은 인물과 장 사이의 이분 그래프를 짓는다.
-//
-//line gbbooks.gw:154
-//line gbbooks.gw:155
-func BiBook(title string, n, x, firstChapter, lastChapter, inWeight, outWeight, seed int64,
-	dir string) (*gbgraph.Graph, error) {
-	b := newBuilder(true)
-	return b.bgraph(title, n, x, firstChapter, lastChapter, inWeight, outWeight, seed, dir)
-}
-
-//line gbbooks.gw:162
-func newBuilder(bipartite bool) *bookBuilder {
-	return &bookBuilder{
-		bipartite: bipartite,
-		nodes:     make([]gbsort.Node[charInfo], 0, maxChars),
-		xnode:     make(map[int64]*gbsort.Node[charInfo]),
-		chapName:  make([]string, maxChaps),
-	}
-}
-
-//line gbbooks.gw:175
-func (b *bookBuilder) bgraph(title string, n, x, firstChapter, lastChapter,
-	inWeight, outWeight, seed int64, dir string) (*gbgraph.Graph, error) {
-	b.rng = gbflip.New(seed)
-	b.seed = seed
-	b.n, b.x = n, x
-	b.firstChapter, b.lastChapter = firstChapter, lastChapter
-	b.inWeight, b.outWeight = inWeight, outWeight
-
-//line gbbooks.gw:198
-	if b.n == 0 {
-		b.n = maxChars
-	}
-	if b.firstChapter == 0 {
-		b.firstChapter = 1
-	}
-	if b.lastChapter == 0 {
-		b.lastChapter = maxChaps
-	}
-	if b.inWeight > maxWeight || b.inWeight < -maxWeight ||
-		b.outWeight > maxWeight || b.outWeight < -maxWeight {
-		return nil, gbgraph.BadSpecs // 무게가 너무 크다
-	}
-	t := title
-	if len(t) > 6 {
-		t = t[:6]
-	}
-	b.fileName = filepath.Join(dir, t+".dat")
-
-//line gbbooks.gw:183
-	if err := b.skim(); err != nil {
-		return nil, err
+//line gbbooks.gw:245
+type (
+	node = gbsort.Node[person]
+	// records to be sorted; |Key| is the weight plus $2^{30}$, hence nonnegative
+	person struct { // what we know about a character
+		code int64           // code number of this character
+		in   int64           // number of occurrences in selected chapters
+		out  int64           // number of occurrences in unselected chapters
+		chap int64           // seen most recently in this chapter
+		vert *gbgraph.Vertex // vertex corresponding to this character
 	}
 
-//line gbbooks.gw:547
-	if b.n > b.characters {
-		b.n = b.characters
-	}
-	if b.x > b.n {
-		b.x = b.n
-	}
-	if b.lastChapter > b.chapters {
-		b.lastChapter = b.chapters
-	}
-	if b.firstChapter > b.lastChapter {
-		b.firstChapter = b.lastChapter + 1
-	}
+//line gbbooks.gw:255
+)
 
-//line gbbooks.gw:566
-	size := b.n - b.x
-	if b.bipartite {
-		size += b.lastChapter - b.firstChapter + 1
-	}
-	b.g = gbgraph.NewGraph(size)
-	b.g.UtilTypes = "IZZIISIZZZZZZZ"
-	prefix := ""
-	if b.bipartite {
-		prefix = "bi_"
-	}
-	b.g.ID = fmt.Sprintf("%sbook(%q,%d,%d,%d,%d,%d,%d,%d)", prefix, b.title(),
-		b.n, b.x, b.firstChapter, b.lastChapter, b.inWeight, b.outWeight, b.seed)
-	if b.bipartite {
-		b.g.MarkBipartite(b.n - b.x)
-		b.chapBase = b.g.N1() - b.firstChapter
-	}
+//line gbbooks.gw:149
+func bgraph(bipartite bool, // should we make the graph bipartite?
+	title string, // identification of the selected book
+	n int64, // number of vertices desired before exclusion
+	x int64, // number of vertices to exclude
+	firstChapter, lastChapter int64, // interval of chapters leading to edges
+	inWeight int64, // weight coefficient pertaining to chapters in that interval
+	outWeight int64, // weight coefficient pertaining to chapters not in that interval
+	seed int64, // random number seed
+	dir string) (*gbgraph.Graph, error) { // where are the data files?
+	rng := gbflip.New(seed)
 
-//line gbbooks.gw:593
-	for i := int64(0); i < b.characters; i++ {
-		d := &b.nodes[i].Data
-		b.nodes[i].Key = b.inWeight*d.in + b.outWeight*d.out + weightBias
-		if i == 0 {
-			b.nodes[i].Link = nil
-		} else {
-			b.nodes[i].Link = &b.nodes[i-1]
-		}
+//line gbbooks.gw:192
+	if n <= 0 {
+		n = maxChars
 	}
-	buckets := gbsort.LinkSort(&b.nodes[b.characters-1], b.rng)
-
-//line gbbooks.gw:610
-	vi := int64(0)
-	skip := b.x  // 이만큼은 뺀다
-	count := b.n // 이만큼의 노드를 본다
-Outer:
-	for j := 127; j >= 0; j-- {
-		for p := buckets[j]; p != nil; p = p.Link {
-			if skip > 0 {
-				skip-- // 이 노드는 뺀다
-			} else {
-				p.Data.vert = &b.g.Vertices[vi] // 이 노드를 고른다
-				vi++
-			}
-			count--
-			if count == 0 {
-				break Outer
-			}
-		}
+	if firstChapter <= 0 {
+		firstChapter = 1
 	}
-
-//line gbbooks.gw:187
-	if err := b.fill(); err != nil {
-		return nil, err
+	if lastChapter <= 0 {
+		lastChapter = maxChaps
 	}
-	return b.g, nil
-}
-
-//line gbbooks.gw:258
-func (b *bookBuilder) skim() error {
-	f, err := gbio.Open(b.fileName)
+	if max(inWeight, -inWeight) > 1000000 || max(outWeight, -outWeight) > 1000000 {
+		return nil, gbgraph.BadSpecs // the magnitude of at least one weight is too big
+	}
+	file := fileName(title, dir)
+	f, err := gbio.Open(file)
 	if err != nil {
-		return gbgraph.EarlyDataFault // 파일을 열 수 없다
+		return nil, gbgraph.EarlyDataFault // couldn't open the file; |err| tells why
 	}
+	defer f.RawClose() // this has no effect if we succeed
 
-//line gbbooks.gw:275
-	for c := f.Number(36); c != 0; c = f.Number(36) {
+//line gbbooks.gw:160
+
+//line gbbooks.gw:271
+	var nodes []*node                                 // the characters, in order of their appearance in the file
+	var xnode [maxCode]*node                          // the node, if any, having a given code
+	for c := f.Number(36); c != 0; c = f.Number(36) { // note that \.{00} is not a legal code
 		if c >= maxCode || f.Char() != ' ' {
-			return gbgraph.SyntaxError // 읽을 수 없는 줄
+			return nil, gbgraph.SyntaxError // unreadable line in data file
 		}
-		if int64(len(b.nodes)) >= maxChars {
-			return gbgraph.SyntaxError + 1 // 인물이 너무 많다
+		if len(nodes) == maxChars {
+			return nil, gbgraph.SyntaxError + 1 // data has too many characters
 		}
-		b.nodes = append(b.nodes, gbsort.Node[charInfo]{Data: charInfo{code: c}})
-		b.xnode[c] = &b.nodes[len(b.nodes)-1]
+		p := &node{Data: person{code: c}} // current node entering the system
+		if len(nodes) > 0 {
+			p.Link = nodes[len(nodes)-1]
+		}
+		nodes = append(nodes, p)
+		xnode[c] = p
 		f.NextLine()
 	}
-	b.characters = int64(len(b.nodes))
-	f.NextLine() // 인물 자료를 끝맺는 빈 줄을 건너뛴다
+	characters := int64(len(nodes)) // the total number of characters in the selected book
+	f.NextLine()                    // bypass the blank line that terminates the character data
 
-//line gbbooks.gw:264
-
-//line gbbooks.gw:384
+//line gbbooks.gw:353
 	k := int64(1)
 	for ; k < maxChaps && !f.EOF(); k++ {
-		s := f.String(':') // 장 번호를 지나쳐 읽는다
-		if len(s) > 0 && s[0] == '&' {
-			k-- // 앞 장의 이어짐
+		if strings.HasPrefix(f.String(':'), "&") { // read past the chapter number
+			k-- // continuation of previous chapter
 		}
-
-//line gbbooks.gw:402
 		for f.Char() != '\n' {
 			c := f.Number(36)
 			if c >= maxCode {
-				return gbgraph.SyntaxError + 4 // 인물 사이 구두점이 없다
+				return nil, gbgraph.SyntaxError + 4 // missing punctuation between characters
 			}
-			p := b.xnode[c]
-			if p == nil {
-				return gbgraph.SyntaxError + 5 // 모르는 인물
+
+//line gbbooks.gw:373
+			if xnode[c] == nil {
+				return nil, gbgraph.SyntaxError + 5 // unknown character
 			}
-			if p.Data.chap != k {
-				p.Data.chap = k
-				if k >= b.firstChapter && k <= b.lastChapter {
-					p.Data.in++
+			if p := &xnode[c].Data; p.chap != k {
+				p.chap = k
+				if k >= firstChapter && k <= lastChapter {
+					p.in++
 				} else {
-					p.Data.out++
+					p.out++
 				}
 			}
-		}
 
-//line gbbooks.gw:391
+//line gbbooks.gw:364
+		}
 		f.NextLine()
 	}
 	if k == maxChaps {
-		return gbgraph.SyntaxError + 6 // 장이 너무 많다
+		return nil, gbgraph.SyntaxError + 6 // too many chapters
 	}
-	b.chapters = k - 1
+	chapters := k - 1 // the total number of chapters in the selected book
 
-//line gbbooks.gw:265
+//line gbbooks.gw:264
 	if f.Close() != nil {
-		return gbgraph.LateDataFault // 검사합 등 실패
+		return nil, gbgraph.LateDataFault // checksum or other failure in data file
 	}
-	return nil
-}
 
-//line gbbooks.gw:312
-func (b *bookBuilder) fill() error {
-	f, err := gbio.Open(b.fileName)
+//line gbbooks.gw:161
+
+//line gbbooks.gw:510
+	n = min(n, characters)
+	if x < 0 || x > n {
+		x = n
+	}
+	lastChapter = min(lastChapter, chapters)
+	firstChapter = min(firstChapter, lastChapter+1)
+	size := n - x // the number of vertices in |newGraph|
+	if bipartite {
+		size += lastChapter - firstChapter + 1
+	}
+	newGraph := gbgraph.NewGraph(size)
+	newGraph.UtilTypes = "IZZIISIZZZZZZZ" // declare the types of utility fields
+	prefix := ""
+	if bipartite {
+		prefix = "bi_"
+		newGraph.MarkBipartite(n - x)
+	}
+	chapBase := n - x - firstChapter
+	// in the bipartite case, the vertex for chapter~|k| is number |chapBase+k|
+	newGraph.ID = fmt.Sprintf("%sbook(\"%s\",%d,%d,%d,%d,%d,%d,%d)",
+		prefix, title, n, x, firstChapter, lastChapter, inWeight, outWeight, seed)
+
+//line gbbooks.gw:534
+	for _, p := range nodes {
+		p.Key = inWeight*p.Data.in + outWeight*p.Data.out + 1<<30
+	}
+	sorted := gbsort.LinkSort(nodes[characters-1], rng)
+	t := int64(0) // we have looked at this many nodes
+choosing:
+	for j := 127; j >= 0; j-- {
+		for p := sorted[j]; p != nil; p = p.Link {
+			if t == n {
+				break choosing
+			}
+			if t >= x { // the first |x| nodes are ignored
+				p.Data.vert = &newGraph.Vertices[t-x] // choose this node
+			}
+			t++
+		}
+	}
+
+//line gbbooks.gw:162
+
+//line gbbooks.gw:555
+	f, err = gbio.Open(file)
 	if err != nil {
-		return gbgraph.Impossible + 1 // 앞서 성공했으니 있을 수 없다
+		return nil, gbgraph.Impossible + 1
+		// this can't happen, because we were successful before
+		//
+//line gbbooks.gw:558
+//line gbbooks.gw:559
 	}
+	defer f.RawClose()
 
-//line gbbooks.gw:333
+//line gbbooks.gw:305
 	for c := f.Number(36); c != 0; c = f.Number(36) {
-		p := b.xnode[c]
-		if v := p.Data.vert; v != nil {
+		if v := xnode[c].Data.vert; v != nil {
 			if f.Char() != ' ' {
-				return gbgraph.Impossible
+				return nil, gbgraph.Impossible // can't happen
 			}
-			v.Name = f.String(',') // 이름 부분
+			v.Name = f.String(',') // scan the \<name> part
 			if f.Char() != ',' {
-				return gbgraph.SyntaxError + 2 // 이름 뒤 콤마가 없다
+				return nil, gbgraph.SyntaxError + 2 // missing comma after \<name>
 			}
 			if f.Char() != ' ' {
-				return gbgraph.SyntaxError + 3 // 콤마 뒤 빈칸이 없다
+				return nil, gbgraph.SyntaxError + 3 // missing space after comma
 			}
-			v.Z.S = f.String('\n') // 설명 부분(|desc|)
-			v.Y.I = p.Data.in      // |in_count|
-			v.X.I = p.Data.out     // |out_count|
-			v.U.I = c              // |short_code|
+			v.Z.S = f.String('\n') // scan the \<description> part
+			v.Y.I, v.X.I = xnode[c].Data.in, xnode[c].Data.out
+			v.U.I = c
 		}
 		f.NextLine()
 	}
-	f.NextLine()
+	f.NextLine() // bypass the blank line that terminates the character data
 
-//line gbbooks.gw:318
-	if b.bipartite {
-
-//line gbbooks.gw:502
-		for i := int64(0); i < b.characters; i++ {
-			b.nodes[i].Data.chap = 0
-		}
-		for k := int64(1); !f.EOF(); k++ {
-			cont := b.noteChapter(k, f.String(':'))
-			if cont {
-				k--
-			}
-			if k >= b.firstChapter && k <= b.lastChapter {
-
-//line gbbooks.gw:519
-				u := &b.g.Vertices[b.chapBase+k]
-				if !cont {
-					u.Name = b.chapName[k]
-					u.Z.S = "" // 설명은 빈 문자열
-					u.Y.I, u.X.I = 0, 0
-				}
-				for f.Char() != '\n' {
-					p := b.xnode[f.Number(36)]
-					if p.Data.chap != k {
-						p.Data.chap = k
-						if v := p.Data.vert; v != nil {
-							b.g.NewEdge(v, u, 1)
-							u.Y.I++ // |in_count|
-						} else {
-							u.X.I++ // |out_count|
-						}
-					}
-				}
-
-//line gbbooks.gw:512
-			}
-			f.NextLine()
-		}
-
-//line gbbooks.gw:320
-	} else {
-
-//line gbbooks.gw:438
-		clique := make([]*gbgraph.Vertex, 0, cliqueMax)
-		for k := int64(1); !f.EOF(); k++ {
-			if b.noteChapter(k, f.String(':')) {
-				k--
-			}
-			if k >= b.firstChapter && k <= b.lastChapter {
-
-//line gbbooks.gw:454
-				c := f.Char() // 장 번호 뒤의 |':'|
-				for c != '\n' {
-					clique = clique[:0]
-					for {
-						if v := b.xnode[f.Number(36)].Data.vert; v != nil {
-							clique = append(clique, v)
-						}
-						c = f.Char()
-						if c != ',' {
-							break
-						}
-					}
-
-//line gbbooks.gw:470
-					for qi := 0; qi+1 < len(clique); qi++ {
-						for ri := qi + 1; ri < len(clique); ri++ {
-							b.makeAdjacent(clique[qi], clique[ri], k)
-						}
-					}
-
-//line gbbooks.gw:467
-				}
-
-//line gbbooks.gw:445
-			}
-			f.NextLine()
-		}
-
-//line gbbooks.gw:322
-	}
-	if f.Close() != nil {
-		return gbgraph.Impossible + 2
-	}
-	return nil
-}
+//line gbbooks.gw:562
+	if bipartite {
 
 //line gbbooks.gw:425
-func (b *bookBuilder) noteChapter(k int64, s string) (cont bool) {
-	if len(s) > 0 && s[0] == '&' {
-		return true
+		for _, p := range nodes {
+			p.Data.chap = 0
+		}
+		for k := int64(1); !f.EOF(); k++ {
+			s := f.String(':') // read the chapter number
+			if s[0] == '&' {
+				k--
+			}
+			if k >= firstChapter && k <= lastChapter {
+				u := &newGraph.Vertices[chapBase+k]
+				if s[0] != '&' {
+					u.Name = strings.TrimSuffix(s, "\n")
+				}
+
+//line gbbooks.gw:444
+				for f.Char() != '\n' {
+					p := &xnode[f.Number(36)].Data
+					if p.chap != k {
+						p.chap = k
+						if p.vert != nil {
+							newGraph.NewEdge(p.vert, u, 1)
+							u.Y.I++
+						} else {
+							u.X.I++
+						}
+					}
+				}
+
+//line gbbooks.gw:439
+			}
+			f.NextLine()
+		}
+
+//line gbbooks.gw:564
+	} else {
+
+//line gbbooks.gw:464
+		var clique []*gbgraph.Vertex // pointers to vertices in the current clique
+		for k := int64(1); !f.EOF(); k++ {
+			if strings.HasPrefix(f.String(':'), "&") { // read the chapter number
+				k--
+			}
+			if k >= firstChapter && k <= lastChapter {
+				for c := f.Char(); c != '\n'; {
+
+//line gbbooks.gw:483
+					clique = clique[:0]
+					for c = ','; c == ','; c = f.Char() { // repeat until end of the clique
+						if v := xnode[f.Number(36)].Data.vert; v != nil { // is that character a selected vertex?
+							clique = append(clique, v) // if so, that vertex joins the current clique
+						}
+					}
+
+//line gbbooks.gw:472
+					for i, u := range clique {
+						for _, v := range clique[i+1:] {
+
+//line gbbooks.gw:491
+							a := u.Arcs
+							for a != nil && a.Tip != v {
+								a = a.Next
+							}
+							if a == nil { // not found, so they weren't already adjacent
+								newGraph.NewEdge(u, v, 1)
+								a = u.Arcs // the new edge consists of arcs |a| and |a.Partner|
+								a.A.I, a.Partner.A.I = k, k
+							}
+
+//line gbbooks.gw:475
+						}
+					}
+				}
+			}
+			f.NextLine()
+		}
+
+//line gbbooks.gw:566
 	}
-	b.chapName[k] = strings.TrimSuffix(s, "\n")
-	return false
+	if f.Close() != nil {
+		return nil, gbgraph.Impossible + 2
+		// again, can hardly happen the second time around
+		//
+//line gbbooks.gw:569
+//line gbbooks.gw:570
+	}
+
+//line gbbooks.gw:163
+	return newGraph, nil
 }
 
-//line gbbooks.gw:482
-func (b *bookBuilder) makeAdjacent(u, v *gbgraph.Vertex, k int64) {
-	for a := range u.AllArcs() {
-		if a.Tip == v {
-			return // 이미 이웃이다
+func Book(title string, n, x, firstChapter, lastChapter,
+	inWeight, outWeight, seed int64, dir string) (*gbgraph.Graph, error) {
+	return bgraph(false, title, n, x, firstChapter, lastChapter,
+		inWeight, outWeight, seed, dir)
+}
+
+func BiBook(title string, n, x, firstChapter, lastChapter,
+	inWeight, outWeight, seed int64, dir string) (*gbgraph.Graph, error) {
+	return bgraph(true, title, n, x, firstChapter, lastChapter,
+		inWeight, outWeight, seed, dir)
+}
+
+//line gbbooks.gw:212
+func fileName(title, dir string) string {
+	return filepath.Join(dir, title[:min(len(title), 6)]+".dat")
+}
+
+//line gbbooks.gw:390
+func ChapNames(title, dir string) ([]string, error) {
+	f, err := gbio.Open(fileName(title, dir))
+	if err != nil {
+		return nil, gbgraph.EarlyDataFault // couldn't open the file; |err| tells why
+	}
+	for f.Number(36) != 0 {
+		f.NextLine() // bypass the character data
+	}
+	f.NextLine() // and the blank line that terminates it
+	chapName := []string{""}
+	for ; !f.EOF(); f.NextLine() {
+		if s := f.String(':'); s[0] != '&' {
+			chapName = append(chapName, strings.TrimSuffix(s, "\n"))
 		}
 	}
-	b.g.NewEdge(u, v, 1)
-	a := u.Arcs // 방금 만든 호와 그 짝
-	a.A.I, a.Partner.A.I = k, k
-}
-
-//line gbbooks.gw:633
-func (b *bookBuilder) title() string {
-	return strings.TrimSuffix(filepath.Base(b.fileName), ".dat")
+	if f.Close() != nil {
+		return nil, gbgraph.LateDataFault // checksum or other failure in data file
+	}
+	return chapName, nil
 }
