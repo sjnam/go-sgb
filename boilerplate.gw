@@ -4,7 +4,7 @@
 \font\ninett=cmtt9
 \def\botofcontents{\vskip 0pt plus 1filll
     \ninerm\baselineskip10pt
-    \noindent This is a {\ninett GWEB} version, written in Go, of a program by
+    \noindent This is a {\ninett GWEB} version of a program by
     Donald~E. Knuth that belongs to the Stanford GraphBase,
     \copyright\ 1993 Stanford University.
     \bigskip\noindent

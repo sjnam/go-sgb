@@ -1,33 +1,33 @@
-% go-sgb: 커누스의 Stanford GraphBase를 한글 GWEB로 옮긴 것.
-% 이 파일은 multiply.w를 Go로 이식한다.
+% This is a GWEB (Go) version of multiply.w, (c) 1993 Stanford University.
+% It is not part of the Stanford GraphBase.
+@i ../../boilerplate.gw
 @i ../../gbtypes.gw
 
-\input kotexgweb
-\def\<#1>{$\langle${\rm#1}$\rangle$}
+\def\title{MULTIPLY}
 
-@* 들어가며. 이 시연 프로그램은 {\sc GB\_\,GATES}의 |Prod| 프로시저가 지은
-그래프를 써서 \.{multiply}라는 대화형 프로그램을 만든다. 이 프로그램은 작은 수를
-느린 방식으로---논리 회로의 동작을 게이트 하나하나 흉내 내어---곱하고 나눈다.
+\prerequisite{GB\_\,GATES}
+@* Introduction. This demonstration program uses graphs
+constructed by the |Prod| procedure in the {\sc GB\_\,GATES} module to produce
+an interactive program called \.{multiply}, which multiplies
+small numbers the slow way---by simulating the behavior of
+a logical circuit, one gate at a time.
 
-명령줄에서 \.{multiply} $m$ $n$ [|seed|]라고 부른다. 인자 $m$과 $n$은 곱할 두 수의
-비트 크기다. 인자 |seed|는 $m$비트 수에 무작위로 고른 $n$비트 상수를 곱하는 특수
-목적 회로를 만들고 싶을 때, 그리고 그때만 준다.
+The program assumes that \UNIX/ conventions are being used. Some code in
+sections listed under `\UNIX/ dependencies' in the index might need to change
+if this program is ported to other operating systems.
 
-프로그램은 두 수를 물어본다(무작위 상수 옵션을 골랐으면 한 수만 묻는다). 그리고
-게이트 망으로 그 곱을 셈한 뒤, 다시 입력을 물어보기를 되풀이한다. 입력은
-\UNIX/ 관례를 따라 표준 입력에서 읽는다.
+To run the program under \UNIX/, say `\.{multiply} $m$ $n$ [|seed|]', where
+$m$ and $n$ are the sizes of the numbers to be multiplied, in bits,
+and where |seed| is given if and only if you want the multiplier
+to be a special-purpose circuit for multiplying a given $m$-bit
+number by a randomly chosen $n$-bit constant.
 
-@ 이 프로그램이 사용자에게 상냥하다고는 못 하겠지만, 적어도 예의는 바르다.
-수를 물었는데 십진 숫자가 아닌 것이 섞여 들어오면 ``실례지만\dots\ 저는 음이 아닌
-십진 숫자의 나열을 찾고 있습니다''라고 말하고 다시 묻는다. 앞머리의 $0$은 그냥
-건너뛰므로 \.{007}도 받아들이고, $0$ 자체도 받아들인다. 빈 줄을 넣으면 실행이
-끝난다. 십진 $301$자리를 넘으면 ``죄송하지만 그건 너무 큽니다''라고 한다.
+The program will prompt you for two numbers (or for just one, if the
+random constant option has been selected), and it will use the gate
+network to compute their product. Then it will ask for more input, and so on.
 
-수 $301$은 이렇게 나온다. 정밀도가 $999$비트 미만이고
-$2^{999}\approx5.4\times10^{300}$이므로, 피연산자는 십진 $301$자리면 넉넉하고
-곱은 $602$자리면 넉넉하다.
-
-@ 프로그램의 뼈대다.
+@ Here is the general layout of this program, as seen by the \GO/ compiler:
+@^UNIX dependencies@>
 
 @c
 package main
@@ -35,80 +35,52 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"math/big"
 	"os"
 	"strings"
 	@#
-	"github.com/sjnam/go-sgb/gbgates"
-	"github.com/sjnam/go-sgb/gbgraph"
+	"github.com/sjnam/go-sgb/gbgates" // routines for gate graphs
+	"github.com/sjnam/go-sgb/gbgraph" // the standard GraphBase data structures
 )
 
-@<함수들@>
+@<Handy subroutines@>
 
 func main() {
-	@<명령줄에서 |m|, |n|, 씨앗을 얻는다@>
-	@<|m|, |n|을 확인하고 |Prod| 그래프 |g|를 짓는다@>
-	seeded := seed >= 0
-	var x, y string
-	@<준비되었음을 알린다@>
-	fmt.Printf("(I'm simulating a logic circuit with %d gates, depth %d.)\n",
-		g.N, depth(g))
+	@<Local variables@>
+	@<Obtain |m|, |n|, and optional |seed| from the command line@>
+	@<Make sure |m| and |n| are valid; generate the |Prod| graph |g|@>
+	if seed < 0 { // no seed given
+		fmt.Printf("Here I am, ready to multiply %d-bit numbers by %d-bit numbers.\n", m, n)
+	} else {
+		@<Specialize |g| to multiplication by a random constant, |y|@>
+		fmt.Printf("OK, I'm ready to multiply any %d-bit number by %s.\n", m, y)
+	}
+	fmt.Printf("(I'm simulating a logic circuit with %d gates, depth %d.)\n", g.N, depth(g))
 	in := bufio.NewReader(os.Stdin)
 	for {
-		var ok bool
-		x, ok = getNumber(in, "\nNumber, please? ")
-		if !ok {
-			break
+		@<Prompt for one or two numbers; |break| if unsuccessful@>
+		@<Use the network to compute the product@>
+		sep := ""
+		if len(x)+len(y) > 35 {
+			sep = "\n "
 		}
-		if !seeded {
-			y, ok = getNumber(in, "Another? ")
-			if !ok {
-				break
-			}
-		}
-		@<게이트 망으로 곱 |z|를 셈한다@>
-		@<곱 |z|를 찍는다@>
+		fmt.Printf("%sx%s=%s%s.\n", x, y, sep, z)
 	}
 }
 
-@ 인자는 셋이나 넷이어야 한다. 인자 |m|과 |n|은 \CEE/의 |sscanf("%ld")|처럼 앞쪽
-정수만 읽고, 음수 부호가 붙었으면 절댓값을 취한다. 씨앗은 넷째 인자가 정수일
-때만 켜지며, 역시 절댓값으로 바꾼다(안 주면 $-1$).
-@<명령줄에서 |m|, |n|, 씨앗을 얻는다@>=
-var m, n, seed int64
-ok1, ok2 := false, false
-if len(os.Args) == 3 || len(os.Args) == 4 {
-	m, ok1 = parseArg(os.Args[1])
-	n, ok2 = parseArg(os.Args[2])
-}
-if !ok1 || !ok2 {
-	fmt.Fprintf(os.Stderr, "Usage: %s m n [seed]\n", os.Args[0])
-	os.Exit(2)
-}
-if m < 0 {
-	m = -m
-}
-if n < 0 {
-	n = -n
-}
-seed = -1
-if len(os.Args) == 4 {
-	if s, ok := parseArg(os.Args[3]); ok {
-		seed = s
-		if seed < 0 {
-			seed = -seed
-		}
-	}
-}
+@ If there is a seed, the inputs of the second operand are given constant values by
+|PartialGates|, which also simplifies the network.
 
-@ 함수 |Prod|은 정밀도 1000비트 미만만 다룬다. 너무 작은 크기는 2로 올린다.
-@<|m|, |n|을 확인하고 |Prod| 그래프 |g|를 짓는다@>=
-if m < 2 {
-	m = 2
+@<Specialize |g| to multiplication by a random constant, |y|@>=
+var buffer strings.Builder
+g, err = gbgates.PartialGates(g, m, 0, seed, &buffer)
+if err != nil { // this probably can't happen, but who knows?
+	fmt.Printf("Sorry, I couldn't process the graph (trouble code %v)!\n", err)
+	os.Exit(9)
 }
-if n < 2 {
-	n = 2
-}
+@<Set |y| to the decimal value of the second input@>
+
+@ @<Make sure |m| and |n| are valid; generate the |Prod| graph |g|@>=
+m, n = max(m, 2), max(n, 2)
 if m > 999 || n > 999 {
 	fmt.Println("Sorry, I'm set up only for precision less than 1000 bits.")
 	os.Exit(1)
@@ -119,196 +91,220 @@ if err != nil {
 	os.Exit(3)
 }
 
-@ 씨앗이 없으면 그대로 알린다. 씨앗이 있으면 |PartialGates|로 앞 |m|개 입력만
-남기고 나머지 |n|개에 무작위 상수를 구워 넣는다. 그 상수의 이진 문자열은
-리틀엔디언으로 |buf|에 담기므로, 십진값 |y|로 옮긴다.
+@ To figure the maximum length of strings |x| and |y|, we note that
+$2^{999}\approx5.4\times10^{300}$. (Therefore |x| and |y| have at most 301
+digits. The lengths of strings needn't be known in advance when we're using \GO/, but the original
+had to allocate space for 302, 302, and 603 characters in |x|, |y|, and |z|.)
 
-그 값이 $0$으로 나오면 망 전체가 무너져 버린다---무엇을 곱해도 $0$이니 게이트가
-하나도 남지 않는다. 그러니 다른 씨앗을 청한다. 그러나 $0$만 아니라면 첫 피연산자의
-입력 |m|개는 모두 그대로 남는다. 그것들은 저마다 출력에 영향을 주기 때문이다.
+@<Local variables@>=
+var m, n int64       // length of binary numbers to be multiplied
+var seed int64       // optional seed value, or $-1$
+var x, y, z string   // input and output numbers, as decimal strings
 
-함수 |PartialGates|가 남긴 회로가 원래 회로보다 작다는 것은 아래에서 찍어 주는 게이트
-수와 깊이로 확인할 수 있다. 이를테면 \.{multiply 16 16}은 게이트 $1781$개에 깊이
-$25$인 회로를 쓰지만, \.{multiply 16 16 42}은 상수 $22271$을 구워 넣어 게이트
-$1253$개에 깊이 $24$로 줄어든다.
-
-참고로 $m=n$일 때 |Prod|이 내놓는 회로의 크기는 이렇다.
-$$\vbox{\halign{\quad\hfil$#$&&\quad\hfil$#$\cr
-m&4&8&16&32\cr
-\noalign{\vskip2pt}
-\hbox{게이트}&78&432&1781&7072\cr
-\hbox{깊이}&11&18&25&33\cr}}$$
-@<준비되었음을 알린다@>=
-if !seeded {
-	fmt.Printf("Here I am, ready to multiply %d-bit numbers by %d-bit numbers.\n",
-		m, n)
-} else {
-	var buf strings.Builder
-	g2, err := gbgates.PartialGates(g, m, 0, seed, &buf)
-	if err != nil {
-		fmt.Printf("Sorry, I couldn't process the graph (trouble code %v)!\n", err)
-		os.Exit(9)
-	}
-	g = g2
-	yVal := new(big.Int)
-	bits := buf.String()
-	for i := 0; i < len(bits); i++ {
-		if bits[i] == '1' {
-			yVal.SetBit(yVal, i, 1)
-		}
-	}
-	y = yVal.String()
-	if y == "0" {
-		fmt.Printf("Please try another seed value; %d makes the answer zero!\n", seed)
-		os.Exit(5)
-	}
-	fmt.Printf("OK, I'm ready to multiply any %d-bit number by %s.\n", m, y)
+@ @<Obtain |m|, |n|, and...@>=
+@^UNIX dependencies@>
+bad := len(os.Args) < 3 || len(os.Args) > 4
+if !bad {
+	j, _ := fmt.Sscanf(os.Args[1], "%d", &m)
+	k, _ := fmt.Sscanf(os.Args[2], "%d", &n)
+	bad = j != 1 || k != 1
 }
-
-@* 망 쓰기. 십진 입력을 리틀엔디언 이진 문자열로 바꿔 |GateEval|에 넣고, 그
-빅엔디언 이진 출력을 다시 십진 |z|로 되돌린다.
-
-\CEE/ 원본은 고정도 십진수를 {\sl 문자열\/}로 나타냈다. 그럴 만도 한 것이, 거기에
-해야 할 연산이라고는 입력, 출력, 두 배, 반 나눔뿐이기 때문이다. 원본은 ``게다가
-문자열 산술은 그런 걸 좋아하는 사람에게는 제법 재미있다''고 덧붙였다. 십진에서
-이진으로 옮기는 루틴은 십진 문자열을 거듭 반으로 나누며 나머지를 이진 자리로
-뽑아내는데, 그 과정에서 십진 문자열이 야금야금 깎여 나가 결국 비게 된다---비지
-않고 남으면 원래 값이 너무 컸다는 뜻이다.
-
-\GO/에는 \.{math/big}이 있으니 우리는 그 재미를 마다하고 |big.Int|를 쓴다. 자릿수
-넘침도 문자열이 남았는지가 아니라 |BitLen|으로 가린다.
-@ 입력이 |m|(또는 |m+n|)비트에 안 들어가면 알리고 넘어간다. 호출 |xVal.Bit(i)|가
-|x|의 |i|번째 비트다.
-@<게이트 망으로 곱 |z|를 셈한다@>=
-xVal, _ := new(big.Int).SetString(x, 10)
-if xVal.BitLen() > int(m) {
-	fmt.Printf("(Sorry, %s has more than %d bits.)\n", x, m)
-	continue
+if bad {
+	fmt.Fprintf(os.Stderr, "Usage: %s m n [seed]\n", os.Args[0])
+	os.Exit(2)
 }
-var input strings.Builder
-for i := int64(0); i < m; i++ {
-	input.WriteByte('0' + byte(xVal.Bit(int(i))))
-}
-if !seeded {
-	yVal, _ := new(big.Int).SetString(y, 10)
-	if yVal.BitLen() > int(n) {
-		fmt.Printf("(Sorry, %s has more than %d bits.)\n", y, n)
-		continue
-	}
-	for i := int64(0); i < n; i++ {
-		input.WriteByte('0' + byte(yVal.Bit(int(i))))
+m, n = max(m, -m), max(n, -n) // maybe the user attached |'-'| to the argument
+seed = -1
+if len(os.Args) == 4 {
+	if k, _ := fmt.Sscanf(os.Args[3], "%d", &seed); k == 1 {
+		seed = max(seed, -seed)
 	}
 }
-out, code := gbgates.GateEval(g, input.String())
-if code < 0 {
-	fmt.Print("??? An internal error occurred!")
-	os.Exit(666)
+
+@ This program may not be user-friendly, but at least it is polite.
+
+@<Prompt...@>=
+var ok bool
+if x, ok = getNumber(in, "\nNumber, please? "); !ok {
+	break
 }
-zVal := new(big.Int)
-for i := 0; i < len(out); i++ {
-	zVal.Lsh(zVal, 1)
-	if out[i] == '1' {
-		zVal.SetBit(zVal, 0, 1)
+if seed < 0 {
+	if y, ok = getNumber(in, "Another? "); !ok { // do the same thing for |y| instead of |x|
+		break
 	}
 }
-z := zVal.String()
 
-@ 두 피연산자의 십진 자릿수 합이 35를 넘으면 곱을 새 줄에 찍는다.
-@<곱 |z|를 찍는다@>=
-sep := ""
-if len(x)+len(y) > 35 {
-	sep = "\n "
-}
-fmt.Printf("%sx%s=%s%s.\n", x, y, sep, z)
+@ The |getNumber| routine returns |false| if the user has typed an empty line, or if there is no more
+input.
 
-@ 함수 |parseArg|는 명령줄 인자에서 앞쪽 정수를 읽는다. 함수 |getNumber|는
-프롬프트를 찍고 한 줄을 읽어, 앞 0을 떼고 음 아닌 십진 숫자열만 받아들인다.
-빈 줄이거나 파일 끝이면 거짓을 돌려주어 실행을 끝내고, 숫자가 아니거나 너무
-길면 채근하고 다시 묻는다. \CEE/ 원본의 |goto|는 반복문으로 옮긴다.
-@<함수들@>=
-func parseArg(s string) (int64, bool) {
-	var v int64
-	k, _ := fmt.Sscanf(s, "%d", &v)
-	return v, k == 1
-}
-
-@ @<함수들@>=
+@<Handy subroutines@>=
 func getNumber(in *bufio.Reader, prompt string) (string, bool) {
 	for {
 		fmt.Print(prompt)
 		line, err := in.ReadString('\n')
-		if err != nil && line == "" {
-			return "", false // 파일 끝
+		if line == "" && err != nil {
+			return "", false
 		}
-		p := 0
-		for p < len(line) && line[p] == '0' {
-			p++ // 앞 0을 건너뛴다
-		}
-		if p < len(line) && line[p] == '\n' {
-			if p > 0 {
-				p-- // 0 하나는 남긴다
-			} else {
-				return "", false // 빈 줄이면 끝낸다
+		p := strings.TrimLeft(line, "0") // bypass leading zeroes
+		if p == "\n" {
+			if line == p {
+				return "", false // empty input terminates the run
 			}
+			p = "0\n" // zero is acceptable
 		}
-		q := p
-		for q < len(line) && line[q] >= '0' && line[q] <= '9' {
-			q++
-		}
-		if q >= len(line) || line[q] != '\n' {
-			fmt.Print("Excuse me... I'm looking for a " +
+		if strings.TrimLeft(p, "0123456789") != "\n" { // check for digits
+			fmt.Print("Excuse me... I'm looking for a ",
 				"nonnegative sequence of decimal digits.")
-			continue
-		}
-		num := line[p:q]
-		if len(num) > 301 {
+		} else if len(p) > 302 {
 			fmt.Print("Sorry, that's too big.")
-			continue
+		} else {
+			return p[:len(p)-1], true
 		}
-		return num, true
 	}
 }
 
-@* 깊이 재기. {\sc GB\_\,GATES}가 낸 게이트 망의 깊이는 정점을 한 번 훑는 것으로
-쉽게 알아낼 수 있다. 입력 게이트나 상수는 깊이가 $0$이고, 그밖의 게이트는 제
-입력들의 최대 깊이보다 $1$ 크다. 정점이 위상 차례로 놓여 있으므로 인수의 깊이는
-이미 셈해져 있다.
+@ The binary value chosen at random by |PartialGates| appears as a
+string of 0s and 1s in |buffer|, in little-endian order. We compute
+the corresponding decimal value by repeated doubling.
 
-이 루틴은 |Prod|이 내놓는 회로에 필요한 것보다 좀 더 일반적이다. 래치(latch)의
-결과는 깊이 $0$으로 친다. 상수 출력은 |gbgates.IsBoolean|으로 걸러낸다.
+If the value turns out to be zero, the whole network will have collapsed.
+Otherwise, however, the |m| inputs from the first operand
+will all remain present, because they all affect the output.
 
-원본은 각 게이트의 깊이를 유틸리티 필드 |u.I|에 적어 두었다. 우리는 그래프를
-건드리지 않도록 지역 슬라이스 |dp|에 담는다.
-@<함수들@>=
-func depth(g *gbgraph.Graph) int64 {
-	if g == nil {
-		return -1 // 그래프가 없다
+@<Set |y| to the decimal value of the second input@>=
+bits := buffer.String()
+y = "0"
+for k := len(bits) - 1; k >= 0; k-- {
+	y = double(y, bits[k])
+}
+if y == "0" {
+	fmt.Printf("Please try another seed value; %d makes the answer zero!\n", seed)
+	os.Exit(5)
+}
+
+@ Here's a subroutine that computes $2y+t$, given a decimal string~|y| and a bit |t|
+that is either |'0'| or~|'1'|. There's a carry into each digit of the result when the digit to
+its right is 5 or more, so we can work from left to right.
+
+@<Handy subroutines@>=
+func double(y string, t byte) string {
+	if y[0] >= '5' {
+		y = "0" + y // the result will have one more digit
 	}
-	dp := make([]int64, g.N)
-	for i := int64(0); i < g.N; i++ {
-		v := &g.Vertices[i]
-		switch v.Y.I {
+	q := make([]byte, len(y))
+	for k := range q {
+		q[k] = '0' + 2*(y[k]-'0')%10
+		if k+1 < len(y) && y[k+1] >= '5' || k+1 == len(y) && t == '1' {
+			q[k]++
+		}
+	}
+	return string(q)
+}
+
+@* Using the network. The reader of the code in the previous section
+will have noticed that we are representing high-precision decimal
+numbers as strings. We might as well do that, since the only
+operations we need to perform on them are input, output, doubling, and
+halving. In fact, arithmetic on strings is kind of fun, if you like
+that sort of thing. (A \GO/ programmer who doesn't like it could use the standard package
+|"math/big"| instead.)
+
+Here is a subroutine that converts a decimal string to a binary string.
+The decimal string is big-endian as usual, but the binary string is
+little-endian. The decimal string is decimated in the process; it
+should end up empty, unless the original value was too big. The subroutine returns
+the |n|-bit binary string, and tells whether or not the value did fit.
+
+@<Handy subroutines@>=
+func decimalToBinary(x string, n int64) (string, bool) {
+	d := []byte(x)
+	s := make([]byte, n)
+	for k := range s {
+		r := byte(0) // remainder
+		for p := range d { // we will divide |d| by 2
+			r = 10*r + d[p] - '0'
+			d[p] = r>>1 + '0'
+			r &= 1
+		}
+		if len(d) > 0 && d[0] == '0' {
+			d = d[1:]
+		}
+		s[k] = '0' + r
+	}
+	return string(s), len(d) == 0
+}
+
+@ @<Use the network to compute the product@>=
+input, ok := decimalToBinary(x, m)
+if !ok {
+	fmt.Printf("(Sorry, %s has more than %d bits.)\n", x, m)
+	continue
+}
+if seed < 0 {
+	more, ok := decimalToBinary(y, n)
+	if !ok {
+		fmt.Printf("(Sorry, %s has more than %d bits.)\n", y, n)
+		continue
+	}
+	input += more
+}
+output, code := gbgates.GateEval(g, input)
+if code < 0 {
+	fmt.Print("??? An internal error occurred!")
+	os.Exit(666) // this can't happen
+}
+@<Convert the binary number in |output| to the decimal string |z|@>
+
+@ The remaining task is almost identical to what we needed to do
+when computing the value of |y| after a random seed was specified.
+But this time the binary number in |output| is big-endian.
+
+@<Convert the binary number in |output| to the decimal string |z|@>=
+z = "0"
+for k := range output {
+	z = double(z, output[k])
+}
+
+@* Calculating the depth. The depth of a gate network produced by {\sc
+GB\_\,GATES} is easily discovered by making one pass over the
+vertices.  An input gate or a constant has depth~0; every other gate
+has depth one greater than the maximum of its inputs.
+
+This routine is more general than it needs to be for the circuits output
+by |Prod|. The result of a latch is considered to have depth~0.
+
+Utility field |u.I| is set to the depth of each individual gate. (The type
+of gate~|v| is |v.Y.I|, and the list of outputs is |g.ZZ.A|.)
+
+@<Handy...@>=
+func depth(g *gbgraph.Graph) int64 { // graph with gates as vertices
+	d := int64(0) // depth of current vertex
+	for v := range g.AllVertices() {
+		switch v.Y.I { // branch on type of gate
 		case 'I', 'L', 'C':
-			dp[i] = 0
+			v.U.I = 0
 		default:
-			var d int64
-			for a := v.Arcs; a != nil; a = a.Next {
-				if t := dp[g.Index(a.Tip)]; t > d {
-					d = t
-				}
-			}
-			dp[i] = 1 + d
+			@<Set |d| to the maximum depth of an operand of |v|@>
+			v.U.I = 1 + d
 		}
 	}
-	var d int64
-	for a := g.ZZ.A; a != nil; a = a.Next {
-		if !gbgates.IsBoolean(a.Tip) {
-			if t := dp[g.Index(a.Tip)]; t > d {
-				d = t
-			}
-		}
-	}
+	@<Set |d| to the maximum depth of an output of |g|@>
 	return d
 }
 
-@* 색인.
+@ @<Set |d| to the maximum depth of an operand of |v|@>=
+d = 0
+for a := range v.AllArcs() {
+	d = max(d, a.Tip.U.I)
+}
+
+@ @<Set |d| to the maximum depth of an output of |g|@>=
+d = 0
+for a := g.ZZ.A; a != nil; a = a.Next {
+	if !gbgates.IsBoolean(a.Tip) {
+		d = max(d, a.Tip.U.I)
+	}
+}
+
+@* Index. Finally, here's a list that shows where the identifiers of this
+program are defined and used.

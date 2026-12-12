@@ -228,6 +228,29 @@ x_coord § =X.I
 y_coord § =Y.I
 z_coord § =Z.I
 
+== gbgates
+alt § =Z.V
+bar § =W.V
+bit § =Z.I
+count "gb_gates.w" -
+foo § =X.V
+lnk § =W.V
+make2 "gb_gates.w" -
+make3 "gb_gates.w" -
+make4 "gb_gates.w" -
+make5 "gb_gates.w" -
+next_vert "gb_gates.w" -
+NULL "C" =nil
+outs § =ZZ.A
+partial_gates "gb_gates.w" =PartialGates
+prefix "gb_gates.w" -
+prod "gb_gates.w" =Prod
+risc "gb_gates.w" =Risc
+risc_state "gb_gates.w" -
+tip "gb_graph.w" =Tip
+typ § =Y.I
+val § =X.I
+
 == roget_components
 arc_from § =X.V
 cat_no "gb_roget.w" =U.I
@@ -261,13 +284,10 @@ r3 § -
 r4 § -
 r5 § -
 r6 § -
-r7 § -
 start § -
 tri § -
 
 == multiply
-BitLen "math/big" -
-sscanf "C" =fmt.Sscanf
 u "gb_graph.w" =U
 
 == girth
