@@ -1,7 +1,10 @@
-//line gbgraph.gw:547
+//line gbgraph.gw:712
 package gbgraph
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestGraph(t *testing.T) {
 	g := NewGraph(2)
@@ -12,15 +15,38 @@ func TestGraph(t *testing.T) {
 	g.NewEdge(u, u, 1)
 	g.NewArc(v, u, -1)
 	if int64(v.Name[7])+g.N != int64(v.Arcs.Next.Tip.Name[7])+g.M-2 {
-		t.Fatal("그래프 자료구조가 아직 제대로 돌지 않는다")
+		t.Fatal("Sorry, the graph data structures aren't working yet.")
 	}
 }
 
-//line gbgraph.gw:573
+//line gbgraph.gw:738
+func TestPartner(t *testing.T) {
+	g := NewGraph(2)
+	u, v := &g.Vertices[0], &g.Vertices[1]
+	g.NewEdge(u, v, 3)
+	g.NewArc(u, v, 4)
+	if a := u.Arcs; a.Partner != nil {
+		t.Fatal("A single arc has a partner!")
+	}
+	e := u.Arcs.Next // the arc from |u| that belongs to the edge
+	if e.Partner == nil || e.Partner.Partner != e ||
+		e.Partner.Tip != u || e.Partner != v.Arcs {
+		t.Fatal("The two arcs of an edge aren't partners!")
+	}
+	if e.Len != 3 || e.Partner.Len != 3 || g.M != 3 {
+		t.Fatal("The lengths or the number of arcs are wrong!")
+	}
+	g.NewEdge(v, v, 7) // a loop
+	if s := v.Arcs; s.Tip != v || s.Next != s.Partner || s.Next.Tip != v {
+		t.Fatal("A loop isn't represented as it was in C!")
+	}
+}
+
+//line gbgraph.gw:765
 func TestMixedArcAndEdge(t *testing.T) {
 	g := NewGraph(4)
 	v := func(i int) *Vertex { return &g.Vertices[i] }
-	g.NewArc(v(0), v(1), 1) // 홀수 번째 호 할당
+	g.NewArc(v(0), v(1), 1) // now the number of arcs is odd
 	g.NewEdge(v(1), v(2), 2)
 	g.NewEdge(v(2), v(3), 3)
 	g.NewArc(v(3), v(0), 4)
@@ -29,53 +55,48 @@ func TestMixedArcAndEdge(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		for a := range v(i).AllArcs() {
 			if a.Partner == nil {
-				continue // |NewArc|로 만든 호는 짝이 없다
+				continue // this arc was made by |NewArc|
 			}
 			edges++
 
-//line gbgraph.gw:600
+//line gbgraph.gw:789
 			if a.Partner.Partner != a {
-				t.Fatalf("짝의 짝이 자기가 아니다")
+				t.Fatalf("The partner of an arc's partner is somebody else!")
 			}
 			if a.Partner.Len != a.Len {
-				t.Errorf("짝의 길이가 다르다: %d, %d", a.Len, a.Partner.Len)
+				t.Errorf("Partners have different lengths: %d, %d", a.Len, a.Partner.Len)
 			}
 			if a.Partner.Tip != v(i) {
-				t.Errorf("짝의 Tip이 출발점이 아니다")
+				t.Errorf("The partner doesn't point back to where we came from")
 			}
 
-//line gbgraph.gw:589
+//line gbgraph.gw:781
 		}
 	}
-	if edges != 6 { // 간선 세 개 = 호 여섯 개
-		t.Errorf("짝 있는 호 = %d, 원함 6", edges)
+	if edges != 6 { // three edges make six arcs
+		t.Errorf("%d arcs have partners, not 6", edges)
 	}
 }
 
-//line gbgraph.gw:611
-func TestPartner(t *testing.T) {
-	g := NewGraph(2)
-	u, v := &g.Vertices[0], &g.Vertices[1]
-	g.NewEdge(u, v, 3)
-	g.NewArc(u, v, 4)
-	if a := u.Arcs; a.Partner != nil {
-		t.Fatal("홑호에 짝이 생겼다")
+//line gbgraph.gw:804
+func TestCompoundID(t *testing.T) {
+	g, a, b := NewGraph(1), NewGraph(1), NewGraph(1)
+	g.MakeDoubleCompoundID("f(", a, ",", b, ")")
+	if g.ID != "f(gb_new_graph(1),gb_new_graph(1))" {
+		t.Errorf("The short ID is %q", g.ID)
 	}
-	e := u.Arcs.Next // 간선의 |u|쪽 호
-	if e.Partner == nil || e.Partner.Partner != e ||
-		e.Partner.Tip != u || e.Partner != v.Arcs {
-		t.Fatal("간선의 두 호가 짝을 이루지 못했다")
+	b.ID = strings.Repeat("x", 160)
+	g.MakeDoubleCompoundID("f(", a, ",", b, ")")
+	if want := "f(gb_new_graph(1)...)," + b.ID[:74] + "...))"; g.ID != want {
+		t.Errorf("The double ID is %q", g.ID)
 	}
-	if e.Len != 3 || e.Partner.Len != 3 || g.M != 3 {
-		t.Fatal("간선의 길이나 호 수가 틀렸다")
-	}
-	g.NewEdge(v, v, 7) // 자기 고리
-	if s := v.Arcs; s.Tip != v || s.Next != s.Partner || s.Next.Tip != v {
-		t.Fatal("자기 고리가 C의 모양대로 놓이지 않았다")
+	g.MakeCompoundID("f(", b, ")")
+	if want := "f(" + b.ID[:153] + "...))"; g.ID != want || len(want) != 160 {
+		t.Errorf("The single ID is %q", g.ID)
 	}
 }
 
-//line gbgraph.gw:636
+//line gbgraph.gw:825
 func TestHashAndIndex(t *testing.T) {
 	g := NewGraph(5)
 	names := []string{"aargh", "abaca", "abaci", "aback", "abaft"}
@@ -84,23 +105,23 @@ func TestHashAndIndex(t *testing.T) {
 	}
 	g.HashSetup()
 	if g.UtilTypes[:2] != "VV" || g.UtilTypes[2:] != "ZZZZZZZZZZZZ" {
-		t.Fatalf("UtilTypes가 바르게 갱신되지 않았다 (%s)", g.UtilTypes)
+		t.Fatalf("UtilTypes wasn't updated properly (%s)", g.UtilTypes)
 	}
 	for i, s := range names {
 		v := g.HashLookup(s)
 		if v == nil {
-			t.Fatalf("%s를 찾지 못했다", s)
+			t.Fatalf("I can't find %s", s)
 		}
 		if g.Index(v) != int64(i) {
-			t.Fatalf("%s의 번호가 %d로 나왔다", s, g.Index(v))
+			t.Fatalf("The index of %s is %d", s, g.Index(v))
 		}
 	}
 	if g.HashLookup("zzzzz") != nil {
-		t.Fatal("없는 이름이 찾아졌다")
+		t.Fatal("I found a name that isn't there")
 	}
 }
 
-//line gbgraph.gw:664
+//line gbgraph.gw:854
 func TestIterators(t *testing.T) {
 	g := NewGraph(3)
 	u := &g.Vertices[0]
@@ -111,14 +132,16 @@ func TestIterators(t *testing.T) {
 		got = append(got, g.Index(x))
 	}
 	if len(got) != 3 || got[0] != 0 || got[1] != 1 || got[2] != 2 {
-		t.Fatalf("AllVertices가 %v를 내줬다", got)
+		t.Fatalf("AllVertices produced %v", got)
 	}
+
+//line gbgraph.gw:870
 	n := 0
 	for range u.AllArcs() {
 		n++
 	}
 	if n != 2 {
-		t.Fatalf("u의 호 수가 %d로 나왔다", n)
+		t.Fatalf("AllArcs produced %d arcs, not 2", n)
 	}
 	n = 0
 	for range u.AllArcs() {
@@ -126,6 +149,8 @@ func TestIterators(t *testing.T) {
 		break
 	}
 	if n != 1 {
-		t.Fatal("AllArcs가 break를 존중하지 않았다")
+		t.Fatal("AllArcs didn't respect the break")
 	}
+
+//line gbgraph.gw:867
 }

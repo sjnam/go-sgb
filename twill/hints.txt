@@ -24,11 +24,17 @@
 # 다른 go-sgb 패키지에서 가져온 이름은 bux.py가 system.bux로 모으므로 여기 없다.
 
 == gbflip
+A "gb_flip.w" =a
 gb_fptr "gb_flip.w" =fptr
 gb_next_rand "gb_flip.w" =Next
 long "C" =int64
+m § :int64
+r § :*RNG
 
 == gbio
+DATA_DIRECTORY "gb_io.w" -
+RestoreGraph - aux:gbsave
+char "C" =byte
 fgets "C" -
 gb_r_open "gb_io.w" =RawOpen
 gb_raw_open "gb_io.w" =RawOpen
@@ -40,6 +46,8 @@ str_buf "gb_io.w" -
 unsigned "C" -
 
 == gbgraph
+RestoreGraph - aux:gbsave
+SaveGraph - aux:gbsave
 aux_data "gb_graph.w" -
 calloc "C" -
 cur_graph "gb_graph.w" -
@@ -52,15 +60,17 @@ gb_free "gb_graph.w" -
 gb_new_arc "gb_graph.w" =NewArc
 gb_new_edge "gb_graph.w" =NewEdge
 gb_recycle "gb_graph.w" -
-data "gb_graph.w" -
 gb_save_string "gb_graph.w" -
 gb_trouble_code "gb_graph.w" -
 gb_typed_alloc "gb_graph.w" =AllocVertex
 gb_virgin_arc "gb_graph.w" =VirginArc
+hash_head "gb_graph.w" =V.V
 hash_in "gb_graph.w" =HashIn
+hash_link "gb_graph.w" =U.V
 hash_lookup "gb_graph.w" =HashLookup
 hash_out "gb_graph.w" -
 hash_setup "gb_graph.w" =HashSetup
+id "gb_graph.w" =ID
 io "io" :package
 next "gb_graph.w" =Next
 null_string "gb_graph.w" =""
@@ -68,20 +78,21 @@ panic_code "gb_graph.w" =PanicCode
 switch_to_graph "gb_graph.w" -
 verbose "gb_graph.w" -
 vertices "gb_graph.w" =Vertices
-visit § -
+ww "gb_graph.w" =WW
+xx "gb_graph.w" =XX
+yy "gb_graph.w" =YY
+zz "gb_graph.w" =ZZ
 
 == gbsort
 Words - aux:gbwords
 alt_sorted "gb_sort.w" -
-char "C" -
 dir - aux:gbwords
-extern "C" -
 gb_linksort "gb_sort.w" =LinkSort
 gb_sorted "gb_sort.w" -
 key "gb_sort.w" =Key
 link "gb_sort.w" =Link
 long "C" =int64
-lookAt § -
+node "gb_sort.w" =Node
 words "gb_words.w" =Words
 wtThreshold - aux:gbwords
 wtVector - aux:gbwords

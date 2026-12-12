@@ -1,5 +1,5 @@
-% go-sgb의 여러 .gw가 공유하는 gweave 서식 힌트.
-% 각 모듈 .gw의 첫 줄에서 @i ../gbtypes.gw 로 끌어온다.
+% Formatting hints for gweave, shared by all the webs of go-sgb.
+% Each web pulls them in near its beginning with @i ../gbtypes.gw.
 @d CantOpenFile	CantCloseFile	BadFirstLine BadSecondLine
 @d BadThirdLine	BadFourthLine	FileEndedPrematurely
 @d MissingNewline	WrongNumberOfLines WrongChecksum

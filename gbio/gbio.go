@@ -1,4 +1,4 @@
-//line gbio.gw:38
+//line gbio.gw:30
 package gbio
 
 import (
@@ -9,44 +9,76 @@ import (
 	"path/filepath"
 )
 
-//line gbio.gw:65
+//line gbio.gw:64
 type IOErrors int64
 
 const (
-	CantOpenFile         IOErrors = 1 << iota // 파일 열기가 실패했다
-	CantCloseFile                             // 파일 닫기가 실패했다
-	BadFirstLine                              // 데이터 파일의 첫째 줄이 온당치 않다
-	BadSecondLine                             // 둘째 줄이 검사를 통과하지 못했다
-	BadThirdLine                              // 셋째 줄이 비뚤어져 있다
-	BadFourthLine                             // 이 비트가 언제 켜지는지는 짐작에 맡긴다
-	FileEndedPrematurely                      // 줄을 읽는 도중 파일이 끝났다
-	MissingNewline                            // 줄이 너무 길거나 개행이 없다
-	WrongNumberOfLines                        // 줄 수가 틀렸다
-	WrongChecksum                             // 검사합이 틀렸다
-	NoFileOpen                                // 열려 있지 않은 파일을 닫으려 했다
-	BadLastLine                               // 마지막 줄의 형식이 틀렸다
+	CantOpenFile         IOErrors = 1 << iota // bit set if |os.Open| fails
+	CantCloseFile                             // bit set if closing the file fails
+	BadFirstLine                              // bit set if the data file's first line isn't legit
+	BadSecondLine                             // bit set if the second line doesn't pass muster
+	BadThirdLine                              // bit set if the third line is awry
+	BadFourthLine                             // guess when this bit is set
+	FileEndedPrematurely                      // bit set if there's nothing left to read
+	MissingNewline                            // bit set if line is too long or |'\n'| is missing
+	WrongNumberOfLines                        // bit set if the line count is wrong
+	WrongChecksum                             // bit set if the checksum is wrong
+	NoFileOpen                                // bit set if user tries to close an unopened file
+	BadLastLine                               // bit set if final line has incorrect form
 )
 
-func (e IOErrors) Error() string {
-	return fmt.Sprintf("gbio: 오류 부호 %#x", int64(e))
-}
-
-//line gbio.gw:93
+//line gbio.gw:95
 type File struct {
-	file       *os.File      // 열린 파일; 닫힌 뒤에는 |nil|
-	rd         *bufio.Reader // |file|을 감싼 버퍼 입력
-	name       string        // 머리글과 꼬리글 검사에 쓰는, 경로를 뗀 파일 이름
-	buffer     []byte        // 현재 줄; 항상 |'\n'|으로 끝난다
-	pos        int           // 지금 관심 있는 문자의 위치
-	moreData   bool          // 아직 읽을 데이터가 남아 있는가?
-	lineNo     int64         // 파일 안에서의 현재 줄 번호
-	totLines   int64         // 데이터 줄의 총수
-	magic      int64         // 현재까지의 검사합
-	finalMagic int64         // 마지막에 나와야 할 검사합
-	errors     IOErrors      // 지금까지 눈에 띈 이상들
+
+//line gbio.gw:100
+	errors IOErrors // record of anomalies noted by {\sc GB\_\,IO} routines
+
+//line gbio.gw:109
+	buffer []byte        // the current line of input
+	pos    int           // index in |buffer| of the current character of interest
+	file   *os.File      // the file itself, or |nil| if it has been closed
+	rd     *bufio.Reader // buffered input from |file|
+
+//line gbio.gw:178
+	magic      int64 // current checksum value
+	lineNo     int64 // current line number in file
+	finalMagic int64 // desired final magic number
+	totLines   int64 // total number of data lines
+	moreData   bool  // is there data still waiting to be read?
+
+//line gbio.gw:443
+	name string // name of the data file, without a prefix
+
+//line gbio.gw:97
 }
 
-//line gbio.gw:115
+//line gbio.gw:191
+const checksumPrime = 1<<30 - 83 // large prime such that $2p+|unexpectedChar|$ won't overflow
+
+//line gbio.gw:213
+const unexpectedChar = 127 // default |icode| value
+
+const imap = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+	"abcdefghijklmnopqrstuvwxyz" +
+	"_^~&@,;.:?!%#$+-*/|\\<=>()[]{}`'\" \n"
+
+//line gbio.gw:224
+var icode = func() (t [256]byte) { // mapping of characters to internal codes
+	for i := range t {
+		t[i] = unexpectedChar
+	}
+	for k, c := range []byte(imap) {
+		t[c] = byte(k)
+	}
+	return
+}()
+
+//line gbio.gw:82
+func (e IOErrors) Error() string {
+	return fmt.Sprintf("gbio: error code %#x", int64(e))
+}
+
+//line gbio.gw:127
 func (f *File) fillBuf() {
 	f.buffer = f.buffer[:0]
 	for len(f.buffer) < 80 {
@@ -63,8 +95,10 @@ func (f *File) fillBuf() {
 			break
 		}
 	}
+
+//line gbio.gw:148
 	if k := bytes.IndexByte(f.buffer, 0); k >= 0 {
-		f.buffer = f.buffer[:k] // 널 문자에서 줄이 끊긴 셈 친다
+		f.buffer = f.buffer[:k] // a null character cuts the line short
 	}
 	if n := len(f.buffer); n == 0 || f.buffer[n-1] != '\n' {
 		f.errors |= MissingNewline
@@ -72,33 +106,15 @@ func (f *File) fillBuf() {
 		f.buffer = f.buffer[:n-1]
 	}
 	for len(f.buffer) > 0 && f.buffer[len(f.buffer)-1] == ' ' {
-		f.buffer = f.buffer[:len(f.buffer)-1] // 줄 끝 공백을 걷어낸다
+		f.buffer = f.buffer[:len(f.buffer)-1] // move back over trailing blanks
 	}
-	f.buffer = append(f.buffer, '\n')
-	f.pos = 0
+	f.buffer = append(f.buffer, '\n') // newline is always present at end of line
+
+//line gbio.gw:144
+	f.pos = 0 // get ready to read |buffer[0]|
 }
 
-//line gbio.gw:163
-const checksumPrime = 1<<30 - 83 // 마법의 수를 만드는 큰 소수 $p$
-
-//line gbio.gw:182
-const unexpectedChar = 127 // |imap|에 없는 문자들의 내부 부호
-
-const imap = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-	"abcdefghijklmnopqrstuvwxyz" +
-	"_^~&@,;.:?!%#$+-*/|\\<=>()[]{}`'\" \n"
-
-var icode = func() (t [256]byte) {
-	for i := range t {
-		t[i] = unexpectedChar
-	}
-	for k, c := range []byte(imap) {
-		t[c] = byte(k)
-	}
-	return
-}()
-
-//line gbio.gw:203
+//line gbio.gw:239
 func ImapChr(d int64) byte {
 	if d < 0 || d >= int64(len(imap)) {
 		return 0
@@ -110,8 +126,8 @@ func ImapOrd(c byte) int64 {
 	return int64(icode[c])
 }
 
-//line gbio.gw:218
-func NewChecksum(s string, old int64) int64 {
+//line gbio.gw:258
+func NewChecksum(s string, old int64) int64 { // compute change in magic number
 	a := old
 	for i := range len(s) {
 		a = (a + a + ImapOrd(s[i])) % checksumPrime
@@ -119,8 +135,8 @@ func NewChecksum(s string, old int64) int64 {
 	return a
 }
 
-//line gbio.gw:231
-func (f *File) NextLine() {
+//line gbio.gw:269
+func (f *File) NextLine() { // advance to next line of the data file
 	f.lineNo++
 	if f.lineNo > f.totLines {
 		f.moreData = false
@@ -133,13 +149,13 @@ func (f *File) NextLine() {
 	}
 }
 
-//line gbio.gw:247
-func (f *File) EOF() bool {
+//line gbio.gw:286
+func (f *File) EOF() bool { // has the data all been read?
 	return !f.moreData
 }
 
-//line gbio.gw:259
-func (f *File) Char() byte {
+//line gbio.gw:301
+func (f *File) Char() byte { // get next character of current line, or |'\n'|
 	if f.pos < len(f.buffer) {
 		c := f.buffer[f.pos]
 		f.pos++
@@ -148,14 +164,14 @@ func (f *File) Char() byte {
 	return '\n'
 }
 
-func (f *File) Backup() {
+func (f *File) Backup() { // move back ready to scan a character again
 	if f.pos > 0 {
 		f.pos--
 	}
 }
 
-//line gbio.gw:289
-func (f *File) Digit(d int64) int64 {
+//line gbio.gw:341
+func (f *File) Digit(d int64) int64 { // |f.Digit(d)| reads a digit between 0 and |d-1|
 	if f.pos == len(f.buffer) {
 		return -1
 	}
@@ -167,7 +183,7 @@ func (f *File) Digit(d int64) int64 {
 	return v
 }
 
-func (f *File) Number(d int64) int64 {
+func (f *File) Number(d int64) int64 { // |f.Number(d)| reads a radix-|d| number
 	var a int64
 	for f.pos < len(f.buffer) {
 		v := ImapOrd(f.buffer[f.pos])
@@ -180,8 +196,8 @@ func (f *File) Number(d int64) int64 {
 	return a
 }
 
-//line gbio.gw:326
-func (f *File) String(c byte) string {
+//line gbio.gw:384
+func (f *File) String(c byte) string { // |f.String(c)| reads a string delimited by |c|
 	start := f.pos
 	for f.pos < len(f.buffer) && f.buffer[f.pos] != c {
 		f.pos++
@@ -189,8 +205,10 @@ func (f *File) String(c byte) string {
 	return string(f.buffer[start:f.pos])
 }
 
-//line gbio.gw:347
-func RawOpen(name string) (*File, error) {
+//line gbio.gw:408
+func RawOpen(name string) (*File, error) { // open a file for GraphBase input
+
+//line gbio.gw:430
 	baseName := filepath.Base(name)
 	file, err := os.Open(name)
 	if err != nil {
@@ -199,19 +217,21 @@ func RawOpen(name string) (*File, error) {
 			return nil, CantOpenFile
 		}
 	}
+
+//line gbio.gw:410
 	f := &File{
 		file:     file,
 		rd:       bufio.NewReader(file),
 		name:     baseName,
 		moreData: true,
-		totLines: 0x7fffffff, // ``무한히 많은'' 줄을 허용
+		totLines: 0x7fffffff, // allow ``infinitely many'' lines
 	}
 	f.fillBuf()
 	return f, nil
 }
 
-//line gbio.gw:386
-func Open(name string) (*File, error) {
+//line gbio.gw:454
+func Open(name string) (*File, error) { // open a GraphBase data file
 	f, err := RawOpen(name)
 	if err != nil {
 		return nil, err
@@ -222,26 +242,30 @@ func Open(name string) (*File, error) {
 		return nil, f.errors
 	}
 
-//line gbio.gw:408
+//line gbio.gw:493
 	if !bytes.HasPrefix(f.buffer, []byte("* File \""+f.name+"\"")) {
 		return bad(BadFirstLine)
 	}
 
-//line gbio.gw:397
+//line gbio.gw:465
 
-//line gbio.gw:413
+//line gbio.gw:498
 	f.fillBuf()
 	if f.buffer[0] != '*' {
 		return bad(BadSecondLine)
 	}
+
+//line gbio.gw:466
+
+//line gbio.gw:504
 	f.fillBuf()
 	if f.buffer[0] != '*' {
 		return bad(BadThirdLine)
 	}
 
-//line gbio.gw:398
+//line gbio.gw:467
 
-//line gbio.gw:423
+//line gbio.gw:510
 	f.fillBuf()
 	if !bytes.HasPrefix(f.buffer, []byte("* (Checksum parameters ")) {
 		return bad(BadFourthLine)
@@ -256,13 +280,13 @@ func Open(name string) (*File, error) {
 		return bad(BadFourthLine)
 	}
 
-//line gbio.gw:399
-	f.NextLine() // 이제 첫 실제 데이터 줄이 버퍼에 있다
+//line gbio.gw:468
+	f.NextLine() // the first line of real data is now in the buffer
 	return f, nil
 }
 
-//line gbio.gw:447
-func (f *File) Close() error {
+//line gbio.gw:530
+func (f *File) Close() error { // close a GraphBase data file; return |nil| if OK
 	if f.file == nil {
 		f.errors |= NoFileOpen
 		return f.errors
@@ -271,11 +295,13 @@ func (f *File) Close() error {
 	if !bytes.HasPrefix(f.buffer, []byte("* End of file \""+f.name+"\"")) {
 		f.errors |= BadLastLine
 	}
-	f.buffer = f.buffer[:0] // 이로써 입출력 루틴은 사실상 멈춘다
+	f.buffer = f.buffer[:0]
 	f.pos = 0
-	f.moreData = false
+	f.moreData = false // now the {\sc GB\_\,IO} routines are effectively shut down
 	err := f.file.Close()
 	f.file = nil
+
+//line gbio.gw:548
 	if err != nil {
 		f.errors |= CantCloseFile
 	} else if f.lineNo != f.totLines+1 {
@@ -287,10 +313,12 @@ func (f *File) Close() error {
 		return f.errors
 	}
 	return nil
+
+//line gbio.gw:545
 }
 
-//line gbio.gw:480
-func (f *File) RawClose() int64 {
+//line gbio.gw:569
+func (f *File) RawClose() int64 { // close file and return the checksum
 	if f.file != nil {
 		f.file.Close()
 		f.buffer = f.buffer[:0]

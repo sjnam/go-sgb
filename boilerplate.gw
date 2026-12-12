@@ -1,0 +1,33 @@
+% This material goes at the beginning of every web in go-sgb that renders
+% a program of the Stanford GraphBase; it is the counterpart of boilerplate.w.
+
+\font\ninett=cmtt9
+\def\botofcontents{\vskip 0pt plus 1filll
+    \ninerm\baselineskip10pt
+    \noindent This is a {\ninett GWEB} version, written in Go, of a program by
+    Donald~E. Knuth that belongs to the Stanford GraphBase,
+    \copyright\ 1993 Stanford University.
+    \bigskip\noindent
+    This file is {\it not\/} part of the Stanford GraphBase. It is a modified
+    version under a new name, as the conditions of distribution of
+    the GraphBase require, and the
+    original files remain the only authoritative ones.
+    Knuth's own words have been kept wherever they still apply, so
+    ``I'' and ``the author'' always mean Knuth. Everything said
+    about Go, and every remark about ``the original,'' was added by the
+    translator, who is to blame for any errors in this version.
+    \smallskip\noindent
+    The programs are offered in the hope that they are correct and useful,
+    but no warranty of any kind should be assumed.
+    \smallskip\noindent
+    Preliminary work on the Stanford GraphBase project
+    was supported in part by National Science
+    Foundation grant CCR-86-10181.}
+
+% These are said just before the first starred section.
+\def\prerequisite#1{\noindent
+    Important: Before reading {\sc\title},
+    please read or at least skim the program for {\sc#1}.\bigskip}
+\def\prerequisites#1#2{\noindent
+    Important: Before reading {\sc\title}, please read
+    or at least skim the programs for {\sc#1} and {\sc#2}.\bigskip}
