@@ -1,107 +1,177 @@
-//line gbraman.gw:812
+//line gbraman.gw:791
 package gbraman
 
-import "testing"
+import (
+	"testing"
 
-func TestRamanBasic(t *testing.T) {
-	cases := []struct {
-		p, q, typ, reduce int64
-		n, m              int64
-		id                string
+	"github.com/sjnam/go-sgb/gbgraph"
+)
+
+//line gbraman.gw:803
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
+	if err != nil {
+		panic(err)
+	}
+	return g
+}
+
+//line gbraman.gw:889
+func once(v *gbgraph.Vertex) func(func(*gbgraph.Arc) bool) {
+	return func(yield func(*gbgraph.Arc) bool) {
+		for a := range v.AllArcs() {
+			if a.Next != nil && a.Next.A.I == a.A.I {
+				continue
+			}
+			if !yield(a) {
+				return
+			}
+		}
+	}
+}
+
+//line gbraman.gw:815
+func TestEigenvalues(t *testing.T) {
+	cases := 0
+	for _, p := range []int64{2, 3, 5, 7, 11, 13, 17} {
+		for q := int64(3); q < 30; q += 2 {
+			for typ := int64(1); typ <= 4; typ++ {
+				g, err := Raman(p, q, typ, 0)
+				if err != nil || g.N > 400 {
+					continue
+				}
+				cases++
+
+//line gbraman.gw:838
+				parity := map[*gbgraph.Vertex]int{&g.Vertices[0]: 0}
+				bipartite := true
+				for list := []*gbgraph.Vertex{&g.Vertices[0]}; len(list) > 0; list = list[1:] {
+					for a := range list[0].AllArcs() {
+						if d, seen := parity[a.Tip]; !seen {
+							parity[a.Tip] = 1 - parity[list[0]]
+							list = append(list, a.Tip)
+						} else if d == parity[list[0]] {
+							bipartite = false
+						}
+					}
+				}
+				if int64(len(parity)) != g.N || bipartite != (typ == 4) {
+					t.Errorf("%s: %d vertices reached, bipartite=%v", g.ID, len(parity), bipartite)
+				}
+
+//line gbraman.gw:826
+
+//line gbraman.gw:858
+				k := float64(p + 1)
+				m := make([][]float64, g.N)
+				for i := range m {
+					v := &g.Vertices[i]
+					m[i] = make([]float64, g.N)
+					for j := range m {
+						m[i][j] = k * k / float64(g.N)
+						if bipartite {
+							m[i][j] *= 2 * float64(1-(parity[v]+parity[&g.Vertices[j]])%2)
+						}
+					}
+					m[i][i] += 4*float64(p) + 1e-6
+					for a := range once(v) {
+						for b := range once(a.Tip) {
+							m[i][g.Index(b.Tip)]--
+						}
+					}
+				}
+				for i := range m {
+					if m[i][i] <= 0 {
+						t.Fatalf("%s isn't a Ramanujan graph", g.ID)
+					}
+					for j := i + 1; j < len(m); j++ {
+						f := m[j][i] / m[i][i]
+						for l := i; l < len(m); l++ {
+							m[j][l] -= f * m[i][l]
+						}
+					}
+				}
+
+//line gbraman.gw:827
+			}
+		}
+	}
+	if cases != 110 {
+		t.Errorf("there were %d cases", cases)
+	}
+}
+
+//line gbraman.gw:906
+func TestArcNumbers(t *testing.T) {
+	for _, s := range [][3]int64{{2, 3, 1}, {2, 17, 2}, {3, 5, 4}, {11, 5, 2}, {19, 5, 3}, {71, 3, 4}} {
+		p, q, typ := s[0], s[1], s[2]
+		g, gg := must(Raman(p, q, typ, 0)), must(Raman(p, q, typ, 1))
+		for i := range g.N {
+			v, next := &g.Vertices[i], int64(0)
+			neighbors := make(map[int64]bool)
+			for a := range once(v) {
+				if a.A.I != next {
+					t.Fatalf("%s: arc %d of %s is numbered %d", g.ID, next, v.Name, a.A.I)
+				}
+				next++
+				neighbors[g.Index(a.Tip)] = true
+			}
+			delete(neighbors, i)
+
+//line gbraman.gw:927
+			last := int64(-1)
+			for a := range gg.Vertices[i].AllArcs() {
+				if !neighbors[gg.Index(a.Tip)] || a.A.I <= last {
+					t.Errorf("%s: %s has a bad arc numbered %d", gg.ID, v.Name, a.A.I)
+				}
+				delete(neighbors, gg.Index(a.Tip))
+				last = a.A.I
+			}
+			if next != p+1 || len(neighbors) != 0 {
+				t.Errorf("%s: %s has %d arcs and lacks %d", g.ID, v.Name, next, len(neighbors))
+			}
+
+//line gbraman.gw:922
+		}
+	}
+}
+
+//line gbraman.gw:943
+func TestExamples(t *testing.T) {
+	for _, s := range []struct {
+		p, q, typ, reduce, n, m int64
+		id                      string
 	}{
 		{2, 3, 1, 0, 4, 14, "raman(2,3,1,0)"},
-		{2, 3, 0, 0, 24, 72, "raman(2,3,4,0)"},
-		{3, 5, 1, 0, 6, 24, "raman(3,5,1,0)"},
-		{3, 5, 0, 0, 120, 480, "raman(3,5,4,0)"},
-		{5, 13, 0, 0, 2184, 13104, "raman(5,13,4,0)"},
-		{2, 17, 0, 0, 2448, 7344, "raman(2,17,3,0)"},
-		{3, 5, 0, 1, 120, 480, "raman(3,5,4,1)"},
+		{2, 43, 0, 0, 79464, 3 * 79464, "raman(2,43,4,0)"},
+		{3, 46337, 1, 0, 46338, 4 * 46338, "raman(3,46337,1,0)"},
 		{31, 3, 0, 4, 12, 96, "raman(31,3,3,4)"},
-	}
-	for _, c := range cases {
-		g, err := Raman(c.p, c.q, c.typ, c.reduce)
-		if err != nil {
-			t.Errorf("Raman(%d,%d,%d,%d) 오류: %v", c.p, c.q, c.typ, c.reduce, err)
-			continue
-		}
-		if g.N != c.n || g.M != c.m || g.ID != c.id {
-			t.Errorf("Raman(%d,%d,%d,%d) = N=%d M=%d id=%q; 기대 N=%d M=%d id=%q",
-				c.p, c.q, c.typ, c.reduce, g.N, g.M, g.ID, c.n, c.m, c.id)
+	} {
+		g := must(Raman(s.p, s.q, s.typ, s.reduce))
+		if g.N != s.n || g.M != s.m || g.ID != s.id {
+			t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
 		}
 	}
 }
 
-func TestRamanBadSpecs(t *testing.T) {
-	if _, err := Raman(2, 5, 2, 0); err == nil {
-		t.Error("Raman(2,5,2,0)는 오류를 돌려줘야 한다")
-	}
-}
-
-//line gbraman.gw:855
-func TestRamanTypeZeroExample(t *testing.T) {
-	g, err := Raman(2, 43, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.ID != "raman(2,43,4,0)" {
-		t.Errorf("ID = %q, type 4를 골라야 한다", g.ID)
-	}
-	if g.N != 44*43*42 {
-		t.Errorf("N = %d, 원함 %d", g.N, 44*43*42)
-	}
-
-//line gbraman.gw:872
-	for i := int64(0); i < g.N; i++ {
-		d := 0
-		for range g.Vertices[i].AllArcs() {
-			d++
-		}
-		if d != 3 {
-			t.Fatalf("정점 %d의 차수 = %d, 원함 3", i, d)
-		}
-	}
-
-//line gbraman.gw:867
-}
-
-//line gbraman.gw:887
-func TestVertexCountFormulas(t *testing.T) {
-	const q = 13
-	for _, c := range []struct {
-		p, typ, want int64
+//line gbraman.gw:963
+func TestBadSpecs(t *testing.T) {
+	for _, s := range []struct {
+		p, q, typ int64
+		err       gbgraph.PanicCode
 	}{
-		{3, 1, q + 1},
-		{3, 2, q * (q + 1) / 2},
-		{3, 3, (q - 1) * q * (q + 1) / 2},
-		{5, 4, (q - 1) * q * (q + 1)},
+		{3, 2, 1, gbgraph.VeryBadSpecs},
+		{3, 46349, 1, gbgraph.VeryBadSpecs},
+		{1, 5, 1, gbgraph.VeryBadSpecs + 1},
+		{5, 33, 1, gbgraph.BadSpecs + 1},
+		{2, 5, 1, gbgraph.BadSpecs + 2},
+		{5, 5, 1, gbgraph.BadSpecs + 3},
+		{3, 5, 3, gbgraph.BadSpecs + 4},
+		{3, 1291, 0, gbgraph.BadSpecs + 5},
+		{1 << 28, 3, 1, gbgraph.BadSpecs + 6},
+		{9, 5, 1, gbgraph.BadSpecs + 7},
 	} {
-		g, err := Raman(c.p, q, c.typ, 0)
-		if err != nil {
-			t.Errorf("Raman(%d,%d,%d,0): %v", c.p, q, c.typ, err)
-			continue
-		}
-		if g.N != c.want {
-			t.Errorf("type %d: N = %d, 원함 %d", c.typ, g.N, c.want)
-		}
-	}
-}
-
-//line gbraman.gw:913
-func TestGeneratorCount(t *testing.T) {
-	for _, c := range []struct{ p, q, deg int64 }{
-		{3, 13, 4},
-		{5, 13, 6},
-	} {
-		g, err := Raman(c.p, c.q, 1, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d := 0
-		for range g.Vertices[0].AllArcs() {
-			d++
-		}
-		if int64(d) != c.deg {
-			t.Errorf("p=%d일 때 차수 = %d, 원함 %d", c.p, d, c.deg)
+		if g, err := Raman(s.p, s.q, s.typ, 0); g != nil || err != s.err {
+			t.Errorf("Raman(%d,%d,%d,0) gives error %v, not %v", s.p, s.q, s.typ, err, s.err)
 		}
 	}
 }

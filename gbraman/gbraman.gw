@@ -1,932 +1,986 @@
-% go-sgb: 커누스의 Stanford GraphBase를 한글 GWEB로 옮긴 것.
-% 이 파일은 gb_raman.w를 Go로 이식한다.
+% This is a GWEB (Go) version of gb_raman.w, (c) 1993 Stanford University.
+% It is not part of the Stanford GraphBase.
+@i ../boilerplate.gw
 @i ../gbtypes.gw
 
-\input kotexgweb
 \def\title{GB\_\,RAMAN}
-\let\==\equiv % 합동 기호
+\let\==\equiv % congruence sign
 
-@* 들어가며. 이 모듈은 |Raman| 서브루틴을 내놓는다. Alexander Lubotzky,
-@^Lubotzky, Alexander@>@^Phillips, Ralph Saul@>@^Sarnak, Peter@>
-Ralph Phillips, Peter Sarnak이 세운 이론에 바탕해 ``Ramanujan 그래프''의 한
-@^Ramanujan 그래프@>
-갈래를 짓는다 [{\sl Combinatorica \bf8} (1988), 261--277 참고].
+\prerequisite{GB\_\,GRAPH}
+@* Introduction. This GraphBase module contains the |Raman| subroutine,
+which creates a family of ``Ramanujan graphs'' based on a theory
+developed by Alexander Lubotzky, Ralph Phillips, and Peter Sarnak
+@^Lubotzky, Alexander@>
+@^Phillips, Ralph Saul@>
+@^Sarnak, Peter@>
+[see {\sl Combinatorica \bf8} (1988), 261--277].
 
-Ramanujan 그래프는 다음 성질들로 정의된다. 연결된 무향 그래프이고, 모든 정점의
-차수가 $k$이며, 인접 행렬의 모든 고윳값이 $\pm k$이거나 절댓값이
-$\le2\sqrt{\mathstrut k-1}$이다. 이런 그래프는 좋은 확장(expansion) 성질과 작은
-지름, 그리고 비교적 작은 독립집합을 갖는 것으로 알려져 있다. 또 이분 그래프가
-아닌 한
-$$k\big/\bigl(2\sqrt{\mathstrut k-1}\,\bigr)$$
-가지보다 적은 색으로는 칠할 수 없다. 여기서 짓는 Ramanujan 그래프의 구체적인
-예들은 정수 계수 사원수(quaternion)의 흥미로운 성질에 바탕한다. 쓰임새는 데모
-{\sc GIRTH}에서 볼 수 있다.
+Ramanujan graphs are defined by the following properties:
+@^Ramanujan graphs@>
+They are connected, undirected graphs in which every vertex has
+degree~$k$, and every eigenvalue of the adjacency matrix
+is either $\pm k$ or has absolute value $\le2\sqrt{\mathstrut k-1}$.
+Such graphs are known to have good expansion properties, small diameter,
+and relatively small independent sets; they cannot be colored with
+fewer than $k/\bigl(2\sqrt{\mathstrut k-1}\,\bigr)$ colors unless they are
+bipartite. The particular examples of Ramanujan graphs constructed here
+are based on interesting properties of quaternions with integer coefficients.
 
-@ 함수 |Raman(p,q,typ,reduce)|는 각 정점의 차수가 |p+1|인 무향 그래프를 짓는다.
-정점 수는 |typ=1|이면 |q+1|, |typ=2|이면 ${1\over2}q(q+1)$, |typ=3|이면
-${1\over2}(q-1)q(q+1)$, |typ=4|이면 |(q-1)q(q+1)|이다. 그래프는 |typ=4|일
-때만 이분이다.
+An example of the use of this procedure can be found in the demo program
+called {\sc GIRTH}.
 
-인자 |p|와 |q|는 서로 다른 소수여야 하고 |q|는 홀수여야 한다. 여기에 더해 제약이
-몇 가지 붙는다. 조건 |p=2|이면 |q|가 $q\bmod8\in\{1,3\}$이면서
-$q\bmod13\in\{1,3,4,9,10,12\}$를 만족해야 한다---이 조건 하나로 모든 소수의
-4분의 1쯤이 걸러진다. 또 |typ=3|이면 |p|가 |q|를 법으로 하는 이차 잉여라야
-한다. 다시 말해 $x^2\=p\pmod q$인 정수 $x$가 있어야 한다. 조건 |typ=4|이면
-거꾸로 |p|가 이차 잉여가 아니라야 한다.
+@ The subroutine call |Raman(p,q,typ,reduce)|
+constructs an undirected graph in which each vertex has degree~|p+1|.
+The number of vertices is~|q+1| if |typ==1|, or~${1\over2}q(q+1)$ if |typ==2|,
+or ${1\over2}(q-1)q(q+1)$ if |typ==3|, or |(q-1)*q*(q+1)| if
+|typ==4|. The graph will be bipartite if and only if it has type~4.
+Parameters |p| and |q| must be distinct prime numbers,
+and |q|~must be odd. Furthermore there are additional restrictions:
+If |p==2|, the other parameter |q| must satisfy $q\bmod8\in\{1,3\}$
+and $q\bmod13\in\{1,3,4,9,10,12\}$; this rules out about three fourths of
+all primes. (The original says ``one fourth,'' but that's the fraction of the primes
+that survive.) Moreover, if |typ==3| the value of |p| must be a
+quadratic residue modulo~$q$; in other words, there must be an
+integer~$x$ such that $x^2\=p$ (mod~$q$). If |typ==4|, the value of |p|
+must not be a quadratic residue.
 
-@ 인자 |typ=0|을 주면 절차가 허용되는 가장 큰 |typ|(3이나 4)을 스스로 고르고, 고른
-값이 그래프 |ID| 문자열에 적힌다. 예컨대 |typ=0|, |p=2|, |q=43|이면 2가 43을
-법으로 하는 이차 잉여가 아니므로 type 4 그래프가 만들어진다. 그 그래프는 정점이
-$44\times43\times42=79464$개이고 각 정점의 차수가 3이다. (type 3과 4의 그래프는
-|q|가 제법 작아도 꽤 커질 수 있음에 유의하라.)
+If you specify |typ==0|, the procedure
+will choose the largest permissible type (either 3 or~4);
+the value of the type selected will
+appear as part of the string placed in the resulting graph's |ID| field.
+For example, if |typ==0|, |p==2|, and |q==43|, a type~4 graph will be
+generated, because 2 is not a quadratic residue modulo~43. This
+graph will have $44\times43\times42=79464$ vertices, each of degree~3.
+(Notice that graphs of types 3 and~4 can be quite large even when
+|q| is rather small.)
 
-인자 |q|의 최댓값은 46337이다. 제곱이 $2^{31}$보다 작은 가장 큰 소수다. 물론 이 값은
-type 1 그래프에나 쓸 만하다.
+The largest permissible value of |q| is 46337; this is the largest
+prime whose square is less than $2^{31}$. Of course you would use
+it only for a graph of type~1.
 
-인자 |reduce|가 0이 아니면 자기 고리와 중복 간선을 없앤다. 그러면 위에서 말한 바와
-달리 어떤 정점의 차수는 |p+1|보다 작아질 수 있다.
+If |reduce| is nonzero, loops and multiple edges will be suppressed.
+In this case the degrees of some vertices might turn out to be less than~|p+1|,
+in spite of what was said above.
 
-type 4 그래프는 이분이지만, GraphBase의 다른 이분 그래프들과 달리 정점이 두
-덩이로 갈라져 있지는 않다. 모든 간선의 길이는 1이다.
+Although type 4 graphs are bipartite, the vertices
+are not separated into two blocks as in other bipartite
+graphs produced by GraphBase routines.
 
-@ 문제가 생기면 |Raman|은 무엇이 잘못됐는지 밝히는 오류를 돌려준다. \CEE/ 원본이
-전역 |panic_code|에 담던 코드들에 대응한다. 메모리 부족은 \GO/의 쓰레기 수거기
-아래서 실질적으로 안 나므로, 정수론적 실패만 구분한다.
+All edges of the graphs have length 1.
+
+(The third parameter was called |type| in the original program; but that's a reserved word of \GO/.)
+
+@ If the |Raman| routine encounters a problem, it returns |nil| and an error,
+namely a |gbgraph.PanicCode| that identifies the type of failure.
+Otherwise |Raman| returns a pointer to the newly created graph, which
+will be represented with the data structures explained in {\sc GB\_\,GRAPH},
+and the error is~|nil|.
+
+@ The \GO/ file \.{gbraman.go} has the following general shape:
 
 @c
 package gbraman
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	@#
-	"github.com/sjnam/go-sgb/gbgraph"
+	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
 )
 
-@<오류 값@>
-@<타입 선언@>
-@<Raman 서브루틴@>
-@<수 이론 서브루틴@>
-@<정점 라벨 서브루틴@>
-@<생성원 서브루틴@>
-@<간선 잇기 서브루틴@>
-@<보조 서브루틴@>
+@<Type declarations@>
+@<Private subroutines@>
 
-@ @<오류 값@>=
-var (
-	ErrQRange    = errors.New("q is out of range")
-	ErrPRange    = errors.New("p is out of range")
-	ErrQNotPrime = errors.New("q is not prime")
-	ErrQIncompat = errors.New("q is not compatible with p=2")
-	ErrPMultQ    = errors.New("p is a multiple of q")
-	ErrWrongType = errors.New("wrong type for p modulo q")
-	ErrQTooBig   = errors.New("q is too big")
-	ErrPTooBig   = errors.New("p is too big")
-	ErrPNotPrime = errors.New("p is not prime")
-)
-
-@ 타입 |builder|는 \CEE/의 정적 전역(모듈로 |q| 산술표, 생성원 표와 그 개수)을 담아
-패키지 수준 가변 상태를 피한다. 타입 |quaternion|은 사원수 하나와 그 켤레(역원)의
-인덱스를 담는다.
-
-@<타입 선언@>=
-type builder struct {
-	q                 int64
-	qSqr, qSqrt, qInv []int64
-	gen               []quaternion
-	genCount, maxGen  int64
+func Raman(p int64, // one less than the desired degree; must be prime
+	q int64, // size parameter; must be prime and properly related to |typ|
+	typ int64, // selector between different possible constructions
+	reduce int64) ( // if nonzero, multiple edges and self-loops won't occur
+	*gbgraph.Graph, error) {
+	@<Prepare tables for doing arithmetic modulo~|q|@>
+	@<Choose or verify the |typ|, and determine the number |n| of vertices@>
+	@<Set up a graph with |n| vertices, and assign vertex labels@>
+	@<Compute |p+1| generators that will define the graph's edges@>
+	@<Append the edges@>
+	return newGraph, nil
 }
 
-type quaternion struct {
-	a0, a1, a2, a3 int64 // 사원수 계수
-	bar            int64 // 켤레(역원) 사원수의 인덱스
+@* Brute force number theory. Instead of using routines like Euclid's
+algorithm to compute inverses and square roots modulo~|q|, we have
+plenty of time to build complete tables, since |q| is smaller than
+the number of vertices we will be generating.
+
+We will make three tables: |qSqr[k]| will contain $k^2$ modulo~|q|;
+|qSqrt[k]| will contain one of the values of $\sqrt{\mathstrut k}$
+if $k$ is a quadratic residue; and |qInv[k]| will contain the multiplicative
+inverse of~|k|.
+
+@<Prepare tables for doing arithmetic modulo~|q|@>=
+if q < 3 || q > 46337 {
+	return nil, gbgraph.VeryBadSpecs // |q| is way too small or way too big
 }
-
-@ 함수 |Raman|의 뼈대다. 표를 세우고, |typ|을 고르거나 검사해 정점 수 |n|을 정한
-뒤, 정점에 라벨을 붙이고, |p+1|개의 생성원을 셈해, 그 순열들로 간선을 붙인다.
-
-@<Raman 서브루틴@>=
-func Raman(p, q, typ, reduce int64) (*gbgraph.Graph, error) {
-	bd := &builder{q: q}
-	if err := bd.prepareTables(p); err != nil {
-		return nil, err
-	}
-	typ, n, nFactor, err := bd.chooseType(p, typ)
-	if err != nil {
-		return nil, err
-	}
-	g := gbgraph.NewGraph(n)
-	g.ID = fmt.Sprintf("raman(%d,%d,%d,%d)", p, q, typ, reduce)
-	g.UtilTypes = "ZZZIIZIZZZZZZZ"
-	bd.assignLabels(g, typ, nFactor)
-	if err := bd.computeGenerators(p); err != nil {
-		return nil, err
-	}
-	bd.appendEdges(g, p, typ, nFactor, reduce)
-	return g, nil
+if p < 2 {
+	return nil, gbgraph.VeryBadSpecs + 1 // |p| is way too small
 }
+qSqr := make([]int64, q)  // squares
+qSqrt := make([]int64, q) // square roots (or $-1$ if not a quadratic residue)
+qInv := make([]int64, q)  // reciprocals; note that |make| has initialized everything to zero
+@<Compute the |qSqr| and |qSqrt| tables@>
+@<Find a primitive root |a|, modulo |q|, and its inverse |aa|@>
+@<Compute the |qInv| table@>
 
-@* 억지 정수론. 모듈로 |q| 역원과 제곱근을 유클리드 알고리즘 따위로 구하는
-대신, |q|가 정점 수보다 훨씬 작으니 표를 통째로 만든다. 값 |qSqr[k]|는 $k^2$,
-|qSqrt[k]|는 $\sqrt{\mathstrut k}$(이차 잉여가 아니면 $-1$), |qInv[k]|는 |k|의
-역원이다.
-
-@ 함수 |prepareTables|는 세 표를 세운다. 인자 |q|가 소수인지는 원시근을 찾다가 은근히
-확인된다---소수가 아니면 그 최소 약수 때문에 원시근 찾기 안쪽 반복이 |k>=q|로
-끝난다.
-
-@<수 이론 서브루틴@>=
-func (bd *builder) prepareTables(p int64) error {
-	q := bd.q
-	if q < 3 || q > 46337 {
-		return ErrQRange // |q|가 너무 작거나 크다
-	}
-	if p < 2 {
-		return ErrPRange // |p|가 너무 작다
-	}
-	bd.qSqr = make([]int64, q)
-	bd.qSqrt = make([]int64, q)
-	bd.qInv = make([]int64, q)
-	@<|qSqr|와 |qSqrt| 표를 셈한다@>
-	@<원시근 |a|와 그 역원 |aa|를 찾는다@>
-	@<|qInv| 표를 셈한다@>
-	return nil
-}
-
-@ @<|qSqr|와 |qSqrt| 표를 셈한다@>=
+@ @<Compute the |qSqr| and |qSqrt| tables@>=
 for a := int64(1); a < q; a++ {
-	bd.qSqrt[a] = -1
+	qSqrt[a] = -1
 }
-sq := int64(1)
-for a := int64(1); a < q; a++ {
-	bd.qSqr[a] = sq
-	bd.qSqrt[sq] = q - a // 더 작은 제곱근이 살아남는다
-	bd.qInv[sq] = -1     // |sq|가 원시근이 될 수 없음을 표시
-	sq = (sq + a + a + 1) % q
+for a, aa := int64(1), int64(1); a < q; a, aa = a+1, (aa+a+a+1)%q {
+	qSqr[a] = aa
+	qSqrt[aa] = q - a // the smaller square root will survive
+	qInv[aa] = -1     // we make |qInv[aa]| nonzero when |aa| can't be a primitive root
 }
 
-@ 원시근이면 그 거듭제곱이 모든 것을 낳는다. 인자 |q|가 소수가 아니면 안쪽 반복이
-|k>=q|로 끝난다.
+@ Here we implicitly test that |q| is prime, by finding a primitive
+root whose powers generate everything. If |q| is not prime, its smallest
+divisor will cause the inner loop in this step to terminate with |k>=q|,
+because no power of that divisor will be congruent to~1.
 
-@<원시근 |a|와 그 역원 |aa|를 찾는다@>=
-var a, aa int64
-FindRoot:
-for a = 2; ; a++ {
-	if bd.qInv[a] == 0 {
-		b, k := a, int64(1)
-		for b != 1 && k < q {
-			bd.qInv[b] = -1
-			aa = b
-			b = (a * b) % q
-			k++
+(That divisor is passed over when it happens to be a square modulo~|q|, as when |q==14| or |q==33|.
+But then some other multiple of it, which isn't a square, will do the job.)
+
+@<Find a primitive root |a|, modulo |q|, and its inverse |aa|@>=
+a, aa := int64(2), int64(0)
+for ; ; a++ {
+	if qInv[a] == 0 {
+		k := int64(1)
+		for b := a; b != 1 && k < q; k++ {
+			qInv[b] = -1
+			aa, b = b, (a*b)%q
 		}
 		if k >= q {
-			return ErrQNotPrime
+			return nil, gbgraph.BadSpecs + 1 // |q| is not prime
 		}
 		if k == q-1 {
-			break FindRoot // |a|가 찾던 원시근이다
+			break // good, |a| is the primitive root we seek
 		}
 	}
 }
 
-@ 원시근을 찾으면 역원을 모두 쉽게 낳는다. 값 |qInv[0]=q|로 두어 $\infty$를 안에서
-나타낸다.
+@ As soon as we have discovered
+a primitive root, it is easy to generate all the inverses. (We
+could also generate the discrete logarithms if we had a need for them.)
 
-@<|qInv| 표를 셈한다@>=
+We set |qInv[0]=q|; this will be our internal representation of $\infty$.
+
+@<Compute the |qInv| table@>=
 b, bb := a, aa
 for b != bb {
-	bd.qInv[b] = bb
-	bd.qInv[bb] = b
-	b = (a * b) % q
-	bb = (aa * bb) % q
+	qInv[b], qInv[bb] = bb, b
+	b, bb = (a*b)%q, (aa*bb)%q
 }
-bd.qInv[1] = 1
-bd.qInv[b] = b // 이 자리에서 |b|는 |q-1|이라야 한다
-bd.qInv[0] = q
+qInv[1] = 1
+qInv[b] = b // at this point |b| must equal |q-1|
+qInv[0] = q
 
-@ 함수 |chooseType|은 |typ|을 고르거나 검사하고 정점 수 |n|과 |nFactor|를 정한다.
-인자 |p=2|일 때의 |q| 조건은 이차 상호 법칙에 따라 $\sqrt{-2}$와 $\sqrt{13}$가
-모듈로 |q|로 있다는 것과 같다.
+@ The conditions we stated for validity of |q| when |p==2| are equivalent
+to the existence of $\sqrt{-2}$ and $\sqrt{13}$ modulo~|q|, according
+to the law of quadratic reciprocity (see, for example, {\sl Fundamental
+Algorithms}, exercise 1.2.4--47).
 
-@<수 이론 서브루틴@>=
-func (bd *builder) chooseType(p, typ int64) (t, n, nFactor int64, err error) {
-	q := bd.q
-	if p == 2 {
-		if bd.qSqrt[13%q] < 0 || bd.qSqrt[q-2] < 0 {
-			return 0, 0, 0, ErrQIncompat
-		}
-	}
-	pModQ := p % q
-	if pModQ == 0 {
-		return 0, 0, 0, ErrPMultQ
-	}
-	if typ == 0 {
-		if bd.qSqrt[pModQ] > 0 {
-			typ = 3
-		} else {
-			typ = 4
-		}
-	}
-	if typ == 3 {
-		nFactor = (q - 1) / 2
-	} else {
-		nFactor = q - 1
-	}
-	@<type에 따라 정점 수 n을 정한다@>
-	if p >= 0x3fffffff/n { // $(p+1)n\ge2^{30}$
-		return 0, 0, 0, ErrPTooBig
-	}
-	return typ, n, nFactor, nil
+@<Choose or verify the |typ|...@>=
+if p == 2 && (qSqrt[13%q] < 0 || qSqrt[q-2] < 0) {
+	return nil, gbgraph.BadSpecs + 2 // improper prime to go with |p==2|
+}
+if p%q == 0 {
+	return nil, gbgraph.BadSpecs + 3 // |p| divisible by |q|
+}
+largest, nFactor := int64(4), q-1
+if qSqrt[p%q] > 0 {
+	largest, nFactor = 3, (q-1)/2
+}
+if typ == 0 {
+	typ = largest
+}
+@<Determine the number |n| of vertices@>
+if p >= 0x3fffffff/n {
+	return nil, gbgraph.BadSpecs + 6 // $(p+1)n\ge2^{30}$
 }
 
-@ @<type에 따라 정점 수 n을 정한다@>=
+@ The value of |nFactor| is either ${1\over2}(q-1)$ (type~3) or $q-1$ (type~4).
+
+@<Determine the number |n| of vertices@>=
+var n int64
 switch typ {
 case 1:
 	n = q + 1
 case 2:
 	n = q * (q + 1) / 2
 default:
-	if (bd.qSqrt[pModQ] > 0 && typ != 3) || (bd.qSqrt[pModQ] < 0 && typ != 4) {
-		return 0, 0, 0, ErrWrongType
+	if typ != largest {
+		return nil, gbgraph.BadSpecs + 4 // wrong type for |p| modulo |q|
 	}
 	if q > 1289 {
-		return 0, 0, 0, ErrQTooBig // type 3, 4에는 너무 크다
+		return nil, gbgraph.BadSpecs + 5 // way too big for types 3, 4
 	}
 	n = nFactor * q * (q + 1)
 }
 
-@* 정점. type 1 그래프의 정점은 집합 $\{0,1,\ldots,q-1,\infty\}$이다. 곧 |q|를
-법으로 하는 정수들에 ``무한'' 원소 하나를 던져 넣은 것이다. 이 값들에 상수를
-더하거나 곱하거나 역수를 취하는 연산을 |q|를 법으로 베푸는 것이 이 모듈의
-착상이다.
+@* The vertices. Graphs of type 1 have vertices from the
+set $\{0,1,\ldots,q-1,\infty\}$, namely the integers modulo~|q| with
+an additional ``infinite'' element thrown in. The idea is to
+operate on these quantities by adding constants, and/or multiplying by
+constants, and/or taking reciprocals, modulo~|q|.
 
-type 2 그래프의 정점은 같은 $(q+1)$원소 집합에서 고른, 서로 다른 두 원소의
-순서 없는 짝이다.
+Graphs of type 2 have vertices that are unordered pairs of
+distinct elements from that same $(q+1)$-element set.
 
-@ type 3과 4의 정점은 |q|를 법으로 행렬식이 0이 아닌 $2\times2$ 행렬이다.
-type 3 행렬의 행렬식은 그중에서도 0이 아닌 이차 잉여다. 우리는 한 행렬의 모든
-성분에 (|q|를 법으로) 같은 상수를 곱해 다른 행렬이 얻어지면 그 둘을 동치로
-여긴다. 그래서 둘째 행이 $(0,1)$이거나 $(1,x)$ 꼴이 되도록 모든 행렬을
-정규화한다.
+Graphs of types 3 and 4 have vertices that are $2\times2$ matrices
+having nonzero determinants modulo~|q|. The determinants of type~3 matrices
+are, in fact, nonzero quadratic residues. We consider two matrices to be
+equivalent if one is obtained from the other by multiplying all entries
+by a constant (modulo~|q|); therefore we will normalize all the matrices
+so that the second row is either $(0,1)$ or has the form $(1,x)$ for
+some~$x$. The total number of equivalence classes of type~4 matrices obtainable
+in this way is $(q+1)q(q-1)$, because we can choose the second row in
+$q+1$ ways, after which there are two cases: Either the second row is
+$(0,1)$, and we can select the upper right corner element arbitrarily
+and choose the upper left corner element nonzero; or the second row is $(1,x)$,
+and we can select the upper left corner element arbitrarily and then choose
+an upper right corner element to make the determinant nonzero. For type~3
+the counting is similar, except that ``nonzero'' becomes ``nonzero
+quadratic residue,'' hence there are exactly half as many choices.
 
-이런 식으로 얻어지는 type 4 행렬의 동치류는 모두 $(q+1)q(q-1)$개다. 둘째 행을
-고르는 방법이 $q+1$가지이고, 그다음이 두 경우로 갈리기 때문이다. 둘째 행이
-$(0,1)$이면 오른쪽 위 성분을 아무렇게나 고르고 왼쪽 위 성분을 0이 아니게 고른다.
-둘째 행이 $(1,x)$이면 왼쪽 위 성분을 아무렇게나 고른 다음 행렬식이 0이 아니게
-되도록 오른쪽 위 성분을 고른다. type 3의 셈도 비슷하되 ``0이 아닌''이 ``0이 아닌
-이차 잉여''로 바뀌므로 경우의 수가 정확히 절반이다.
+It is easy to verify that the equivalence classes of matrices that
+correspond to vertices in these graphs of types 3 and~4 are closed
+under matrix multiplication. Therefore the vertices can be regarded as the
+elements of finite groups. The type~3 group for a given |q| is often
+called the linear fractional group $LF(2,{\bf F}_q)$, or the
+projective special linear group $PSL(2,{\bf F}_q)$, or the linear
+simple group $L_2(q)$; it can also be regarded as the group of
+$2\times2$ matrices with determinant~1 (mod~$q$), when the matrix $A$
+is considered equivalent to $-A$. (This group is a simple group for
+all primes |q>3|. The original says ``|q>2|''; but the group for |q==3| has only
+twelve elements, and it is the alternating group on four letters, which isn't simple.)
+The type~4 group is officially known as the
+projective general linear group of degree~2 over the field of |q|~elements,
+$PGL(2,{\bf F}_q)$.
 
-@ 이 그래프들의 정점에 대응하는 행렬 동치류가 행렬 곱셈에 대해 닫혀 있음은
-확인하기 어렵지 않다. 그러므로 정점을 유한군의 원소로 볼 수 있다.
-
-주어진 |q|에 대한 type 3 군은 흔히 일차 분수군 $LF(2,{\bf F}_q)$, 또는 사영
-특수선형군 $PSL(2,{\bf F}_q)$, 또는 선형 단순군 $L_2(q)$라 불린다. 행렬 $A$와
-$-A$를 동치로 볼 때 행렬식이 1인($\bmod\ q$) $2\times2$ 행렬들의 군으로 볼 수도
-있다. (이 군은 $q>2$인 모든 소수에 대해 단순군이다.) type 4 군의 공식 이름은
-|q|개 원소의 체 위 차수 2의 사영 일반선형군 $PGL(2,{\bf F}_q)$다.
-
-@ 라벨을 붙이며 유틸리티 필드 |X.I|·|Y.I|·|Z.I|에 좌표를 적어 두어, 나중에
-상을 셈할 때 쓴다.
-
-@<정점 라벨 서브루틴@>=
-func (bd *builder) assignLabels(g *gbgraph.Graph, typ, nFactor int64) {
-	q := bd.q
-	switch typ {
-	case 1:
-		@<집합 $\{0,\ldots,q-1,\infty\}$에서 라벨을 붙인다@>
-	case 2:
-		@<서로 다른 두 원소 짝에 라벨을 붙인다@>
-	default:
-		@<사영 행렬 라벨을 붙인다@>
-	}
+@<Set up a graph...@>=
+newGraph := gbgraph.NewGraph(n) // the graph constructed by |Raman|
+newGraph.ID = fmt.Sprintf("raman(%d,%d,%d,%d)", p, q, typ, reduce)
+newGraph.UtilTypes = "ZZZIIZIZZZZZZZ"
+switch typ {
+case 1:
+	@<Assign labels from the set $\{0,1,\ldots,q-1,\infty\}$@>
+case 2:
+	@<Assign labels for pairs of distinct elements@>
+default:
+	@<Assign projective matrix labels@>
 }
 
-@ type 1은 |X.I|에 일련번호를 두되 |q|로 $\infty$를 나타낸다. 필드 |Y.I|는 안 쓰므로
-끈다.
+@ Type 1 graphs are the easiest to label. We store a serial number
+in utility field |X.I|, using $q$ to represent~$\infty$.
 
-@<집합 $\{0,\ldots,q-1,\infty\}$에서 라벨을 붙인다@>=
-g.SetUtilType(4, 'Z')
-for a := int64(0); a < q; a++ {
-	g.Vertices[a].Name = strconv.FormatInt(a, 10)
-	g.Vertices[a].X.I = a
+@<Assign labels from the set $\{0,1,\ldots,q-1,\infty\}$@>=
+newGraph.SetUtilType(4, 'Z')
+for a := range q + 1 {
+	v := &newGraph.Vertices[a]
+	v.Name = strconv.FormatInt(a, 10)
+	v.X.I = a
 }
-g.Vertices[q].Name = "INF"
-g.Vertices[q].X.I = q
+newGraph.Vertices[q].Name = "INF"
 
-@ type 2 라벨은 $\{0,1\}$부터 $\{q-1,\infty\}$까지 훑는다. 두 계수를 |X.I|와
-|Y.I|에 둔다.
+@ The type 2 labels run from $\{0,1\}$ to $\{q-1,\infty\}$; we put the
+coefficients into |X.I| and |Y.I|, where they might prove useful in
+some applications.
 
-@<서로 다른 두 원소 짝에 라벨을 붙인다@>=
-vi := int64(0)
-for a := int64(0); a < q; a++ {
+@<Assign labels for pairs...@>=
+k := 0
+for a := range q {
 	for aa := a + 1; aa <= q; aa++ {
+		v := &newGraph.Vertices[k]
 		if aa == q {
-			g.Vertices[vi].Name = fmt.Sprintf("{%d,INF}", a)
+			v.Name = fmt.Sprintf("{%d,INF}", a)
 		} else {
-			g.Vertices[vi].Name = fmt.Sprintf("{%d,%d}", a, aa)
+			v.Name = fmt.Sprintf("{%d,%d}", a, aa)
 		}
-		g.Vertices[vi].X.I = a
-		g.Vertices[vi].Y.I = aa
-		vi++
+		v.X.I, v.Y.I = a, aa
+		k++
 	}
 }
 
-@ type 3·4는 |X.I|·|Y.I|에 첫 행 두 원소를, |Z.I|에 둘째 행의 비($\infty$는
-|q|)를 둔다. 정점은 둘째 행과 위 한쪽 원소가 정해진 |q(q+1)|개 블록으로 나뉘고,
-블록 안에서 행렬식이 type 3이면 $1^2,\ldots,({q-1\over2})^2$, type 4이면
-$1,\ldots,q-1$을 훑는다.
+@ For graphs of types 3 and 4, we set the |X.I| and |Y.I| fields to
+the elements of the first row of the matrix, and we set the |Z.I|
+field equal to the ratio of the elements of the second row (again with $q$
+representing~$\infty$).
 
-@<사영 행렬 라벨을 붙인다@>=
-g.SetUtilType(5, 'I')
-vi := int64(0)
-for c := int64(0); c <= q; c++ {
-	for b := int64(0); b < q; b++ {
+The vertices in this case consist of |q*(q+1)| blocks of vertices
+having a given second row and a given element in the upper left or upper right
+position. Within each block of vertices, the determinants are
+respectively congruent modulo~|q| to $1^2$, $2^2$, \dots,~$({q-1\over2})^2$
+in the case of type~3 graphs, or to 1,~2, \dots,~$q-1$ in the case of type~4.
+
+@<Assign projective matrix labels@>=
+newGraph.SetUtilType(5, 'I')
+k := 0
+for c := range q + 1 {
+	for b := range q {
 		for a := int64(1); a <= nFactor; a++ {
-			v := &g.Vertices[vi]
+			det := a // the determinant
+			if typ == 3 {
+				det = qSqr[a]
+			}
+			v := &newGraph.Vertices[k]
 			v.Z.I = c
-			@<정점 |v|의 행렬 라벨을 매긴다@>
-			vi++
+			if c == q { // second row of matrix is $(0,1)$
+				v.X.I, v.Y.I = det, b
+				v.Name = fmt.Sprintf("(%d,%d;0,1)", det, b)
+			} else { // second row of matrix is $(1,c)$
+				v.X.I, v.Y.I = b, (b*c+q-det)%q
+				v.Name = fmt.Sprintf("(%d,%d;1,%d)", b, v.Y.I, c)
+			}
+			k++
 		}
 	}
 }
 
-@ 행렬식은 type 3이면 $a^2$, type 4이면 $a$다.
+@* Group generators. We will define a set of |p+1| permutations $\{\pi_0,
+\pi_1,\ldots,\pi_p\}$ of the vertices, such that the arcs of our graph will
+go from $v$ to $v\pi_k$ for $0\le k\le p$. Thus, each path in the graph will be
+defined by a product of permutations; the cycles of the graph will correspond
+to vertices that are left fixed by a product of permutations.
+The graph will be undirected, because the inverse of each $\pi_k$ will
+also be one of the permutations of the generating set.
 
-@<정점 |v|의 행렬 라벨을 매긴다@>=
-var det int64
-if typ == 3 {
-	det = bd.qSqr[a]
-} else {
-	det = a
-}
-if c == q { // 둘째 행이 $(0,1)$
-	v.Y.I = b
-	v.X.I = det
-	v.Name = fmt.Sprintf("(%d,%d;0,1)", det, b)
-} else { // 둘째 행이 $(1,c)$
-	v.X.I = b
-	v.Y.I = (b*c + q - det) % q
-	v.Name = fmt.Sprintf("(%d,%d;1,%d)", b, v.Y.I, c)
-}
+In fact, each permutation $\pi_k$ will be defined by a $2\times2$ matrix.
+For graphs of types 3 and~4, the permutations will therefore correspond to
+certain vertices, and the vertex $v\pi_k$ will simply be the product of matrix
+$v$ by matrix $\pi_k$.
 
-@* 군 생성원. 정점들의 순열 $\{\pi_0,\pi_1,\ldots,\pi_p\}$을 |p+1|개 정해,
-$0\le k\le p$에 대해 호가 $v$에서 $v\pi_k$로 가게 한다. 그러면 그래프의 각
-경로가 순열들의 곱으로 정해지고, 그래프의 순환은 순열들의 곱이 제자리에 두는
-정점에 대응한다. 각 $\pi_k$의 역도 생성 집합 안의 순열이 되므로 그래프는
-무향이다.
+For graphs of type 1, the permutations will be defined by linear fractional
+transformations, which are mappings of the form
+$$v\;\longmapsto\; {av+b\over
+                    cv+d}\bmod q\,.$$
+This transformation applies
+to all $v\in\{0,1,\ldots,q-1,\infty\}$, under the usual conventions
+that $x/0=\infty$ when $x\ne0$ and $(x\infty+x')/(y\infty+y')=x/y$.
+The composition of two such transformations is again a linear fractional
+transformation, corresponding to the product of the two associated
+matrices $\bigl({a\,b\atop c\,d}\bigr)$.
 
-각 $\pi_k$는 사실 $2\times2$ 행렬 하나로 정해진다. type 3과 4의 그래프에서는
-그래서 순열이 곧 어떤 정점에 대응하고, 정점 $v\pi_k$는 그저 행렬 $v$와 행렬
-$\pi_k$의 곱이다.
+Graphs of type 2 will be handled just like graphs of type 1,
+except that we will compute the images of two distinct points
+$v=\{v_1,v_2\}$ under the linear fractional transformation. The two
+images will be distinct, because the transformation is invertible.
 
-type 1 그래프에서는 순열이 일차 분수 변환으로 정해진다. 곧
-$$v\;\longmapsto\;{av+b\over cv+d}$$
-꼴의 사상이다. 이 변환은 $v\in\{0,1,\ldots,q-1,\infty\}$ 전체에 베풀어지는데,
-$x\ne0$일 때 $x/0=\infty$이고 $(x\infty+x')/(y\infty+y')=x/y$라는 여느 약속을
-따른다. 그런 변환 둘을 합성하면 다시 일차 분수 변환이 되고, 그것은 두 행렬
-$\bigl({a\,b\atop c\,d}\bigr)$의 곱에 대응한다.
+When |p==2|, a special set of three generating matrices $\pi_0$, $\pi_1$,
+$\pi_2$ can be shown to define Ramanujan graphs; these matrices are
+described below. Otherwise |p| is odd, and the generators are based on the
+theory of integral quaternions. Integral quaternions, for our purposes,
+are quadruples of the form
+$\alpha=a_0+a_1i+a_2j+a_3k$, where $a_0$, $a_1$, $a_2$, and~$a_3$ are
+integers; we multiply them by using the associative but
+noncommutative multiplication rules $i^2=j^2=k^2=ijk=-1$. If we write
+$\alpha=a+A$, where $a$ is the ``scalar'' $a_0$ and $A$ is the ``vector''
+$a_1i+a_2j+a_3k$, the product of quaternions $\alpha=a+A$ and $\beta=b+B$
+can be expressed as
+$$(a+A)(b+B)=ab-A\cdot B+aB+bA+A\times B\,,$$
+where $A\cdot B$ and $A\times B$ are the usual dot product and cross
+product of vectors. The conjugate of $\alpha=a+A$ is $\overline\alpha=a-A$,
+and we have $\alpha\overline\alpha=a_0^2+a_1^2+a_2^2+a_3^2$. This
+important quantity is called $N(\alpha)$, the norm of $\alpha$. It
+is not difficult to verify that $N(\alpha\beta)=N(\alpha)N(\beta)$,
+because of the basic identity
+$\overline{\mathstrut\alpha\beta}=\overline{\mathstrut\beta}
+\,\overline{\mathstrut\alpha}$ and the fact that
+$\alpha x=x\alpha$ when $x$ is scalar.
 
-type 2 그래프는 type 1과 똑같이 다루되, 서로 다른 두 점 $v=\{v_1,v_2\}$의 상을
-함께 셈한다. 변환이 가역이므로 두 상도 서로 다르다.
-
-@ 조건 |p=2|일 때는 Ramanujan 그래프를 낳는 특별한 생성 행렬 $\pi_0$, $\pi_1$,
-$\pi_2$ 세 개가 알려져 있다(아래에서 밝힌다). 그렇지 않으면 |p|는 홀수이고,
-생성원은 정수 사원수(integral quaternion)의 이론에 바탕한다.
-
-우리 목적에 맞는 정수 사원수란 $\alpha=a_0+a_1i+a_2j+a_3k$ 꼴의 네쌍이다.
-여기서 $a_0,a_1,a_2,a_3$은 정수이고, 곱셈은 결합적이되 교환적이지 않은 규칙
-$i^2=j^2=k^2=ijk=-1$을 따른다. 사원수 $\alpha=a+A$라 쓰자---$a$는 ``스칼라'' $a_0$이고
-$A$는 ``벡터'' $a_1i+a_2j+a_3k$다. 그러면 사원수 $\alpha=a+A$와 $\beta=b+B$의
-곱은
-$$(a+A)(b+B)=ab-A\cdot B+aB+bA+A\times B$$
-로 나타낼 수 있다. 곱 $A\cdot B$와 $A\times B$는 여느 벡터의 내적과 외적이다.
-
-@ 사원수 $\alpha=a+A$의 켤레는 $\overline\alpha=a-A$이고,
-$\alpha\overline\alpha=a_0^2+a_1^2+a_2^2+a_3^2$이다. 이 중요한 값을
-$N(\alpha)$, 곧 $\alpha$의 노름이라 부른다. 등식 $N(\alpha\beta)=N(\alpha)N(\beta)$임을
-확인하기는 어렵지 않다. 기본 항등식
-$\overline{\mathstrut\alpha\beta}=\overline{\mathstrut\beta}\,
-\overline{\mathstrut\alpha}$와, $x$가 스칼라일 때 $\alpha x=x\alpha$라는
-사실에서 따라 나온다.
-
-정수 사원수에는 아름다운 이론이 딸려 있다. 이를테면 노름이 홀수인 두 정수
-사원수의 최대공좌약수를 구하는 유클리드 알고리즘의 멋진 변형이 있다. 이
-알고리즘 덕에, 계수가 서로소인 정수 사원수는 노름이 소수인 사원수들로 정준
-인수분해된다는 것을 증명할 수 있다. 다만 그 이론의 자세한 내용은 이 문서가
-다룰 바를 넘어선다.
-
-@ 우리에게는 다음 사실만으로 넉넉하다. 사원수를 써서 유한군
-$PSL(2,{\bf F}_q)$와 $PGL(2,{\bf F}_q)$를 앞서와는 다른 방식으로 정의할 수
-있다는 것이다. 두 사원수가 |q|를 법으로 0이 아닌 스칼라 배 관계이면 동치라고
-하자. 예컨대 $q=3$이면 $1+4i-j$는 $1+i+2j$와 동치이고, $2+2i+j$와도 동치다.
-
-노름이 |q|의 배수인 사원수를 빼면, 그런 동치류가 정확히 $(q+1)q(q-1)$개
-있음이 밝혀진다. 그리고 그것들이 사원수 곱셈에 대해 이루는 군이, |q|를 법으로
-하는 $2\times2$ 행렬들의 사영군과 같다. 이를 증명하는 한 가지 방법은 다음
-일대일 대응을 쓰는 것이다:
+Integral quaternions have a beautiful theory; for example, there is a
+nice variant of Euclid's algorithm by which we can compute the greatest common
+left divisor of any two integral quaternions having odd norm. This algorithm
+makes it possible to prove that integral quaternions whose coefficients are
+relatively prime can be canonically factored into quaternions whose norm is
+prime. However, the details of that theory are beyond the scope of this
+documentation. It will suffice for our purposes
+to observe that we can use quaternions to define the finite groups
+$PSL(2,{\bf F}_q)$ and $PGL(2,{\bf F}_q)$ in a different way from the
+definitions given earlier: Suppose
+we consider two quaternions to be equivalent if
+one is a nonzero scalar multiple of the other,
+modulo~$q$. Thus, for example, if $q=3$ we consider $1+4i-j$ to
+be equivalent to $1+i+2j$, and also equivalent to $2+2i+j$.
+It turns out that there are exactly $(q+1)q(q-1)$ such equivalence classes,
+when we omit quaternions whose norm is a multiple of~$q$;
+and they form a group under quaternion multiplication that is the same as the
+projective group of $2\times2$ matrices under matrix multiplication,
+modulo~|q|. One way to prove this
+is by means of the one-to-one correspondence
 $$a_0+a_1i+a_2j+a_3k\;\longleftrightarrow\;
-\left(\matrix{a_0+a_1g+a_3h& -a_1h+a_2+a_3g\cr
--a_1h-a_2+a_3g& a_0-a_1g-a_3h\cr}\right)$$
-여기서 $g$와 $h$는 $g^2+h^2\=-1\pmod q$인 정수다.
+  \left(\matrix{a_0+a_1g+a_3h&a_2+a_3g-a_1h\cr
+               -a_2+a_3g-a_1h&a_0-a_1g-a_3h\cr}\right)\,,$$
+where $g$ and $h$ are integers with $g^2+h^2\=-1$ (mod~|q|).
 
-@ 이제 생성원을 어떻게 찾는지가 남았다. Jacobi는 홀수 |p|를 네 제곱수의 합
+Jacobi proved that the number of ways to represent
 @^Jacobi, Carl Gustav Jacob@>
-$a_0^2+a_1^2+a_2^2+a_3^2$으로 나타내는 방법의 수가 |p|의 약수의 합의 8배임을
-증명했다. [이 사실은 그의 기념비적 저작 {\sl Fundamenta Nova Theori\ae\
-Functionum Ellipticorum\/}(쾨니히스베르크, 1829)의 마지막 문장에 나온다.]
+any odd number |p| as a sum of four squares $a_0^2+a_1^2+a_2^2+a_3^2$
+is 8 times the sum of divisors of~|p|. [This fact appears in the
+concluding sentence of his monumental work {\sl Fundamenta Nova
+Theori\ae\ Functionum Ellipticorum}, K\"onigsberg, 1829.]
+In particular, when |p| is prime,
+the number of such representations is $8(p+1)$; in other words, there are
+exactly $8(p+1)$ quaternions $\alpha=a_0+a_1i+a_2j+a_3k$ with $N(\alpha)=p$.
+These quaternions form |p+1| equivalence classes under multiplication
+by the eight ``unit quaternions'' $\{\pm1,\pm i,\pm j,\pm k\}$. We will
+select one element from each equivalence class, and the resulting |p+1|
+quaternions will correspond to |p+1| matrices, which will generate the |p+1|
+arcs leading from each vertex in the graphs to be constructed.
 
-특히 |p|가 소수이면 그런 표현이 $8(p+1)$개다. 다시 말해 $N(\alpha)=p$인 사원수
-$\alpha=a_0+a_1i+a_2j+a_3k$가 정확히 $8(p+1)$개 있다. 이 사원수들은 여덟 개의
-``단위 사원수'' $\{\pm1,\pm i,\pm j,\pm k\}$를 곱하는 관계 아래 |p+1|개의
-동치류를 이룬다. 우리는 각 동치류에서 원소를 하나씩 고르고, 그렇게 얻은 |p+1|개
-사원수가 |p+1|개 행렬에 대응하며, 그 행렬들이 지어질 그래프의 각 정점에서
-나가는 |p+1|개 호를 낳는다.
-
-@ 함수 |computeGenerators|는 |gen| 표를 채운다. 인자 |p|가 소수가 아니면 |p+1|개보다 많은
-해를 찾으므로 여분 자리를 하나 더 둔다.
-
-@<생성원 서브루틴@>=
-func (bd *builder) computeGenerators(p int64) error {
-	bd.gen = make([]quaternion, p+2)
-	bd.genCount = 0
-	bd.maxGen = p + 1
-	if p == 2 {
-		bd.specialGenerators()
-	} else {
-		bd.quaternionGenerators(p)
-	}
-	if bd.genCount != bd.maxGen {
-		return ErrPNotPrime
-	}
-	return nil
+@<Type de...@>=
+type quaternion struct {
+	a0, a1, a2, a3 int64 // coefficients of a quaternion
+	bar            int64 // the index of the inverse (conjugate) quaternion
 }
 
-@ 앞서 말했듯 노름이 |p|인 사원수는 여덟 개씩, 단위 사원수 배만큼만 서로 다른
-채로 나온다. 그러니 그 여덟 중 하나를 골라야 한다. 등식 $a_0^2+a_1^2+a_2^2+a_3^2=p$
-라 하자.
+type generators []quaternion
 
-값 |p| mod 4가 1이면 $a$들 가운데 정확히 하나가 홀수다. 그것을 $a_0$이라 부르고
-양의 부호를 준다. 값 |p| mod 4가 3이면 정확히 하나가 짝수다. 그것을 $a_0$이라
-부르고, 0이 아니면 양수로 만든다. 만약 $a_0=0$이면 나머지 가운데 하나---가장
-큰 값이 여럿이면 그중 맨 오른쪽 것---를 양수로 만든다. 이렇게 하면 동치인 여덟
-사원수의 묶음마다 유일한 대표를 얻는다.
+@ When |p| isn't prime,
+we will find more than |p+1| solutions. That's no problem, because the |gen| table can grow.
+(The original program allocated an extra slot at the end, to hold a possible overflow entry.)
 
-예를 들어 노름이 3인 사원수 넷은 $\pm i\pm j+k$이고, 노름이 5인 여섯은
-$1\pm2i$, $1\pm2j$, $1\pm2k$다. 각각 |p+1|개임에 유의하라.
+@<Compute |p+1| generators...@>=
+gen := make(generators, 0, p+1) // table of the |p+1| generators
+if p == 2 {
+	@<Fill the |gen| table with special generators@>
+} else {
+	@<Fill the |gen| table with representatives of all quaternions having norm~|p|@>
+}
+if int64(len(gen)) != p+1 {
+	return nil, gbgraph.BadSpecs + 7 // |p| is not prime
+}
 
-@ 아래 프로그램은 $a\not\==b\==c\==d$ (mod~2)이고 $b\le c\le d$인
-$a^2+b^2+c^2+d^2=p$의 해를 낳는다. 변수 |bb|, |cc|는 각각 $p-a^2-3b^2$, $p-a^2-2c^2$를, |aa|는
-$p-a^2-b^2-c^2-d^2$를 담는다. (\CEE/ 원본의 |sb|는 여기서 안 쓰이므로 뺐다.)
+@ As mentioned above, quaternions of norm |p| come in sets of 8,
+differing from each other only by unit multiples; we need to choose one
+of the~8. Suppose $a_0^2+a_1^2+a_2^2+a_3^2=p$.
+If $p\bmod4=1$, exactly one of the $a$'s will be odd;
+so we call it $a_0$ and assign it a positive sign. When $p\bmod4=3$, exactly
+one of the $a$'s will be even; we call it $a_0$, and if it is nonzero we
+make it positive. If $a_0=0$, we make sure that one of the
+others---say the rightmost appearance of the largest one---is positive.
+In this way we obtain a unique representative from each set of 8 equivalent
+quaternions.
 
-@<생성원 서브루틴@>=
-func (bd *builder) quaternionGenerators(p int64) {
-	pp := (p >> 1) & 1 // $p\bmod4=1$이면 0, $p\bmod4=3$이면 1
-	for a, sa := 1-pp, p-(1-pp); sa > 0; sa, a = sa-((a+1)<<2), a+2 {
-		for b, bb := pp, sa-3*pp; bb >= 0; bb, b = bb-12*(b+1), b+2 {
-			for c, cc := b, bb; cc >= 0; cc, c = cc-((c+1)<<3), c+2 {
-				for d, aa := c, cc; aa >= 0; aa, d = aa-((d+1)<<2), d+2 {
-					if aa == 0 {
-						@<$a+bi+cj+dk$에 얽힌 사원수들을 등록한다@>
-					}
+For example, the four quaternions of norm 3 are $\null\pm i\pm j+k$; the six
+of norm~5 are $1\pm2i$, $1\pm2j$, $1\pm2k$.
+
+In the program here we generate solutions to $a^2+b^2+c^2+d^2=p$ when
+$a\not\=b\=c\=d$ (mod~2) and $b\le c\le d$. The variables |aa|, |bb|, and |cc|
+hold the respective values $p-a^2-b^2-c^2-d^2$, $p-a^2-3b^2$, and
+$p-a^2-b^2-2c^2$; in other words, |bb| and~|cc| tell us what would remain if we were to choose the
+smallest possible values for the variables not yet considered.
+The |for| statements use the fact that $a^2$ increases
+by $4(a+1)$ when $a$ increases by~2.
+
+@<Fill the |gen| table with representatives...@>=
+pp := (p >> 1) & 1 // 0 if $p\bmod4=1$, \ 1 if $p\bmod4=3$
+for a, sa := 1-pp, p-(1-pp); sa > 0; a, sa = a+2, sa-4*(a+1) { // $|sa|=p-a^2$
+	for b, bb := pp, sa-3*pp; bb >= 0; b, bb = b+2, bb-12*(b+1) {
+		for c, cc := b, bb; cc >= 0; c, cc = c+2, cc-8*(c+1) {
+			for d, aa := c, cc; aa >= 0; d, aa = d+2, aa-4*(d+1) {
+				if aa == 0 {
+					@<Deposit the quaternions associated with $a+bi+cj+dk$@>
 				}
 			}
 		}
 	}
-	@<gen 표를 행렬 꼴로 바꾼다@>
 }
+@<Change the |gen| table to matrix format@>
 
-@ 조건 |a>0|이고 $0<b<c<d$이면 $\{b,c,d\}$를 여섯 가지로 치환하고 부호를 여덟 가지로
-붙여, 노름이 같은 사원수의 부류 48개를 얻는다. 이런 일은 이를테면 $p=71$이고
-$(a,b,c,d)=(6,1,3,5)$일 때 일어난다. 조건 |a=0|이거나 $b=0$이거나 $b=c$이거나
-$c=d$이면 더 적게 나온다.
+@ If |a>0| and $0<b<c<d$, we obtain 48 different classes of quaternions
+having the same norm by permuting $\{b,c,d\}$ in six ways and attaching
+signs to each permutation in eight ways. This happens, for example,
+when $p=71$ and $(a,b,c,d)=(6,1,3,5)$. Fewer quaternions arise when
+|a==0| or |0==b| or |b==c| or |c==d|.
 
-사원수에 대응하는 행렬의 역행렬은 그 켤레 사원수에 대응하는 행렬이다. 그러므로
-생성 행렬 $\pi_k$가 자기 자신의 역이 될 필요충분조건은 그것이 |a=0|인 사원수에서
-나온 것이라는 점이다. 함수 |deposit|은 새 사원수와 그 켤레를 함께 생성원 표에 넣는다.
+The inverse of the matrix corresponding to a quaternion is the matrix
+corresponding to the conjugate quaternion. Therefore a generating
+matrix $\pi_k$ will be its own inverse if and only if it comes from
+a quaternion with |a==0|.
 
-@<생성원 서브루틴@>=
-func (bd *builder) deposit(a, b, c, d int64) {
-	if bd.genCount >= bd.maxGen { // |p+1|개를 이미 찾았다---|p|가 소수가 아니다
-		bd.genCount = bd.maxGen + 1
-		return
-	}
-	i := bd.genCount
-	bd.gen[i].a0, bd.gen[i+1].a0 = a, a
-	bd.gen[i].a1, bd.gen[i+1].a1 = b, -b
-	bd.gen[i].a2, bd.gen[i+1].a2 = c, -c
-	bd.gen[i].a3, bd.gen[i+1].a3 = d, -d
+It is convenient to have a subroutine that deposits a new quaternion
+and its conjugate into the table of generators.
+
+@<Private...@>=
+func (gen *generators) deposit(a, b, c, d int64) { // a solution to $a^2+b^2+c^2+d^2=p$
+	k := int64(len(*gen)) // the next available quaternion slot
 	if a != 0 {
-		bd.gen[i].bar = i + 1
-		bd.gen[i+1].bar = i
-		bd.genCount += 2
+		*gen = append(*gen, quaternion{a, b, c, d, k + 1}, quaternion{a, -b, -c, -d, k})
 	} else {
-		bd.gen[i].bar = i
-		bd.genCount++
+		*gen = append(*gen, quaternion{a, b, c, d, k})
 	}
 }
 
-@ 기본 해와 |b|·|c|의 부호를 바꾼 것들을 먼저 넣고, 나머지 치환들은 두 갈래로
-나눠 넣는다.
-
-@<$a+bi+cj+dk$에 얽힌 사원수들을 등록한다@>=
-bd.deposit(a, b, c, d)
+@ @<Deposit the quaternions associated...@>=
+gen.deposit(a, b, c, d)
 if b != 0 {
-	bd.deposit(a, -b, c, d)
-	bd.deposit(a, -b, -c, d)
+	gen.deposit(a, -b, c, d)
+	gen.deposit(a, -b, -c, d)
 }
 if c != 0 {
-	bd.deposit(a, b, -c, d)
+	gen.deposit(a, b, -c, d)
 }
-@<$b<c$일 때의 치환들을 등록한다@>
-@<$c<d$일 때의 치환들을 등록한다@>
-
-@ 조건 $b<c$이면 $\{b,c\}$를 맞바꾼 치환들이 더 나온다.
-
-@<$b<c$일 때의 치환들을 등록한다@>=
 if b < c {
-	bd.deposit(a, c, b, d)
-	bd.deposit(a, -c, b, d)
-	bd.deposit(a, c, d, b)
-	bd.deposit(a, -c, d, b)
-	if b != 0 {
-		bd.deposit(a, c, -b, d)
-		bd.deposit(a, -c, -b, d)
-		bd.deposit(a, c, d, -b)
-		bd.deposit(a, -c, d, -b)
-	}
+	@<Deposit the quaternions that have |c| in first place@>
 }
-
-@ 조건 $c<d$이면 $d$를 셋째 자리로 올린 치환들이 더 나온다.
-
-@<$c<d$일 때의 치환들을 등록한다@>=
 if c < d {
-	bd.deposit(a, b, d, c)
-	bd.deposit(a, d, b, c)
+	@<Deposit the quaternions that have |d| in first or second place@>
+}
+
+@ @<Deposit the quaternions that have |c| in first place@>=
+gen.deposit(a, c, b, d)
+gen.deposit(a, -c, b, d)
+gen.deposit(a, c, d, b)
+gen.deposit(a, -c, d, b)
+if b != 0 {
+	gen.deposit(a, c, -b, d)
+	gen.deposit(a, -c, -b, d)
+	gen.deposit(a, c, d, -b)
+	gen.deposit(a, -c, d, -b)
+}
+
+@ @<Deposit the quaternions that have |d| in first or second place@>=
+gen.deposit(a, b, d, c)
+gen.deposit(a, d, b, c)
+if b != 0 {
+	gen.deposit(a, -b, d, c)
+	gen.deposit(a, -b, d, -c)
+	gen.deposit(a, d, -b, c)
+	gen.deposit(a, d, -b, -c)
+}
+if c != 0 {
+	gen.deposit(a, b, d, -c)
+	gen.deposit(a, d, b, -c)
+}
+if b < c {
+	gen.deposit(a, d, c, b)
+	gen.deposit(a, d, -c, b)
 	if b != 0 {
-		bd.deposit(a, -b, d, c)
-		bd.deposit(a, -b, d, -c)
-		bd.deposit(a, d, -b, c)
-		bd.deposit(a, d, -b, -c)
-	}
-	if c != 0 {
-		bd.deposit(a, b, d, -c)
-		bd.deposit(a, d, b, -c)
-	}
-	if b < c {
-		bd.deposit(a, d, c, b)
-		bd.deposit(a, d, -c, b)
-		if b != 0 {
-			bd.deposit(a, d, c, -b)
-			bd.deposit(a, d, -c, -b)
-		}
+		gen.deposit(a, d, c, -b)
+		gen.deposit(a, d, -c, -b)
 	}
 }
 
-@ 이제 사원수 꼴로 찾아 둔 생성원을, 앞서 말한 대응을 써서 $2\times2$ 행렬로
-바꾼다. 합동식 $g^2+h^2\==-1$ (mod~|q|)인 정수 $g,h$는 언제나
-$$g=\sqrt{\mathstrut k}\qquad\hbox{그리고}\qquad h=\sqrt{\mathstrut q-1-k}$$
-로 찾을 수 있다. 여기서 $k$는 |q|를 법으로 하는 가장 큰 이차 잉여다.
+@ Once we've found the generators in quaternion form, we want to
+convert them to $2\times2$ matrices, using the correspondence mentioned
+earlier:
+$$a_0+a_1i+a_2j+a_3k\;\longleftrightarrow\;
+  \left(\matrix{a_0+a_1g+a_3h&a_2+a_3g-a_1h\cr
+               -a_2+a_3g-a_1h&a_0-a_1g-a_3h\cr}\right)\,,$$
+where $g$ and $h$ are integers with $g^2+h^2\=-1$ (mod~|q|).
+Appropriate values for $g$ and~$h$ can always be found by the formulas
+$$g=\sqrt{\mathstrut k}\qquad\hbox{and}\qquad h=\sqrt{\mathstrut q-1-k},$$
+where $k$ is the largest quadratic residue modulo~|q|. For if $q-1$ is
+not a quadratic residue, and if $k+1$ isn't a residue either, then
+$q-1-k$ must be a quadratic residue because it is congruent to the
+product $(q-1)(k+1)$ of nonresidues. (We will have |h==0| if and
+only if $q\bmod4=1$; |h==1| if and only if $q\bmod8=3$; $h=\sqrt{\mathstrut2}$
+if and only if $q\bmod24=7$ or 15; etc.)
 
-왜 이것이 늘 통하는가. 수 $q-1$이 이차 잉여가 아니고 $k+1$도 이차 잉여가 아니라면,
-$q-1-k$는 두 비잉여의 곱 $(q-1)(k+1)$과 합동이므로 이차 잉여일 수밖에 없기
-때문이다. (|h=0|일 필요충분조건은 $q\bmod4=1$이고, |h=1|일 필요충분조건은
-$q\bmod8=3$이다.)
+From now on the four numbers in each |quaternion| will be the elements of a matrix,
+$\bigl({a_0\,a_1\atop a_2\,a_3}\bigr)$.
 
-@<gen 표를 행렬 꼴로 바꾼다@>=
-q := bd.q
-var kk int64
-for kk = q - 1; bd.qSqrt[kk] < 0; kk-- {
+@<Change the |gen| table to matrix format@>=
+k := q - 1
+for qSqrt[k] < 0 {
+	k-- // find the largest quadratic residue, |k|
 }
-gg := bd.qSqrt[kk]
-hh := bd.qSqrt[q-1-kk]
-for k := p; k >= 0; k-- {
-	a0, a1, a2, a3 := bd.gen[k].a0, bd.gen[k].a1, bd.gen[k].a2, bd.gen[k].a3
-	@<사원수 $(a0,a1,a2,a3)$을 행렬 항목으로 바꾼다@>
+g, h := qSqrt[k], qSqrt[q-1-k]
+for k, m := range gen {
+	gen[k].a0 = mod(m.a0+g*m.a1+h*m.a3, q)
+	gen[k].a1 = mod(m.a2+g*m.a3-h*m.a1, q)
+	gen[k].a2 = mod(-m.a2+g*m.a3-h*m.a1, q)
+	gen[k].a3 = mod(m.a0-g*m.a1-h*m.a3, q)
 }
 
-@ @<사원수 $(a0,a1,a2,a3)$을 행렬 항목으로 바꾼다@>=
-a00 := (a0 + gg*a1 + hh*a3) % q
-if a00 < 0 {
-	a00 += q
-}
-a11 := (a0 - gg*a1 - hh*a3) % q
-if a11 < 0 {
-	a11 += q
-}
-a01 := (a2 + gg*a3 - hh*a1) % q
-if a01 < 0 {
-	a01 += q
-}
-a10 := (-a2 + gg*a3 - hh*a1) % q
-if a10 < 0 {
-	a10 += q
-}
-bd.gen[k].a0, bd.gen[k].a1, bd.gen[k].a2, bd.gen[k].a3 = a00, a01, a10, a11
+@ The remainder |x%q| is negative in \GO/ when |x| is negative, just as it was in \CEE/ programs.
 
-@ 조건 |p=2|일 때는 Patrick Chiu가 찾아낸 다음 세 생성 행렬이 알맞다:
+@<Private...@>=
+func mod(x, q int64) int64 { // the value of $x\bmod q$, between 0 and |q-1|
+	return (x%q + q) % q
+}
+
+@ When |p==2|, the following three appropriate generating matrices
+have been found by Patrick~Chiu:
 @^Chiu, Patrick@>
-$$\left(\matrix{1&0\cr 0&-1\cr}\right),\qquad
-\left(\matrix{s&1+t\cr 1-t&-s\cr}\right),\qquad
-\left(\matrix{s&-1-t\cr -1+t&-s\cr}\right)$$
-여기서 $s^2\==-2$이고 $t^2\==-26$ (mod~$q$)이다.
+$$\left(\matrix{1&0\cr 0&-1\cr}\right)\,,\qquad
+  \left(\matrix{2+s&t\cr t&2-s\cr}\right)\,,\qquad\hbox{and}\qquad
+  \left(\matrix{2-s&-t\cr-t&2+s\cr}\right)\,,$$
+where $s^2\=-2$ and $t^2\=-26$ (mod~$q$). The determinants of
+these matrices are respectively $-1$, $32$, and~$32$; the product of
+the second and third matrices is 32 times the identity matrix. Notice that when
+2 is a quadratic residue (this happens when $q=8k+1$), the determinants
+are all quadratic residues, so we get a graph of type~3.
+When 2 is a quadratic nonresidue (which happens when $q=8k+3$),
+the determinants are all nonresidues, so we get a graph of type~4.
 
-세 행렬의 행렬식은 각각 $-1$, 32, 32이고, 둘째와 셋째 행렬의 곱은 항등행렬의
-32배다. 2가 이차 잉여일 때($q=8k+1$일 때 그렇다) 행렬식이 모두 이차 잉여가
-되므로 type 3 그래프를 얻는다. 2가 이차 비잉여일 때($q=8k+3$일 때 그렇다)는
-행렬식이 모두 비잉여가 되므로 type 4 그래프를 얻는다.
+@<Fill the |gen| table with special generators@>=
+s := qSqrt[q-2]
+t := (qSqrt[13%q] * s) % q
+gen = append(gen,
+	quaternion{1, 0, 0, q - 1, 0},
+	quaternion{(2 + s) % q, t, t, (q + 2 - s) % q, 2},
+	quaternion{(q + 2 - s) % q, q - t, q - t, (2 + s) % q, 1})
 
-@<생성원 서브루틴@>=
-func (bd *builder) specialGenerators() {
-	q := bd.q
-	s := bd.qSqrt[q-2]
-	t := (bd.qSqrt[13%q] * s) % q
-	bd.gen[0].a0, bd.gen[0].a1, bd.gen[0].a2, bd.gen[0].a3 = 1, 0, 0, q-1
-	bd.gen[0].bar = 0
-	bd.gen[1].a0, bd.gen[2].a3 = (2+s)%q, (2+s)%q
-	bd.gen[1].a1, bd.gen[1].a2 = t, t
-	bd.gen[2].a1, bd.gen[2].a2 = q-t, q-t
-	bd.gen[1].a3, bd.gen[2].a0 = (q+2-s)%q, (q+2-s)%q
-	bd.gen[1].bar, bd.gen[2].bar = 2, 1
-	bd.genCount = 3
-}
+@* Constructing the edges. The remaining task is to use the permutations
+defined by the |gen| table to create the arcs of the graph and
+their inverses.
 
-@* 간선 잇기. 표 |gen|이 정한 순열들로 호와 그 역호를 만든다. 호의 |A.I|
-필드(|ref|)에 그 호를 낳은 순열 번호를 적어, 대개 각 정점의 간선 목록이 |ref|
-오름차순이 되게 한다. 인자 |reduce|가 0이 아니면 자기 고리와 중복 간선을 없앤다.
+The |ref| fields in each arc will refer to the permutation leading to the
+arc. (This is what the original program called utility field~|A.I|; hence |a.ref| means |a.A.I|,
+when |a|~points to an arc.)
+In most cases each vertex |v| will have degree exactly |p+1|, and the
+edges emanating from it will appear in a linked list having
+the respective |ref| fields 0,~1, \dots,~|p| in order. However,
+if |reduce| is nonzero, self-loops and multiple edges will be eliminated,
+so the degree might be less than |p+1|; in this case the |ref| fields
+will still be in ascending order, but some generators won't be referenced.
 
-@ 인자 |reduce|가 0이라도 어떤 순열이 고정점을 가지면 그 정점에 자기 고리(호 두
-개)가 생겨, 차수가 |p+1|을 넘을 수 있다. 그래서 무향 그래프 규약대로 자기 고리도
-호 두 개로 만든다.
+There is a subtle case where |reduce==0| but the degree of a vertex might
+actually be greater than |p+1|.
+We want the graph |g| generated by |Raman| to satisfy the
+conventions for undirected graphs stated in {\sc GB\_\,GRAPH}; therefore,
+if any of the generating permutations has a fixed point, we will create
+two arcs for that fixed point, and the corresponding vertex |v| will
+have an edge running to itself. Since each edge consists of two arcs, such
+an edge will produce two consecutive entries in the list |v.Arcs|.
+If the generating permutation happens to be its own inverse,
+there will be two consecutive entries with the same |ref| field;
+this means there will be more than |p+1| entries in |v.Arcs|,
+and the total number of arcs |g.M| will exceed |(p+1)*n|.
+Self-inverse generating permutations arise only when |p==2| or
+when $p$ is expressible as a sum of three odd squares (hence
+$p\bmod8=3$); and such permutations will have fixed points only when
+|typ<3|. Therefore this anomaly does not arise often. But it does
+occur, for example, in the smallest graph generated by |Raman|, namely
+when |p==2|, |q==3|, and |typ==1|, when there are 4~vertices and 14 (not~12)
+arcs.
 
-@<간선 잇기 서브루틴@>=
-func (bd *builder) appendEdges(g *gbgraph.Graph, p, typ, nFactor, reduce int64) {
-	n := g.N
-	for k := p; k >= 0; k-- {
-		kk := bd.gen[k].bar
-		if kk > k { // |kk=k|이거나 |kk=k-1|이라 본다
-			continue
-		}
-		for i := int64(0); i < n; i++ {
-			v := &g.Vertices[i]
-			u := bd.image(g, v, k, typ, nFactor)
-			if u == v {
-				if reduce == 0 {
-					g.NewEdge(v, v, 1)
-					v.Arcs.A.I = kk
-					v.Arcs.Next.A.I = k
-				}
-			} else {
-				@<정점 |u|와 |v|를 잇거나 건너뛴다@>
-			}
+@<Append the edges@>=
+for k := p; k >= 0; k-- {
+	kk := gen[k].bar
+	if kk > k {
+		continue // we assume that |kk==k| or |kk==k-1|
+	}
+	for j := range n {
+		v := &newGraph.Vertices[j] // the current vertex of interest
+		var u *gbgraph.Vertex
+		@<Compute the image, |u|, of |v| under the permutation defined by |gen[k]|@>
+		if u != v {
+			@<Append an edge between |v| and |u|, unless it already exists and we don't want it@>
+		} else if reduce == 0 {
+			newGraph.NewEdge(v, v, 1)
+			v.Arcs.A.I, v.Arcs.Next.A.I = kk, k // see the remarks above regarding the case |kk==k|
 		}
 	}
 }
 
-@ 정점 |u|의 첫 호가 이미 |ref==kk|이면 (|kk=k|인 2-사이클을) 이미 처리한 것이니
-건너뛴다. 인자 |reduce|이면 |u|로 가는 호가 이미 있는지 살펴 있으면 건너뛴다.
-
-@<정점 |u|와 |v|를 잇거나 건너뛴다@>=
+@ @<Append an edge between |v| and |u|...@>=
 if u.Arcs != nil && u.Arcs.A.I == kk {
-	continue // |kk=k|이고 이 2-사이클은 이미 했다
+	continue // |kk==k| and we've already done this two-cycle
 }
 if reduce != 0 {
-	dup := false
-	for ap := v.Arcs; ap != nil; ap = ap.Next {
-		if ap.Tip == u {
-			dup = true
-			break
-		}
+	ap := v.Arcs
+	for ap != nil && ap.Tip != u {
+		ap = ap.Next
 	}
-	if dup {
-		continue // |u|와 |v| 사이에 이미 간선이 있다
+	if ap != nil {
+		continue // there's already an edge between |u| and |v|
 	}
 }
-g.NewEdge(v, u, 1)
-v.Arcs.A.I = k
-u.Arcs.A.I = kk
+newGraph.NewEdge(v, u, 1)
+v.Arcs.A.I, u.Arcs.A.I = k, kk
 if ap := v.Arcs.Next; ap != nil && ap.A.I == kk {
-	v.Arcs.Next = ap.Next // 이제 |v|의 호 목록이 |ref| 순서로 돌아왔다
-	ap.Next = v.Arcs
+	v.Arcs.Next, ap.Next = ap.Next, v.Arcs
 	v.Arcs = ap
-}
+} // now the |v.Arcs| list has |ref| fields in order again
 
-@ type 3·4는 $2\times2$ 행렬 곱을 모듈로 |q|로 줄여 알맞은 동치류 |u|를 찾는다.
+@ For graphs of types 3 and 4, our job is to compute a $2\times2$ matrix
+product, reduce it modulo~|q|, and find the appropriate
+equivalence class~|u|.
 
-@<간선 잇기 서브루틴@>=
-func (bd *builder) image(g *gbgraph.Graph, v *gbgraph.Vertex, k, typ, nFactor int64) *gbgraph.Vertex {
-	q := bd.q
-	if typ < 3 {
-		@<일차 분수 변환으로 상 |u|를 구한다@>
-	}
-	a00, a01, a10, a11 := bd.gen[k].a0, bd.gen[k].a1, bd.gen[k].a2, bd.gen[k].a3
-	a, b := v.X.I, v.Y.I
-	var c, d int64
-	if v.Z.I == q {
-		c, d = 0, 1
-	} else {
-		c, d = 1, v.Z.I
-	}
-	@<행렬 곱 $(aa,bb;cc,dd)=(a,b;c,d)(a00,a01;a10,a11)$를 셈한다@>
-	@<라벨이 $(a,b;c,d)$인 정점 |u|로 놓는다@>
-}
-
-@ @<행렬 곱 $(aa,bb;cc,dd)=(a,b;c,d)(a00,a01;a10,a11)$를 셈한다@>=
-aa := (a*a00 + b*a10) % q
-bb := (a*a01 + b*a11) % q
-cc := (c*a00 + d*a10) % q
-dd := (c*a01 + d*a11) % q
-var norm int64
-if cc != 0 {
-	norm = bd.qInv[cc]
+@<Compute the image, |u|, of |v| under the permutation defined by |gen[k]|@>=
+m := &gen[k]
+if typ < 3 {
+	@<Compute the image, |u|, of |v| under the linear fractional transformation~|m|@>
 } else {
-	norm = bd.qInv[dd]
+	a, b, c, d := v.X.I, v.Y.I, int64(1), v.Z.I
+	if d == q {
+		c, d = 0, 1
+	}
+	@<Compute the matrix product |(aa,bb;cc,dd)=(a,b;c,d)*m|@>
+	f := qInv[dd] // the normalization factor
+	if cc != 0 {
+		f = qInv[cc]
+	}
+	a, b, c, d = (f*aa)%q, (f*bb)%q, (f*cc)%q, (f*dd)%q
+	@<Set |u| to the vertex whose label is |(a,b;c,d)|@>
 }
-d = (norm * dd) % q
-c = (norm * cc) % q
-b = (norm * bb) % q
-a = (norm * aa) % q
 
-@ 정규화한 뒤 |aa|가 행렬식이다.
+@ @<Compute the matrix product...@>=
+aa := (a*m.a0 + b*m.a2) % q
+bb := (a*m.a1 + b*m.a3) % q
+cc := (c*m.a0 + d*m.a2) % q
+dd := (c*m.a1 + d*m.a3) % q
 
-@<라벨이 $(a,b;c,d)$인 정점 |u|로 놓는다@>=
+@ @<Set |u|...@>=
+det := a // the determinant of the matrix
 if c == 0 {
 	d = q
-	aa = a
 } else {
-	aa = (a*d - b) % q
-	if aa < 0 {
-		aa += q
-	}
+	det = mod(a*d-b, q)
 	b = a
 }
-det := aa
 if typ == 3 {
-	det = bd.qSqrt[aa]
+	det = qSqrt[det]
 }
-return &g.Vertices[(d*q+b)*nFactor+det-1]
+u = &newGraph.Vertices[(d*q+b)*nFactor+det-1]
 
-@* 일차 분수 변환. 비특이 $2\times2$ 행렬 $\bigl({a\,b\atop c\,d}\bigr)$이
-주어지면, 일차 분수 변환 $z\mapsto(az+b)/(cz+d)$을 |q|를 법으로 셈하는 것이
-아래 서브루틴이다. 행렬은 |gen| 표의 |k|번째 줄에 있다고 본다.
+@* Linear fractional transformations. Given a nonsingular $2\times2$ matrix
+$\bigl({a\,b\atop c\,d}\bigr)$, the linear fractional transformation
+$z\mapsto(az+b)/(cz+d)$ is defined modulo~$q$ by the
+following subroutine. We assume that |m| points to the row of the |gen| table in which
+the matrix $\bigl({a\,b\atop c\,d}\bigr)$ appears.
 
-type 2 그래프에서는 똑같은 |linFrac| 값을 몇 번이고 되풀이해 셈하게 되는데,
-저자는 그것을 최적화하기에는 너무 게을렀다고 적어 두었다. 우리도 그 게으름을
-고스란히 물려받는다---원본과 같은 그래프를 같은 차례로 내는 것이 더 중요하기
-때문이다.
-
-@<보조 서브루틴@>=
-func (bd *builder) linFrac(a, k int64) int64 {
-	q := bd.qInv[0] // 법; |qInv[0]=q|
-	a00, a01, a10, a11 := bd.gen[k].a0, bd.gen[k].a1, bd.gen[k].a2, bd.gen[k].a3
-	var num, den int64
-	if a == q {
-		num, den = a00, a10
-	} else {
-		num = (a00*a + a01) % q
-		den = (a10*a + a11) % q
+@<Private...@>=
+func linFrac(z int64, // the number being transformed; $q$ represents $\infty$
+	m *quaternion, // the coefficients
+	qInv []int64) int64 { // reciprocals
+	q := qInv[0] // the modulus
+	num, den := m.a0, m.a2 // numerator and denominator
+	if z != q {
+		num, den = (m.a0*z+m.a1)%q, (m.a2*z+m.a3)%q
 	}
 	if den == 0 {
 		return q
 	}
-	return (num * bd.qInv[den]) % q
+	return (num * qInv[den]) % q
 }
 
-@ type 1은 상이 |linFrac|의 값 그대로다. type 2는 서로 다른 두 점의 상을 셈해
-그 짝의 번호를 구한다.
+@ We are computing the same values of |linFrac| over and over again in type~2
+graphs, but the author was too lazy to optimize this.
 
-@<일차 분수 변환으로 상 |u|를 구한다@>=
-if typ == 1 {
-	return &g.Vertices[bd.linFrac(v.X.I, k)]
+@<Compute the image, |u|, of |v| under the linear fractional...@>=
+a := linFrac(v.X.I, m, qInv)
+if typ == 2 {
+	aa := linFrac(v.Y.I, m, qInv)
+	a, aa = min(a, aa), max(a, aa)
+	a = a*(2*q-1-a)/2 + aa - 1
 }
-a := bd.linFrac(v.X.I, k)
-aa := bd.linFrac(v.Y.I, k)
-if a < aa {
-	return &g.Vertices[a*(2*q-1-a)/2+aa-1]
-}
-return &g.Vertices[aa*(2*q-1-aa)/2+a-1]
+u = &newGraph.Vertices[a]
 
-@* 시험. 문서와 참조 구현에서 확인한 몇 그래프의 정점 수·호 수·표식을 대조한다.
+@* Validation. The first thing to check is the definition itself: Do we get Ramanujan graphs?
+If $A$ is the adjacency matrix of a connected $n$-vertex graph that's regular of degree $p+1$, all
+of its eigenvalues other than $p+1$ itself will satisfy $\lambda^2\le4p$ if and only if the matrix
+$$4p\,I-A^2+(p+1)^2J/n$$
+is positive semidefinite, where $J$ is the matrix of all 1s; for $J$ changes only the
+eigenvalue that belongs to the constant vector, and it turns $4p-(p+1)^2$ into~$4p$.
+And if the graph is bipartite, we can deal with the eigenvalue $-(p+1)$ in the same way, by adding
+$(p+1)^2$ times another matrix $J'/n$, whose elements are $+1$ or~$-1$ according as two vertices lie
+in the same part or in different parts.
+
+Both cases are covered if we take $J+J'$ in a bipartite graph, and $J$ in any other.
 
 @(gbraman_test.go@>=
 package gbraman
 
-import "testing"
+import (
+	"testing"
+	@#
+	"github.com/sjnam/go-sgb/gbgraph"
+)
 
-func TestRamanBasic(t *testing.T) {
-	cases := []struct {
-		p, q, typ, reduce int64
-		n, m              int64
-		id                string
+@<Test helpers@>
+@<Tests@>
+
+@ @<Test helpers@>=
+func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
+	if err != nil {
+		panic(err)
+	}
+	return g
+}
+
+@ There are 110 cases in which |Raman| gives at most 400 vertices of degree at most~18.
+The matrix is positive definite, after we add a wee bit to the
+diagonal, if and only if Gaussian elimination encounters only positive pivots.
+
+@<Tests@>=
+func TestEigenvalues(t *testing.T) {
+	cases := 0
+	for _, p := range []int64{2, 3, 5, 7, 11, 13, 17} {
+		for q := int64(3); q < 30; q += 2 {
+			for typ := int64(1); typ <= 4; typ++ {
+				g, err := Raman(p, q, typ, 0)
+				if err != nil || g.N > 400 {
+					continue
+				}
+				cases++
+				@<Check the parity and the connectivity of |g|@>
+				@<Check the eigenvalues of |g|@>
+			}
+		}
+	}
+	if cases != 110 {
+		t.Errorf("there were %d cases", cases)
+	}
+}
+
+@ We give distances modulo 2 to all vertices that can be reached from the first one.
+
+@<Check the parity and the connectivity of |g|@>=
+parity := map[*gbgraph.Vertex]int{&g.Vertices[0]: 0}
+bipartite := true
+for list := []*gbgraph.Vertex{&g.Vertices[0]}; len(list) > 0; list = list[1:] {
+	for a := range list[0].AllArcs() {
+		if d, seen := parity[a.Tip]; !seen {
+			parity[a.Tip] = 1 - parity[list[0]]
+			list = append(list, a.Tip)
+		} else if d == parity[list[0]] {
+			bipartite = false
+		}
+	}
+}
+if int64(len(parity)) != g.N || bipartite != (typ == 4) {
+	t.Errorf("%s: %d vertices reached, bipartite=%v", g.ID, len(parity), bipartite)
+}
+
+@ An edge from a vertex to itself counts only once here, when it was caused by a generator that is
+its own inverse; that is why we look for two arcs in a row that have the same |ref|.
+
+@<Check the eigenvalues of |g|@>=
+k := float64(p + 1)
+m := make([][]float64, g.N)
+for i := range m {
+	v := &g.Vertices[i]
+	m[i] = make([]float64, g.N)
+	for j := range m {
+		m[i][j] = k * k / float64(g.N)
+		if bipartite {
+			m[i][j] *= 2 * float64(1-(parity[v]+parity[&g.Vertices[j]])%2)
+		}
+	}
+	m[i][i] += 4*float64(p) + 1e-6
+	for a := range once(v) {
+		for b := range once(a.Tip) {
+			m[i][g.Index(b.Tip)]--
+		}
+	}
+}
+for i := range m {
+	if m[i][i] <= 0 {
+		t.Fatalf("%s isn't a Ramanujan graph", g.ID)
+	}
+	for j := i + 1; j < len(m); j++ {
+		f := m[j][i] / m[i][i]
+		for l := i; l < len(m); l++ {
+			m[j][l] -= f * m[i][l]
+		}
+	}
+}
+
+@ @<Test helpers@>=
+func once(v *gbgraph.Vertex) func(func(*gbgraph.Arc) bool) {
+	return func(yield func(*gbgraph.Arc) bool) {
+		for a := range v.AllArcs() {
+			if a.Next != nil && a.Next.A.I == a.A.I {
+				continue
+			}
+			if !yield(a) {
+				return
+			}
+		}
+	}
+}
+
+@ Every vertex should have arcs numbered from 0 to~|p|. Suppressing the loops and the
+multiple edges should leave exactly the arcs to distinct neighbors, still in order.
+
+@<Tests@>=
+func TestArcNumbers(t *testing.T) {
+	for _, s := range [][3]int64{{2, 3, 1}, {2, 17, 2}, {3, 5, 4}, {11, 5, 2}, {19, 5, 3}, {71, 3, 4}} {
+		p, q, typ := s[0], s[1], s[2]
+		g, gg := must(Raman(p, q, typ, 0)), must(Raman(p, q, typ, 1))
+		for i := range g.N {
+			v, next := &g.Vertices[i], int64(0)
+			neighbors := make(map[int64]bool)
+			for a := range once(v) {
+				if a.A.I != next {
+					t.Fatalf("%s: arc %d of %s is numbered %d", g.ID, next, v.Name, a.A.I)
+				}
+				next++
+				neighbors[g.Index(a.Tip)] = true
+			}
+			delete(neighbors, i)
+			@<Check that the corresponding vertex of |gg| has the same |neighbors|@>
+		}
+	}
+}
+
+@ @<Check that the corresponding vertex of |gg| has the same |neighbors|@>=
+last := int64(-1)
+for a := range gg.Vertices[i].AllArcs() {
+	if !neighbors[gg.Index(a.Tip)] || a.A.I <= last {
+		t.Errorf("%s: %s has a bad arc numbered %d", gg.ID, v.Name, a.A.I)
+	}
+	delete(neighbors, gg.Index(a.Tip))
+	last = a.A.I
+}
+if next != p+1 || len(neighbors) != 0 {
+	t.Errorf("%s: %s has %d arcs and lacks %d", g.ID, v.Name, next, len(neighbors))
+}
+
+@ Here are the examples that were mentioned in the text, and the one that is used by {\sc
+TEST\_\,SAMPLE}.
+
+@<Tests@>=
+func TestExamples(t *testing.T) {
+	for _, s := range []struct {
+		p, q, typ, reduce, n, m int64
+		id                      string
 	}{
 		{2, 3, 1, 0, 4, 14, "raman(2,3,1,0)"},
-		{2, 3, 0, 0, 24, 72, "raman(2,3,4,0)"},
-		{3, 5, 1, 0, 6, 24, "raman(3,5,1,0)"},
-		{3, 5, 0, 0, 120, 480, "raman(3,5,4,0)"},
-		{5, 13, 0, 0, 2184, 13104, "raman(5,13,4,0)"},
-		{2, 17, 0, 0, 2448, 7344, "raman(2,17,3,0)"},
-		{3, 5, 0, 1, 120, 480, "raman(3,5,4,1)"},
+		{2, 43, 0, 0, 79464, 3 * 79464, "raman(2,43,4,0)"},
+		{3, 46337, 1, 0, 46338, 4 * 46338, "raman(3,46337,1,0)"},
 		{31, 3, 0, 4, 12, 96, "raman(31,3,3,4)"},
-	}
-	for _, c := range cases {
-		g, err := Raman(c.p, c.q, c.typ, c.reduce)
-		if err != nil {
-			t.Errorf("Raman(%d,%d,%d,%d) 오류: %v", c.p, c.q, c.typ, c.reduce, err)
-			continue
-		}
-		if g.N != c.n || g.M != c.m || g.ID != c.id {
-			t.Errorf("Raman(%d,%d,%d,%d) = N=%d M=%d id=%q; 기대 N=%d M=%d id=%q",
-				c.p, c.q, c.typ, c.reduce, g.N, g.M, g.ID, c.n, c.m, c.id)
+	} {
+		g := must(Raman(s.p, s.q, s.typ, s.reduce))
+		if g.N != s.n || g.M != s.m || g.ID != s.id {
+			t.Errorf("%s has %d vertices and %d arcs", g.ID, g.N, g.M)
 		}
 	}
 }
 
-func TestRamanBadSpecs(t *testing.T) {
-	if _, err := Raman(2, 5, 2, 0); err == nil {
-		t.Error("Raman(2,5,2,0)는 오류를 돌려줘야 한다")
-	}
-}
+@ And here is a way to provoke each of the errors that |Raman| might report.
 
-@ 들어가며에서 든 보기를 그대로 확인한다. 2는 43을 법으로 이차 잉여가 아니므로
-|Raman(2,43,0,0)|은 type 4를 고르고, 정점이 $44\times43\times42=79464$개에
-차수가 3인 그래프를 낸다.
-
-@(gbraman_test.go@>=
-func TestRamanTypeZeroExample(t *testing.T) {
-	g, err := Raman(2, 43, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.ID != "raman(2,43,4,0)" {
-		t.Errorf("ID = %q, type 4를 골라야 한다", g.ID)
-	}
-	if g.N != 44*43*42 {
-		t.Errorf("N = %d, 원함 %d", g.N, 44*43*42)
-	}
-	@<모든 정점의 차수가 3인지 본다@>
-}
-
-@ 차수 |p+1|은 |reduce|가 0일 때에만 보장된다.
-
-@<모든 정점의 차수가 3인지 본다@>=
-for i := int64(0); i < g.N; i++ {
-	d := 0
-	for range g.Vertices[i].AllArcs() {
-		d++
-	}
-	if d != 3 {
-		t.Fatalf("정점 %d의 차수 = %d, 원함 3", i, d)
-	}
-}
-
-@ 네 |typ|의 정점 수 공식도 확인한다. 식 |q+1|, ${1\over2}q(q+1)$,
-${1\over2}(q-1)q(q+1)$, $(q-1)q(q+1)$이다. 조건 |p=3|, |q=13|이면 3이 13을 법으로
-이차 잉여이므로($4^2=16\=3$) type 3이 쓸 수 있고 type 4는 못 쓴다.
-
-@(gbraman_test.go@>=
-func TestVertexCountFormulas(t *testing.T) {
-	const q = 13
-	for _, c := range []struct {
-		p, typ, want int64
+@<Tests@>=
+func TestBadSpecs(t *testing.T) {
+	for _, s := range []struct {
+		p, q, typ int64
+		err       gbgraph.PanicCode
 	}{
-		{3, 1, q + 1},
-		{3, 2, q * (q + 1) / 2},
-		{3, 3, (q - 1) * q * (q + 1) / 2},
-		{5, 4, (q - 1) * q * (q + 1)},
+		{3, 2, 1, gbgraph.VeryBadSpecs},
+		{3, 46349, 1, gbgraph.VeryBadSpecs},
+		{1, 5, 1, gbgraph.VeryBadSpecs + 1},
+		{5, 33, 1, gbgraph.BadSpecs + 1},
+		{2, 5, 1, gbgraph.BadSpecs + 2},
+		{5, 5, 1, gbgraph.BadSpecs + 3},
+		{3, 5, 3, gbgraph.BadSpecs + 4},
+		{3, 1291, 0, gbgraph.BadSpecs + 5},
+		{1 << 28, 3, 1, gbgraph.BadSpecs + 6},
+		{9, 5, 1, gbgraph.BadSpecs + 7},
 	} {
-		g, err := Raman(c.p, q, c.typ, 0)
-		if err != nil {
-			t.Errorf("Raman(%d,%d,%d,0): %v", c.p, q, c.typ, err)
-			continue
-		}
-		if g.N != c.want {
-			t.Errorf("type %d: N = %d, 원함 %d", c.typ, g.N, c.want)
+		if g, err := Raman(s.p, s.q, s.typ, 0); g != nil || err != s.err {
+			t.Errorf("Raman(%d,%d,%d,0) gives error %v, not %v", s.p, s.q, s.typ, err, s.err)
 		}
 	}
 }
 
-@ 노름이 3인 사원수는 넷($\pm i\pm j+k$), 노름이 5인 사원수는 여섯
-($1\pm2i$, $1\pm2j$, $1\pm2k$)이라 했다. 생성원의 수가 곧 |p+1|이므로
-그래프의 차수로 이를 확인할 수 있다---|p=3|이면 4, |p=5|이면 6이다.
-
-@(gbraman_test.go@>=
-func TestGeneratorCount(t *testing.T) {
-	for _, c := range []struct{ p, q, deg int64 }{
-		{3, 13, 4},
-		{5, 13, 6},
-	} {
-		g, err := Raman(c.p, c.q, 1, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d := 0
-		for range g.Vertices[0].AllArcs() {
-			d++
-		}
-		if int64(d) != c.deg {
-			t.Errorf("p=%d일 때 차수 = %d, 원함 %d", c.p, d, c.deg)
-		}
-	}
-}
-
-@* 색인.
+@* Index. Here is a list that shows where the identifiers of this program are
+defined and used.

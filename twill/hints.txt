@@ -271,6 +271,9 @@ ooo "assign_lisa.w" -
 == econ_order
 u § -
 
+== gbraman
+ref § =A.I
+
 == take_risc
 l1 § -
 l2 § -
@@ -294,7 +297,9 @@ u "gb_graph.w" =U
 U - aux:gbgraph
 V - aux:gbgraph
 W - aux:gbgraph
-v0 § -
+back § =U.V
+dist § =V.I
+link § =W.V
 
 == test_sample
 char "C" -
