@@ -50,9 +50,9 @@ test:
 	go test ./...
 
 # gweave and gtwill ask the Go type checker about the .go files beside a web, so that
-# types come out in bold and constants in typewriter; and when there are no .go files,
-# they skip this step without a word. The .go files of the demos are not committed;
-# so we tangle everything before we typeset anything.
+# types come out in bold and imported constants in typewriter; and when there are no
+# .go files, they skip this step without a word. The .go files of the demos are not
+# committed; so we tangle everything before we typeset anything.
 doc twill: tangle $(DEMOS) $(ROOTS)
 
 # In nonstopmode, luatex does not wait after an error; it puts everything into the .log.
