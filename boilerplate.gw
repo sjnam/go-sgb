@@ -31,3 +31,13 @@
 \def\prerequisites#1#2{\noindent
     Important: Before reading {\sc\title}, please read
     or at least skim the programs for {\sc#1} and {\sc#2}.\bigskip}
+
+% gweave asks the Go type checker for the types and constants of the program. But
+% the checker doesn't know the names that occur only in the commentary: the types
+% of the C originals that we quote, and a type of another package that the code
+% never mentions. They are listed here.
+@s long int
+@s char int
+@s unsigned int
+@s Arc int
+@s PanicCode int
