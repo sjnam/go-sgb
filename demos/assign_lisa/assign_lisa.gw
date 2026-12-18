@@ -1,7 +1,6 @@
 % This is a GWEB (Go) version of assign_lisa.w, (c) 1993 Stanford University.
 % It is not part of the Stanford GraphBase.
 @i ../../boilerplate.gw
-@i ../../gbtypes.gw
 % PostScript is a registered trade mark of Adobe Systems Incorporated.
 
 \def\title{ASSIGN\_\,LISA}

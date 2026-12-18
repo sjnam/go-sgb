@@ -1,7 +1,6 @@
 % This is a GWEB (Go) version of gb_flip.w, (c) 1993 Stanford University.
 % It is not part of the Stanford GraphBase.
 @i ../boilerplate.gw
-@i ../gbtypes.gw
 
 \def\title{GB\_\,FLIP}
 \hyphenation{semi-numer-ical}

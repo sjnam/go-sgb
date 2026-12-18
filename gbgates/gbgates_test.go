@@ -1,4 +1,4 @@
-//line gbgates/gbgates.gw:1958
+//line gbgates.gw:1957
 package gbgates
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbgates/gbgates.gw:1975
+//line gbgates.gw:1974
 func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
 		panic(err)
@@ -20,7 +20,7 @@ func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	return g
 }
 
-//line gbgates/gbgates.gw:1986
+//line gbgates.gw:1985
 func checkOrder(t *testing.T, g *gbgraph.Graph, maxArgs int) {
 	stage := 0 // we should see inputs, then latches, then other gates
 	for v := range g.AllVertices() {
@@ -45,7 +45,7 @@ func checkOrder(t *testing.T, g *gbgraph.Graph, maxArgs int) {
 	}
 }
 
-//line gbgates/gbgates.gw:2027
+//line gbgates.gw:2026
 type machine struct {
 	reg        [16]int64
 	regs       int64 // the number of registers supported
@@ -68,14 +68,14 @@ func (z *machine) step(mem func(int64) int64) {
 	val := z.reg[src]
 	load := true
 
-//line gbgates/gbgates.gw:2072
+//line gbgates.gw:2071
 	if op == 2 {
 		load = mod>>(2*z.s+z.n)&1 != 0
 	} else if op == 3 {
 		load = mod>>(2*z.k+z.v)&1 != 0
 	}
 
-//line gbgates/gbgates.gw:2049
+//line gbgates.gw:2048
 	switch inst >> 4 & 3 {
 	case 0:
 		val = imm & 0xffff
@@ -89,7 +89,7 @@ func (z *machine) step(mem func(int64) int64) {
 		val = mem(val & 0xffff)
 	}
 
-//line gbgates/gbgates.gw:2079
+//line gbgates.gw:2078
 	res, jump, old := val, false, z.reg[dst]
 	carried := false // should the previous \.S and \.N affect the new \.N?
 	before := z.s | z.n
@@ -100,7 +100,7 @@ func (z *machine) step(mem func(int64) int64) {
 		}
 	} else if op == 1 && mod < 8 {
 
-//line gbgates/gbgates.gw:2101
+//line gbgates.gw:2100
 		sv := signed(val)
 		switch mod {
 		case 0, 1:
@@ -118,10 +118,10 @@ func (z *machine) step(mem func(int64) int64) {
 		}
 		res &= 0xffff
 
-//line gbgates/gbgates.gw:2089
+//line gbgates.gw:2088
 	} else if op == 1 && mod < 12 {
 
-//line gbgates/gbgates.gw:2119
+//line gbgates.gw:2118
 		carried = mod&1 != 0
 		c := z.k * (mod & 1)
 		if mod < 10 {
@@ -134,7 +134,7 @@ func (z *machine) step(mem func(int64) int64) {
 		z.k = res >> 16 & 1
 		res &= 0xffff
 
-//line gbgates/gbgates.gw:2091
+//line gbgates.gw:2090
 	} else if op == 1 && mod < 15 {
 		res, z.k, z.v = 0, 0, 0
 	} else if op == 1 {
@@ -144,7 +144,7 @@ func (z *machine) step(mem func(int64) int64) {
 		z.s, z.n = res>>15, bit(res&0x7fff != 0 || carried && before != 0)
 	}
 
-//line gbgates/gbgates.gw:2062
+//line gbgates.gw:2061
 	z.reg[0] = next & 0xffff
 	if load && dst < z.regs {
 		z.reg[dst] = res
@@ -154,7 +154,7 @@ func (z *machine) step(mem func(int64) int64) {
 	}
 }
 
-//line gbgates/gbgates.gw:2205
+//line gbgates.gw:2204
 func binary(x, n int64) string { // the |n|-bit representation of |x|, little-endian
 	s := make([]byte, n)
 	for k := range s {
@@ -169,7 +169,7 @@ func reversed(s string) string {
 	return string(b)
 }
 
-//line gbgates/gbgates.gw:2339
+//line gbgates.gw:2338
 func randomNetwork(seed int64, plain bool) *gbgraph.Graph {
 	rng := gbflip.New(seed)
 	inputs, latches := 1+rng.Unif(6), rng.Unif(5)
@@ -178,7 +178,7 @@ func randomNetwork(seed int64, plain bool) *gbgraph.Graph {
 		v := &g.Vertices[k]
 		v.Name = "g" + strconv.FormatInt(k, 10)
 
-//line gbgates/gbgates.gw:2361
+//line gbgates.gw:2360
 		v.Y.I = int64("&|^~C="[rng.Unif(6)])
 		if k < inputs {
 			v.Y.I = int64("IIIC"[rng.Unif(4)])
@@ -206,7 +206,7 @@ func randomNetwork(seed int64, plain bool) *gbgraph.Graph {
 			v.Z.V, v.Arcs = v.Arcs.Tip, nil
 		}
 
-//line gbgates/gbgates.gw:2347
+//line gbgates.gw:2346
 	}
 	for k := range latches {
 		v := &g.Vertices[inputs+k]
@@ -220,7 +220,7 @@ func randomNetwork(seed int64, plain bool) *gbgraph.Graph {
 	return g
 }
 
-//line gbgates/gbgates.gw:2011
+//line gbgates.gw:2010
 func TestRiscSize(t *testing.T) {
 	for regs := int64(2); regs <= 16; regs++ {
 		g := must(Risc(regs))
@@ -234,7 +234,7 @@ func TestRiscSize(t *testing.T) {
 	}
 }
 
-//line gbgates/gbgates.gw:2134
+//line gbgates.gw:2133
 func TestRiscInstructions(t *testing.T) {
 	for _, regs := range []int64{2, 8, 16} {
 		g := must(Risc(regs))
@@ -250,7 +250,7 @@ func TestRiscInstructions(t *testing.T) {
 			inst := rom[z.reg[0]]
 			z.step(func(l int64) int64 { return rom[l] })
 
-//line gbgates/gbgates.gw:2155
+//line gbgates.gw:2154
 			for done := false; !done; {
 				var l int64
 				for a := g.ZZ.A; a != nil; a = a.Next {
@@ -263,9 +263,9 @@ func TestRiscInstructions(t *testing.T) {
 				done = g.Vertices[31].Z.V.X.I == 0 // no |extra| cycle is needed
 			}
 
-//line gbgates/gbgates.gw:2149
+//line gbgates.gw:2148
 
-//line gbgates/gbgates.gw:2168
+//line gbgates.gw:2167
 			bits := func(k, n int) (m int64) { // |n| bits that are about to be latched
 				for ; n > 0; n-- {
 					m = 2*m + g.Vertices[k+n-1].Z.V.X.I
@@ -282,12 +282,12 @@ func TestRiscInstructions(t *testing.T) {
 				t.Fatalf("%s: step %d, instruction %04x: status is %x", g.ID, k, inst, bits(27, 4))
 			}
 
-//line gbgates/gbgates.gw:2150
+//line gbgates.gw:2149
 		}
 	}
 }
 
-//line gbgates/gbgates.gw:2187
+//line gbgates.gw:2186
 func TestRunRisc(t *testing.T) {
 	g := must(Risc(4))
 	var out strings.Builder
@@ -303,7 +303,7 @@ func TestRunRisc(t *testing.T) {
 	}
 }
 
-//line gbgates/gbgates.gw:2220
+//line gbgates.gw:2219
 func TestProd(t *testing.T) {
 	for m := int64(2); m <= 6; m++ {
 		for n := int64(2); n <= 6; n++ {
@@ -321,7 +321,7 @@ func TestProd(t *testing.T) {
 	}
 }
 
-//line gbgates/gbgates.gw:2240
+//line gbgates.gw:2239
 func TestPartialProd(t *testing.T) {
 	for seed := range int64(300) {
 		m, n := 2+seed%5, 2+seed%4
@@ -335,7 +335,7 @@ func TestPartialProd(t *testing.T) {
 				}
 			}
 
-//line gbgates/gbgates.gw:2271
+//line gbgates.gw:2270
 			for v := range g.AllVertices() {
 				if v.Y.I == 'I' {
 					i, _ := strconv.Atoi(v.Name[1:])
@@ -347,7 +347,7 @@ func TestPartialProd(t *testing.T) {
 			}
 			z, code := GateEval(g, "")
 
-//line gbgates/gbgates.gw:2253
+//line gbgates.gw:2252
 			var a, b int64
 			for i, c := range x {
 				if i < int(m) {
@@ -363,7 +363,7 @@ func TestPartialProd(t *testing.T) {
 	}
 }
 
-//line gbgates/gbgates.gw:2288
+//line gbgates.gw:2287
 func TestReduce(t *testing.T) {
 	for seed := range int64(3000) {
 		rng := gbflip.New(seed)
@@ -371,14 +371,14 @@ func TestReduce(t *testing.T) {
 		h := must(PartialGates(randomNetwork(seed, false), g.N, 0, 0, nil))
 		for range 20 {
 
-//line gbgates/gbgates.gw:2321
+//line gbgates.gw:2320
 			for v := range g.AllVertices() {
 				if v.Y.I == 'I' {
 					v.X.I = rng.Unif(2)
 				}
 			}
 
-//line gbgates/gbgates.gw:2295
+//line gbgates.gw:2294
 			GateEval(g, "")
 		}
 		twin := map[string]*gbgraph.Vertex{}
@@ -395,24 +395,24 @@ func TestReduce(t *testing.T) {
 		}
 		for range 20 {
 
-//line gbgates/gbgates.gw:2321
+//line gbgates.gw:2320
 			for v := range g.AllVertices() {
 				if v.Y.I == 'I' {
 					v.X.I = rng.Unif(2)
 				}
 			}
 
-//line gbgates/gbgates.gw:2311
+//line gbgates.gw:2310
 			want, _ := GateEval(g, "")
 
-//line gbgates/gbgates.gw:2328
+//line gbgates.gw:2327
 			for v := range h.AllVertices() {
 				if v.Y.I == 'I' {
 					v.X.I = twin[v.Name].X.I
 				}
 			}
 
-//line gbgates/gbgates.gw:2313
+//line gbgates.gw:2312
 			if have, code := GateEval(h, ""); code != 0 || have != want {
 				t.Fatalf("seed %d: outputs are %s, not %s", seed, have, want)
 			}
@@ -420,7 +420,7 @@ func TestReduce(t *testing.T) {
 	}
 }
 
-//line gbgates/gbgates.gw:2393
+//line gbgates.gw:2392
 func TestSample(t *testing.T) {
 	var buf strings.Builder
 	g := must(PartialGates(must(Risc(0)), 1, 43210, 98765, &buf))

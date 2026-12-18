@@ -1,7 +1,5 @@
 % chain_bound: an exact solution of the football-chain challenge of
 % The Stanford GraphBase, written as a GWEB literate program in Go.
-@i ../../gbtypes.gw
-
 \def\verbatim{\begingroup
   \def\do##1{\catcode`##1=12 } \dospecials
   \parskip 0pt \parindent 2em \let\!=!

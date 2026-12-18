@@ -1,4 +1,4 @@
-//line gbwords.gw:576
+//line gbwords.gw:575
 package gbwords
 
 import (
@@ -31,7 +31,7 @@ func TestWordCounts(t *testing.T) {
 	}
 }
 
-//line gbwords.gw:612
+//line gbwords.gw:611
 func TestDocumentedExamples(t *testing.T) {
 	cases := []struct {
 		name string
@@ -54,7 +54,7 @@ func TestDocumentedExamples(t *testing.T) {
 	}
 }
 
-//line gbwords.gw:638
+//line gbwords.gw:637
 func TestLeastCommon(t *testing.T) {
 	neg := []int64{-1, -1, -1, -1, -1, -1, -1, -1, -1}
 	rare, err := Words(10, neg, -0x7fffffff, 0, dataDir)
@@ -75,7 +75,7 @@ func TestLeastCommon(t *testing.T) {
 	}
 }
 
-//line gbwords.gw:663
+//line gbwords.gw:662
 func TestWordStructure(t *testing.T) {
 	g, err := Words(2000, nil, 0, 0, dataDir)
 	if err != nil {
@@ -97,7 +97,7 @@ func TestWordStructure(t *testing.T) {
 		}
 	}
 
-//line gbwords.gw:687
+//line gbwords.gw:686
 	for v := range g.AllVertices() {
 		for a := range v.AllArcs() {
 			if a.Len != 1 {
@@ -120,10 +120,10 @@ func TestWordStructure(t *testing.T) {
 		}
 	}
 
-//line gbwords.gw:684
+//line gbwords.gw:683
 }
 
-//line gbwords.gw:712
+//line gbwords.gw:711
 func TestWordDeterminism(t *testing.T) {
 	g1, err := Words(500, nil, 0, 7, dataDir)
 	if err != nil {
@@ -140,7 +140,7 @@ func TestWordDeterminism(t *testing.T) {
 	}
 }
 
-//line gbwords.gw:734
+//line gbwords.gw:733
 func TestFindWord(t *testing.T) {
 	g, err := Words(2000, nil, 0, 0, dataDir)
 	if err != nil {
@@ -166,7 +166,7 @@ func TestFindWord(t *testing.T) {
 	}
 }
 
-//line gbwords.gw:764
+//line gbwords.gw:763
 func TestWordBadSpecs(t *testing.T) {
 	if _, err := Words(10, []int64{0, 0, 100000, 0, 0, 0, 0, 0, 0}, 0, 0, dataDir); err != gbgraph.BadSpecs {
 		t.Errorf("The error is %v, not BadSpecs", err)

@@ -1,7 +1,6 @@
 % This is a GWEB (Go) version of miles_span.w, (c) 1993 Stanford University.
 % It is not part of the Stanford GraphBase.
 @i ../../boilerplate.gw
-@i ../../gbtypes.gw
 
 \def\title{MILES\_\,SPAN}
 \def\<#1>{$\langle${\rm#1}$\rangle$}

@@ -1,4 +1,4 @@
-//line gbsort.gw:202
+//line gbsort.gw:201
 package gbsort
 
 import (
@@ -17,7 +17,7 @@ func collect[T any](s [128]*Node[T]) []*Node[T] {
 	return out
 }
 
-//line gbsort.gw:221
+//line gbsort.gw:220
 func TestLinkSortOrder(t *testing.T) {
 	r := gbflip.New(-314159)
 	const n = 1000
@@ -37,7 +37,7 @@ func TestLinkSortOrder(t *testing.T) {
 	}
 }
 
-//line gbsort.gw:245
+//line gbsort.gw:244
 func TestLinkSortBuckets(t *testing.T) {
 	r := gbflip.New(271828)
 	const n = 500
@@ -62,7 +62,7 @@ func TestLinkSortBuckets(t *testing.T) {
 	}
 }
 
-//line gbsort.gw:274
+//line gbsort.gw:273
 func shuffleOrder(seed int64) []int {
 	r := gbflip.New(seed)
 	var head *Node[int]
@@ -86,7 +86,7 @@ func TestLinkSortRandomTies(t *testing.T) {
 	}
 }
 
-//line gbsort.gw:298
+//line gbsort.gw:297
 func slicesEqual(a, b []int) bool {
 	if len(a) != len(b) {
 		return false

@@ -1,4 +1,4 @@
-//line gbmiles.gw:446
+//line gbmiles.gw:445
 package gbmiles
 
 import (
@@ -35,7 +35,7 @@ func TestPopulationOrder(t *testing.T) {
 	}
 }
 
-//line gbmiles.gw:486
+//line gbmiles.gw:485
 func completeGraph(t *testing.T) *gbgraph.Graph {
 	g, err := Miles(0, 0, 0, 0, 0, 0, 0, dataDir)
 	if err != nil {
@@ -64,7 +64,7 @@ func TestCompleteGraph(t *testing.T) {
 	}
 }
 
-//line gbmiles.gw:517
+//line gbmiles.gw:516
 func TestKnownDistance(t *testing.T) {
 	g := completeGraph(t)
 	for v := range g.AllVertices() {
@@ -80,7 +80,7 @@ func TestKnownDistance(t *testing.T) {
 	t.Error("There's no edge between Worcester and Youngstown")
 }
 
-//line gbmiles.gw:535
+//line gbmiles.gw:534
 func TestTriangleInequality(t *testing.T) {
 	g := completeGraph(t)
 	var d [MaxN][MaxN]int64 // the distances between vertices
@@ -101,7 +101,7 @@ func TestTriangleInequality(t *testing.T) {
 	}
 }
 
-//line gbmiles.gw:559
+//line gbmiles.gw:558
 func TestMutualNearest(t *testing.T) {
 	g, err := Miles(50, 0, 0, 0, 0, 1, 0, dataDir)
 	if err != nil {
@@ -120,7 +120,7 @@ func TestMutualNearest(t *testing.T) {
 	}
 }
 
-//line gbmiles.gw:581
+//line gbmiles.gw:580
 func TestCoordinateRanges(t *testing.T) {
 	g := completeGraph(t)
 	minX, maxX, minY, maxY := int64(9999), int64(-1), int64(9999), int64(-1)
@@ -136,7 +136,7 @@ func TestCoordinateRanges(t *testing.T) {
 	}
 }
 
-//line gbmiles.gw:599
+//line gbmiles.gw:598
 func TestMilesBadSpecs(t *testing.T) {
 	if _, err := Miles(10, 200000, 0, 0, 0, 0, 0, dataDir); err != gbgraph.BadSpecs {
 		t.Errorf("The error is %v, not BadSpecs", err)

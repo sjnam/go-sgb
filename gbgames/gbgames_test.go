@@ -1,4 +1,4 @@
-//line gbgames.gw:490
+//line gbgames.gw:489
 package gbgames
 
 import (
@@ -7,7 +7,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbgames.gw:502
+//line gbgames.gw:501
 const dir = "../data"
 
 func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
@@ -17,7 +17,7 @@ func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	return g
 }
 
-//line gbgames.gw:514
+//line gbgames.gw:513
 func TestTeams(t *testing.T) {
 	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
 	if g.N != 120 || g.M != 2*638 || g.ID != "games(120,0,0,0,0,0,128,0)" {
@@ -36,7 +36,7 @@ func TestTeams(t *testing.T) {
 		}
 	}
 
-//line gbgames.gw:535
+//line gbgames.gw:534
 	if k := conferences[""]; k != 25 {
 		t.Errorf("%d teams are independent", k)
 	}
@@ -57,10 +57,10 @@ func TestTeams(t *testing.T) {
 		t.Errorf("%d teams received no votes", voteless)
 	}
 
-//line gbgames.gw:532
+//line gbgames.gw:531
 }
 
-//line gbgames.gw:558
+//line gbgames.gw:557
 func TestArcs(t *testing.T) {
 	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
 	type game struct {
@@ -94,7 +94,7 @@ func TestArcs(t *testing.T) {
 	}
 }
 
-//line gbgames.gw:592
+//line gbgames.gw:591
 func TestStanford(t *testing.T) {
 	g := must(Games(0, 0, 0, 0, 0, 0, 0, 0, dir))
 	for v := range g.AllVertices() {
@@ -119,7 +119,7 @@ func TestStanford(t *testing.T) {
 	}
 }
 
-//line gbgames.gw:621
+//line gbgames.gw:620
 func TestSelections(t *testing.T) {
 	best := must(Games(53, 1, 1, 1, 1, 0, 0, 0, dir))
 	rest := must(Games(67, -1, -1, -1, -1, 0, 0, 0, dir))
@@ -138,7 +138,7 @@ func TestSelections(t *testing.T) {
 		t.Errorf("%s has %d arcs", half.ID, half.M)
 	}
 
-//line gbgames.gw:645
+//line gbgames.gw:644
 	g, h := must(Games(0, 0, 0, 0, 0, 0, 0, 1, dir)), must(Games(0, 0, 0, 0, 0, 0, 0, 2, dir))
 	position := make(map[string]int64)
 	for v := range g.AllVertices() {
@@ -156,7 +156,7 @@ func TestSelections(t *testing.T) {
 		t.Errorf("%d teams appear in the same position", fixed)
 	}
 
-//line gbgames.gw:639
+//line gbgames.gw:638
 	if _, err := Games(0, 0, 0, maxWeight+1, 0, 0, 0, 0, dir); err != gbgraph.BadSpecs {
 		t.Error("a weight was too large, but the error was", err)
 	}

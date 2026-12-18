@@ -1,4 +1,4 @@
-//line gbgames.gw:164
+//line gbgames.gw:163
 package gbgames
 
 import (
@@ -11,25 +11,25 @@ import (
 	"github.com/sjnam/go-sgb/gbsort"  // and |LinkSort| for sorting
 )
 
-//line gbgames.gw:92
+//line gbgames.gw:91
 const (
 	maxN      = 120
 	maxDay    = 128
 	maxWeight = 131072
 
-//line gbgames.gw:96
+//line gbgames.gw:95
 )
 
-//line gbgames.gw:149
+//line gbgames.gw:148
 const (
 	Home    = 1
 	Neutral = 2 // this value is halfway between |Home| and |Away|
 	Away    = 3
 
-//line gbgames.gw:153
+//line gbgames.gw:152
 )
 
-//line gbgames.gw:241
+//line gbgames.gw:240
 type (
 	node = gbsort.Node[team]
 	// records to be sorted; |Key| is the weight plus $2^{30}$, hence nonnegative
@@ -42,13 +42,13 @@ type (
 		vert           *gbgraph.Vertex // vertex corresponding to this team
 	}
 
-//line gbgames.gw:252
+//line gbgames.gw:251
 )
 
-//line gbgames.gw:290
+//line gbgames.gw:289
 const ma0, mu0, ma1, mu1 = 1451, 666, 1475, 847 // maximum poll values in the data
 
-//line gbgames.gw:180
+//line gbgames.gw:179
 func Games(n int64, // number of vertices desired
 	ap0Weight int64, // coefficient of \\{ap0} in the weight function
 	upi0Weight int64, // coefficient of \\{upi0} in the weight function
@@ -62,11 +62,11 @@ func Games(n int64, // number of vertices desired
 		firstDay, lastDay, seed, gbflip.New(seed), dir)
 }
 
-//line gbgames.gw:201
+//line gbgames.gw:200
 func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 	firstDay, lastDay, seed int64, rng *gbflip.RNG, dir string) (*gbgraph.Graph, error) {
 
-//line gbgames.gw:215
+//line gbgames.gw:214
 	if n <= 0 || n > maxN {
 		n = maxN
 	}
@@ -80,17 +80,17 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 		lastDay = maxDay
 	}
 
-//line gbgames.gw:204
+//line gbgames.gw:203
 
-//line gbgames.gw:229
+//line gbgames.gw:228
 	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Games|
 	newGraph.ID = fmt.Sprintf("games(%d,%d,%d,%d,%d,%d,%d,%d)",
 		n, ap0Weight, upi0Weight, ap1Weight, upi1Weight, firstDay, lastDay, seed)
 	newGraph.UtilTypes = "IIZSSSIIZZZZZZ"
 
-//line gbgames.gw:205
+//line gbgames.gw:204
 
-//line gbgames.gw:293
+//line gbgames.gw:292
 	nodes := make([]node, maxN)      // array of nodes holding team info
 	lookup := make(map[string]*node) // the node having a given abbreviation
 	f, err := gbio.Open(filepath.Join(dir, "games.dat"))
@@ -98,13 +98,13 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 		return nil, gbgraph.EarlyDataFault // couldn't open |"games.dat"| using
 		// GraphBase conventions; |err| tells why
 		//
+//line gbgames.gw:297
 //line gbgames.gw:298
-//line gbgames.gw:299
 	}
 	defer f.RawClose() // this has no effect if we succeed
 	for k := range nodes {
 
-//line gbgames.gw:306
+//line gbgames.gw:305
 		if k > 0 {
 			nodes[k].Link = &nodes[k-1]
 		}
@@ -123,7 +123,7 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 			return nil, gbgraph.SyntaxError + 2 // team nickname too long
 		}
 
-//line gbgames.gw:332
+//line gbgames.gw:331
 		p.conf = f.String(';')
 		if f.Char() != ';' {
 			return nil, gbgraph.SyntaxError + 3 // conference name clobbered
@@ -132,7 +132,7 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 			p.conf = ""
 		}
 
-//line gbgames.gw:344
+//line gbgames.gw:343
 		p.a0 = f.Number(10)
 		if p.a0 > ma0 || f.Char() != ',' {
 			return nil, gbgraph.SyntaxError + 4 // first AP score clobbered
@@ -152,15 +152,15 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 		nodes[k].Key = ap0Weight*p.a0 + upi0Weight*p.u0 +
 			ap1Weight*p.a1 + upi1Weight*p.u1 + 0x40000000
 
-//line gbgames.gw:325
+//line gbgames.gw:324
 		f.NextLine()
 
-//line gbgames.gw:303
+//line gbgames.gw:302
 	}
 
-//line gbgames.gw:206
+//line gbgames.gw:205
 
-//line gbgames.gw:372
+//line gbgames.gw:371
 	sorted := gbsort.LinkSort(&nodes[maxN-1], rng)
 	t := int64(0) // this many teams have been chosen
 choosing:
@@ -171,7 +171,7 @@ choosing:
 			}
 			v := &newGraph.Vertices[t] // the next vertex to use
 
-//line gbgames.gw:387
+//line gbgames.gw:386
 			d := &p.Data
 			v.U.I = d.a0<<16 + d.a1 // |ap|
 			v.V.I = d.u0<<16 + d.u1 // |upi|
@@ -181,19 +181,19 @@ choosing:
 			v.Name = d.name
 			d.vert = v
 
-//line gbgames.gw:382
+//line gbgames.gw:381
 			t++
 		}
 	}
 
-//line gbgames.gw:207
+//line gbgames.gw:206
 
-//line gbgames.gw:402
+//line gbgames.gw:401
 	var today int64 // current day of play
 	for ; !f.EOF(); f.NextLine() {
 		if f.Char() == '>' {
 
-//line gbgames.gw:434
+//line gbgames.gw:433
 			switch f.Char() { // month code
 			case 'A':
 				today = -26 // August
@@ -216,12 +216,12 @@ choosing:
 			}
 			f.NextLine() // now ready to read a non-date line
 
-//line gbgames.gw:406
+//line gbgames.gw:405
 		} else {
 			f.Backup()
 		}
 
-//line gbgames.gw:416
+//line gbgames.gw:415
 		u := teamLookup(f, lookup)
 		su := f.Number(10) // points scored by |u|
 		var venue int64    // |Home| if |v| is home team, |Neutral| if on neutral ground
@@ -239,28 +239,28 @@ choosing:
 			return nil, gbgraph.SyntaxError + 9 // bad syntax in game score line
 		}
 
-//line gbgames.gw:410
+//line gbgames.gw:409
 		if u != nil && v != nil && today >= firstDay && today <= lastDay {
 
-//line gbgames.gw:481
+//line gbgames.gw:480
 			newGraph.NewEdge(u, v, su)
 			a := u.Arcs // the new arc from |u| to |v|
 			a.A.I, a.B.I = venue, today
 			a.Partner.Len = sv
 			a.Partner.A.I, a.Partner.B.I = Home+Away-venue, today
 
-//line gbgames.gw:412
+//line gbgames.gw:411
 		}
 	}
 
-//line gbgames.gw:208
+//line gbgames.gw:207
 	if f.Close() != nil {
 		return nil, gbgraph.LateDataFault // something's wrong with |"games.dat"|
 	}
 	return newGraph, nil
 }
 
-//line gbgames.gw:457
+//line gbgames.gw:456
 func teamLookup(f *gbio.File, lookup map[string]*node) *gbgraph.Vertex {
 	// read and decode an abbreviation
 	var abb []byte

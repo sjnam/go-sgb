@@ -1,4 +1,4 @@
-//line gbdijk.gw:480
+//line gbdijk.gw:479
 package gbdijk
 
 import (
@@ -22,7 +22,7 @@ func buildGraph() *gbgraph.Graph {
 	return g
 }
 
-//line gbdijk.gw:506
+//line gbdijk.gw:505
 func TestShortestPath(t *testing.T) {
 	for _, pq := range []struct {
 		name string
@@ -39,7 +39,7 @@ func TestShortestPath(t *testing.T) {
 	}
 }
 
-//line gbdijk.gw:526
+//line gbdijk.gw:525
 func TestHeuristic(t *testing.T) {
 	g := buildGraph()
 	hval := map[string]int64{"a": 2, "b": 1, "c": 1, "d": 0, "e": 0}
@@ -50,7 +50,7 @@ func TestHeuristic(t *testing.T) {
 	}
 }
 
-//line gbdijk.gw:537
+//line gbdijk.gw:536
 func TestUnreachable(t *testing.T) {
 	g := buildGraph()
 	if d := Dijkstra(&g.Vertices[0], &g.Vertices[4], g, nil, nil, nil); d != -1 {
@@ -58,7 +58,7 @@ func TestUnreachable(t *testing.T) {
 	}
 }
 
-//line gbdijk.gw:548
+//line gbdijk.gw:547
 func TestPrintResult(t *testing.T) {
 	g := buildGraph()
 	Dijkstra(&g.Vertices[0], &g.Vertices[3], g, nil, nil, nil)

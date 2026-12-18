@@ -1,4 +1,4 @@
-//line gbbooks.gw:132
+//line gbbooks.gw:131
 package gbbooks
 
 import (
@@ -12,16 +12,16 @@ import (
 	"github.com/sjnam/go-sgb/gbsort"  // and the |LinkSort| routine
 )
 
-//line gbbooks.gw:179
+//line gbbooks.gw:178
 const (
 	maxChaps = 360 // no book will have this many chapters
 	maxChars = 600 // there won't be more characters than this
 )
 
-//line gbbooks.gw:236
+//line gbbooks.gw:235
 const maxCode = 1296 // $36\times36$, the number of two-digit codes in radix 36
 
-//line gbbooks.gw:245
+//line gbbooks.gw:244
 type (
 	node = gbsort.Node[person]
 	// records to be sorted; |Key| is the weight plus $2^{30}$, hence nonnegative
@@ -33,10 +33,10 @@ type (
 		vert *gbgraph.Vertex // vertex corresponding to this character
 	}
 
-//line gbbooks.gw:255
+//line gbbooks.gw:254
 )
 
-//line gbbooks.gw:149
+//line gbbooks.gw:148
 func bgraph(bipartite bool, // should we make the graph bipartite?
 	title string, // identification of the selected book
 	n int64, // number of vertices desired before exclusion
@@ -48,7 +48,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 	dir string) (*gbgraph.Graph, error) { // where are the data files?
 	rng := gbflip.New(seed)
 
-//line gbbooks.gw:192
+//line gbbooks.gw:191
 	if n <= 0 {
 		n = maxChars
 	}
@@ -68,9 +68,9 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 	}
 	defer f.RawClose() // this has no effect if we succeed
 
-//line gbbooks.gw:160
+//line gbbooks.gw:159
 
-//line gbbooks.gw:271
+//line gbbooks.gw:270
 	var nodes []*node                                 // the characters, in order of their appearance in the file
 	var xnode [maxCode]*node                          // the node, if any, having a given code
 	for c := f.Number(36); c != 0; c = f.Number(36) { // note that \.{00} is not a legal code
@@ -91,7 +91,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 	characters := int64(len(nodes)) // the total number of characters in the selected book
 	f.NextLine()                    // bypass the blank line that terminates the character data
 
-//line gbbooks.gw:353
+//line gbbooks.gw:352
 	k := int64(1)
 	for ; k < maxChaps && !f.EOF(); k++ {
 		if strings.HasPrefix(f.String(':'), "&") { // read past the chapter number
@@ -103,7 +103,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 				return nil, gbgraph.SyntaxError + 4 // missing punctuation between characters
 			}
 
-//line gbbooks.gw:373
+//line gbbooks.gw:372
 			if xnode[c] == nil {
 				return nil, gbgraph.SyntaxError + 5 // unknown character
 			}
@@ -116,7 +116,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 				}
 			}
 
-//line gbbooks.gw:364
+//line gbbooks.gw:363
 		}
 		f.NextLine()
 	}
@@ -125,14 +125,14 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 	}
 	chapters := k - 1 // the total number of chapters in the selected book
 
-//line gbbooks.gw:264
+//line gbbooks.gw:263
 	if f.Close() != nil {
 		return nil, gbgraph.LateDataFault // checksum or other failure in data file
 	}
 
-//line gbbooks.gw:161
+//line gbbooks.gw:160
 
-//line gbbooks.gw:510
+//line gbbooks.gw:509
 	n = min(n, characters)
 	if x < 0 || x > n {
 		x = n
@@ -155,7 +155,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 	newGraph.ID = fmt.Sprintf("%sbook(\"%s\",%d,%d,%d,%d,%d,%d,%d)",
 		prefix, title, n, x, firstChapter, lastChapter, inWeight, outWeight, seed)
 
-//line gbbooks.gw:534
+//line gbbooks.gw:533
 	for _, p := range nodes {
 		p.Key = inWeight*p.Data.in + outWeight*p.Data.out + 1<<30
 	}
@@ -174,20 +174,20 @@ choosing:
 		}
 	}
 
-//line gbbooks.gw:162
+//line gbbooks.gw:161
 
-//line gbbooks.gw:555
+//line gbbooks.gw:554
 	f, err = gbio.Open(file)
 	if err != nil {
 		return nil, gbgraph.Impossible + 1
 		// this can't happen, because we were successful before
 		//
+//line gbbooks.gw:557
 //line gbbooks.gw:558
-//line gbbooks.gw:559
 	}
 	defer f.RawClose()
 
-//line gbbooks.gw:305
+//line gbbooks.gw:304
 	for c := f.Number(36); c != 0; c = f.Number(36) {
 		if v := xnode[c].Data.vert; v != nil {
 			if f.Char() != ' ' {
@@ -208,10 +208,10 @@ choosing:
 	}
 	f.NextLine() // bypass the blank line that terminates the character data
 
-//line gbbooks.gw:562
+//line gbbooks.gw:561
 	if bipartite {
 
-//line gbbooks.gw:425
+//line gbbooks.gw:424
 		for _, p := range nodes {
 			p.Data.chap = 0
 		}
@@ -226,7 +226,7 @@ choosing:
 					u.Name = strings.TrimSuffix(s, "\n")
 				}
 
-//line gbbooks.gw:444
+//line gbbooks.gw:443
 				for f.Char() != '\n' {
 					p := &xnode[f.Number(36)].Data
 					if p.chap != k {
@@ -240,15 +240,15 @@ choosing:
 					}
 				}
 
-//line gbbooks.gw:439
+//line gbbooks.gw:438
 			}
 			f.NextLine()
 		}
 
-//line gbbooks.gw:564
+//line gbbooks.gw:563
 	} else {
 
-//line gbbooks.gw:464
+//line gbbooks.gw:463
 		var clique []*gbgraph.Vertex // pointers to vertices in the current clique
 		for k := int64(1); !f.EOF(); k++ {
 			if strings.HasPrefix(f.String(':'), "&") { // read the chapter number
@@ -257,7 +257,7 @@ choosing:
 			if k >= firstChapter && k <= lastChapter {
 				for c := f.Char(); c != '\n'; {
 
-//line gbbooks.gw:483
+//line gbbooks.gw:482
 					clique = clique[:0]
 					for c = ','; c == ','; c = f.Char() { // repeat until end of the clique
 						if v := xnode[f.Number(36)].Data.vert; v != nil { // is that character a selected vertex?
@@ -265,11 +265,11 @@ choosing:
 						}
 					}
 
-//line gbbooks.gw:472
+//line gbbooks.gw:471
 					for i, u := range clique {
 						for _, v := range clique[i+1:] {
 
-//line gbbooks.gw:491
+//line gbbooks.gw:490
 							a := u.Arcs
 							for a != nil && a.Tip != v {
 								a = a.Next
@@ -280,7 +280,7 @@ choosing:
 								a.A.I, a.Partner.A.I = k, k
 							}
 
-//line gbbooks.gw:475
+//line gbbooks.gw:474
 						}
 					}
 				}
@@ -288,17 +288,17 @@ choosing:
 			f.NextLine()
 		}
 
-//line gbbooks.gw:566
+//line gbbooks.gw:565
 	}
 	if f.Close() != nil {
 		return nil, gbgraph.Impossible + 2
 		// again, can hardly happen the second time around
 		//
+//line gbbooks.gw:568
 //line gbbooks.gw:569
-//line gbbooks.gw:570
 	}
 
-//line gbbooks.gw:163
+//line gbbooks.gw:162
 	return newGraph, nil
 }
 
@@ -314,12 +314,12 @@ func BiBook(title string, n, x, firstChapter, lastChapter,
 		inWeight, outWeight, seed, dir)
 }
 
-//line gbbooks.gw:212
+//line gbbooks.gw:211
 func fileName(title, dir string) string {
 	return filepath.Join(dir, title[:min(len(title), 6)]+".dat")
 }
 
-//line gbbooks.gw:390
+//line gbbooks.gw:389
 func ChapNames(title, dir string) ([]string, error) {
 	f, err := gbio.Open(fileName(title, dir))
 	if err != nil {

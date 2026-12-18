@@ -1,4 +1,4 @@
-//line gbecon.gw:183
+//line gbecon.gw:182
 package gbecon
 
 import (
@@ -10,14 +10,14 @@ import (
 	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
 )
 
-//line gbecon.gw:138
+//line gbecon.gw:137
 const (
 	maxN   = 81       // maximum number of vertices in constructed graph
 	normN  = maxN - 2 // the number of normal SIC sectors
 	adjSec = maxN - 1 // code number for the \.{Adjustments} sector
 )
 
-//line gbecon.gw:246
+//line gbecon.gw:245
 type node struct { // records for micro- and macro-sectors
 	lchild, rchild *node           // pointers to the children of a macro-sector
 	title          string          // |"Sector name"|
@@ -30,7 +30,7 @@ type node struct { // records for micro- and macro-sectors
 	sicList        *gbgraph.Arc    // first item on list of SIC codes
 }
 
-//line gbecon.gw:196
+//line gbecon.gw:195
 func Econ(n int64, // number of vertices desired
 	omit int64, // number of special vertices to omit
 	threshold int64, // minimum per-64K-age in arcs leading in
@@ -38,7 +38,7 @@ func Econ(n int64, // number of vertices desired
 	dir string) (*gbgraph.Graph, error) {
 	rng := gbflip.New(seed)
 
-//line gbecon.gw:214
+//line gbecon.gw:213
 	if omit < 0 || omit > 2 {
 		omit = 2
 	}
@@ -51,16 +51,16 @@ func Econ(n int64, // number of vertices desired
 		threshold = 65536
 	}
 
-//line gbecon.gw:203
+//line gbecon.gw:202
 
-//line gbecon.gw:227
+//line gbecon.gw:226
 	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Econ|
 	newGraph.ID = fmt.Sprintf("econ(%d,%d,%d,%d)", n, omit, threshold, seed)
 	newGraph.UtilTypes = "ZZZZIAIZZZZZZZ"
 
-//line gbecon.gw:204
+//line gbecon.gw:203
 
-//line gbecon.gw:266
+//line gbecon.gw:265
 	df, err := gbio.Open(filepath.Join(dir, "econ.dat"))
 	if err != nil {
 		return nil, gbgraph.EarlyDataFault // couldn't open |"econ.dat"| using GraphBase conventions
@@ -71,7 +71,7 @@ func Econ(n int64, // number of vertices desired
 		nodeIndex [maxN + 1]*node  // which node has a given SIC code
 	)
 
-//line gbecon.gw:300
+//line gbecon.gw:299
 	var stack []*node // macro-sectors whose |rchild| isn't yet known
 	for i := range 2*normN - 1 {
 		p := &nodeBlock[i]
@@ -88,7 +88,7 @@ func Econ(n int64, // number of vertices desired
 			stack = append(stack, p) // we'll know |rchild| later
 		} else { // micro-sector; the next node will be somebody's right child
 
-//line gbecon.gw:325
+//line gbecon.gw:324
 			if c > normN {
 				return nil, gbgraph.SyntaxError + 4 // no such SIC code
 			}
@@ -100,7 +100,7 @@ func Econ(n int64, // number of vertices desired
 				return nil, gbgraph.SyntaxError + 3 // tree malformed
 			}
 
-//line gbecon.gw:316
+//line gbecon.gw:315
 		}
 		if df.Char() != '\n' {
 			return nil, gbgraph.SyntaxError + 2 // garbage on the line
@@ -108,7 +108,7 @@ func Econ(n int64, // number of vertices desired
 		df.NextLine()
 	}
 
-//line gbecon.gw:337
+//line gbecon.gw:336
 	if len(stack) > 0 {
 		return nil, gbgraph.SyntaxError + 3 // tree malformed
 	}
@@ -122,10 +122,10 @@ func Econ(n int64, // number of vertices desired
 	users.title = "Users"
 	nodeIndex[adjSec], nodeIndex[maxN] = adjustments, users
 
-//line gbecon.gw:276
+//line gbecon.gw:275
 	for k := 1; k <= maxN; k++ {
 
-//line gbecon.gw:361
+//line gbecon.gw:360
 		if df.Char() != '\n' {
 			return nil, gbgraph.SyntaxError + 5 // blank line missing between rows
 		}
@@ -148,29 +148,29 @@ func Econ(n int64, // number of vertices desired
 		}
 		p.table[maxN] = s // sum of |table[1]| through |table[80]|
 
-//line gbecon.gw:278
+//line gbecon.gw:277
 	}
 
-//line gbecon.gw:205
+//line gbecon.gw:204
 
-//line gbecon.gw:390
+//line gbecon.gw:389
 	l := n + omit - 2 // the number of leaves in the desired subtree
 	if l == normN {
 
-//line gbecon.gw:403
+//line gbecon.gw:402
 		for k := 1; k <= normN; k++ {
 			nodeIndex[k].tag = 1
 		}
 
-//line gbecon.gw:393
+//line gbecon.gw:392
 	} else if seed != 0 {
 
-//line gbecon.gw:484
+//line gbecon.gw:483
 		nodeBlock[0].tag = l
 		for i := 2*normN - 2; i > 0; i-- { // bottom up, except root
 			if p := &nodeBlock[i]; p.rchild != nil {
 
-//line gbecon.gw:509
+//line gbecon.gw:508
 				pl, pr := p.lchild, p.rchild
 				p.table[1], p.table[2] = 1, 1 // $T(1)$ and $T(2)$ are always 1
 				if pl.rchild == nil {         // left child is a leaf
@@ -185,7 +185,7 @@ func Econ(n int64, // number of vertices desired
 					p.table[0] = pl.table[0] + 1
 				} else { // neither child is a leaf
 
-//line gbecon.gw:530
+//line gbecon.gw:529
 					p.table[2] = 0
 					for j := pl.table[0]; j > 0; j-- {
 						for k := pr.table[0]; k > 0; k-- {
@@ -193,11 +193,11 @@ func Econ(n int64, // number of vertices desired
 						}
 					}
 
-//line gbecon.gw:523
+//line gbecon.gw:522
 					p.table[0] = pl.table[0] + pr.table[0]
 				}
 
-//line gbecon.gw:488
+//line gbecon.gw:487
 			}
 		}
 		for i := range 2*normN - 1 { // top down, from root
@@ -209,7 +209,7 @@ func Econ(n int64, // number of vertices desired
 					pl.tag, pr.tag = l-1, 1
 				} else {
 
-//line gbecon.gw:542
+//line gbecon.gw:541
 					term := func(k int64) int64 { return pl.table[k] * pr.table[l-k] }
 					first := max(1, l-pr.table[0])
 					ss := p.table[l]
@@ -231,15 +231,15 @@ func Econ(n int64, // number of vertices desired
 					}
 					pl.tag, pr.tag = m, l-m
 
-//line gbecon.gw:499
+//line gbecon.gw:498
 				}
 			}
 		}
 
-//line gbecon.gw:395
+//line gbecon.gw:394
 	} else {
 
-//line gbecon.gw:420
+//line gbecon.gw:419
 		for i := 2*normN - 2; i >= 0; i-- { // bottom up
 			if p := &nodeBlock[i]; p.rchild != nil {
 				p.total = p.lchild.total + p.rchild.total
@@ -250,7 +250,7 @@ func Econ(n int64, // number of vertices desired
 		k := int64(1)                                            // |k| is the number of nodes we have tagged or put onto the list
 		for k < l {
 
-//line gbecon.gw:437
+//line gbecon.gw:436
 			p := special.link // remove |p|, the node with greatest |total|
 			special.link = p.link
 			if p.rchild == nil {
@@ -266,18 +266,18 @@ func Econ(n int64, // number of vertices desired
 				k++
 			}
 
-//line gbecon.gw:430
+//line gbecon.gw:429
 		}
 		for p := special.link; p != special; p = p.link {
 			p.tag = 1 // tag everything on the list
 		}
 
-//line gbecon.gw:397
+//line gbecon.gw:396
 	}
 
-//line gbecon.gw:206
+//line gbecon.gw:205
 
-//line gbecon.gw:639
+//line gbecon.gw:638
 	for i := 2*normN - 1; i >= 0; i-- { // bottom up
 		p := &nodeBlock[i]
 		if p.SIC != 0 { // original leaf
@@ -290,7 +290,7 @@ func Econ(n int64, // number of vertices desired
 			}
 			if p.tag <= 1 {
 
-//line gbecon.gw:656
+//line gbecon.gw:655
 				jj, kk := pl.SIC, pr.SIC
 				p.sicList = pl.sicList
 				a := p.sicList
@@ -311,12 +311,12 @@ func Econ(n int64, // number of vertices desired
 				p.table[jj] += p.table[kk]
 				nodeIndex[jj], nodeIndex[kk] = p, nil
 
-//line gbecon.gw:651
+//line gbecon.gw:650
 			}
 		}
 	}
 
-//line gbecon.gw:693
+//line gbecon.gw:692
 	if omit == 2 {
 		nodeIndex[adjSec], nodeIndex[maxN] = nil, nil
 	} else if omit == 1 {
@@ -330,7 +330,7 @@ func Econ(n int64, // number of vertices desired
 		users.total, users.table[maxN] = users.table[maxN], 0
 	}
 
-//line gbecon.gw:627
+//line gbecon.gw:626
 	for _, p := range nodeIndex {
 		if p != nil {
 			if threshold == 0 {
@@ -341,7 +341,7 @@ func Econ(n int64, // number of vertices desired
 		}
 	}
 
-//line gbecon.gw:598
+//line gbecon.gw:597
 	var vertIndex [maxN + 1]*gbgraph.Vertex // the vertex assigned to an SIC code
 	i := n
 	for k := maxN; k > 0; k-- {
@@ -361,7 +361,7 @@ func Econ(n int64, // number of vertices desired
 		return nil, gbgraph.Impossible // and neither can this
 	}
 
-//line gbecon.gw:585
+//line gbecon.gw:584
 	for j := maxN; j > 0; j-- {
 		if p := nodeIndex[j]; p != nil {
 			for k := maxN; k > 0; k-- {
@@ -373,7 +373,7 @@ func Econ(n int64, // number of vertices desired
 		}
 	}
 
-//line gbecon.gw:207
+//line gbecon.gw:206
 	if df.Close() != nil {
 		return nil, gbgraph.LateDataFault // something's wrong with |"econ.dat"|
 	}

@@ -1,4 +1,4 @@
-//line gbbasic.gw:2576
+//line gbbasic.gw:2575
 package gbbasic
 
 import (
@@ -10,7 +10,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbbasic.gw:2594
+//line gbbasic.gw:2593
 func must(g *Graph, err error) *Graph {
 	if err != nil {
 		panic(err)
@@ -38,7 +38,7 @@ func find(t *testing.T, g *Graph, name string) *Vertex {
 	return nil
 }
 
-//line gbbasic.gw:2624
+//line gbbasic.gw:2623
 func distances(v *Vertex) map[*Vertex]int64 {
 	d := map[*Vertex]int64{v: 0}
 	for q := []*Vertex{v}; len(q) > 0; q = q[1:] {
@@ -52,7 +52,7 @@ func distances(v *Vertex) map[*Vertex]int64 {
 	return d
 }
 
-//line gbbasic.gw:2912
+//line gbbasic.gw:2911
 func arcs(g *Graph) string {
 	var s []string
 	for v := range g.AllVertices() {
@@ -63,14 +63,14 @@ func arcs(g *Graph) string {
 	return strings.Join(s, " ")
 }
 
-//line gbbasic.gw:2641
+//line gbbasic.gw:2640
 func TestSizes(t *testing.T) {
 	for _, c := range []struct {
 		g    *Graph
 		n, m int64
 	}{
 
-//line gbbasic.gw:2656
+//line gbbasic.gw:2655
 		{must(Complete(5)), 5, 20},
 		{must(Transitive(5)), 5, 10},
 		{must(Empty(5)), 5, 0},
@@ -93,7 +93,7 @@ func TestSizes(t *testing.T) {
 		{must(Wheel(5, 1, false)), 6, 20},
 		{must(Wheel(5, 2, true)), 7, 15},
 
-//line gbbasic.gw:2647
+//line gbbasic.gw:2646
 	} {
 		if c.g.N != c.n || c.g.M != c.m {
 			t.Errorf("%s has %d vertices and %d arcs, not %d and %d",
@@ -102,7 +102,7 @@ func TestSizes(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2681
+//line gbbasic.gw:2680
 func TestPanicCodes(t *testing.T) {
 	var none *Graph
 	arc := gbgraph.NewGraph(2)
@@ -112,7 +112,7 @@ func TestPanicCodes(t *testing.T) {
 		want error
 	}{
 
-//line gbbasic.gw:2698
+//line gbbasic.gw:2697
 		{func() (*Graph, error) { return Board(1, -92, 0, 0, 1, 0, false) }, gbgraph.BadSpecs},
 		{func() (*Graph, error) { return Complete(maxNNN + 1) }, gbgraph.VeryBadSpecs},
 		{func() (*Graph, error) { return Simplex(-1, 1, 1, 0, 0, 0, false) }, gbgraph.NoRoom + 1},
@@ -126,7 +126,7 @@ func TestPanicCodes(t *testing.T) {
 		{func() (*Graph, error) { return Complement(none, false, false, false) }, gbgraph.MissingOperand},
 		{func() (*Graph, error) { return Lines(arc, false) }, gbgraph.InvalidOperand},
 
-//line gbbasic.gw:2690
+//line gbbasic.gw:2689
 	} {
 		if g, err := c.err(); g != nil || err != c.want {
 			t.Errorf("case %d: error %v, not %v", k, err, c.want)
@@ -134,7 +134,7 @@ func TestPanicCodes(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2715
+//line gbbasic.gw:2714
 func TestBoard(t *testing.T) {
 	king := must(Gunion(must(Board(8, 8, 0, 0, 1, 0, false)),
 		must(Board(8, 8, 0, 0, 2, 0, false)), false, false))
@@ -156,7 +156,7 @@ func TestBoard(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2739
+//line gbbasic.gw:2738
 func TestSimplex(t *testing.T) {
 	g := must(Simplex(3, -2, 0, 0, 0, 0, false))
 	if s := tips(find(t, g, "1.1.1")); s != "0.1.2 0.2.1 1.0.2 1.2.0 2.0.1 2.1.0" {
@@ -167,7 +167,7 @@ func TestSimplex(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2750
+//line gbbasic.gw:2749
 func TestSubsets(t *testing.T) {
 	for _, sizeBits := range []uint64{3, 2} {
 		g := must(Subsets(3, 2, 2, 2, 0, 0, sizeBits, false))
@@ -182,7 +182,7 @@ func TestSubsets(t *testing.T) {
 		}
 	}
 
-//line gbbasic.gw:2770
+//line gbbasic.gw:2769
 	petersen := must(Petersen())
 	for v := range petersen.AllVertices() {
 		var count [3]int
@@ -194,10 +194,10 @@ func TestSubsets(t *testing.T) {
 		}
 	}
 
-//line gbbasic.gw:2764
+//line gbbasic.gw:2763
 }
 
-//line gbbasic.gw:2785
+//line gbbasic.gw:2784
 func TestPerms(t *testing.T) {
 	g := must(Perms(2, 1, 1, 0, 0, 0, false))
 	var names []string
@@ -214,7 +214,7 @@ func TestPerms(t *testing.T) {
 	}
 	for v, d := range distances(&g.Vertices[0]) {
 
-//line gbbasic.gw:2808
+//line gbbasic.gw:2807
 		for i := range v.Name {
 			for j := range i {
 				if v.Name[j] > v.Name[i] {
@@ -226,14 +226,14 @@ func TestPerms(t *testing.T) {
 			t.Errorf("%s has the wrong distance from 0012", v.Name)
 		}
 
-//line gbbasic.gw:2801
+//line gbbasic.gw:2800
 	}
 	if h := must(Perms(1, 2, 3, 4, -8, 1, true)); h.Vertices[0].Name != "011222333345566677778" {
 		t.Error("the tricky multiset is", h.Vertices[0].Name)
 	}
 }
 
-//line gbbasic.gw:2820
+//line gbbasic.gw:2819
 func TestParts(t *testing.T) {
 	g := must(AllParts(5, true))
 	for _, c := range [][2]string{
@@ -254,7 +254,7 @@ func TestParts(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2843
+//line gbbasic.gw:2842
 func TestBinary(t *testing.T) {
 	for n, catalan := range []int64{1, 1, 2, 5, 14, 42, 132, 429} {
 		g := must(AllTrees(int64(n), false))
@@ -270,7 +270,7 @@ func TestBinary(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2861
+//line gbbasic.gw:2860
 func TestComplement(t *testing.T) {
 	g := must(Petersen())
 	h := must(Complement(g, false, false, false))
@@ -294,7 +294,7 @@ func TestComplement(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2888
+//line gbbasic.gw:2887
 func TestUnionAndIntersection(t *testing.T) {
 	g, gg := must(Empty(3)), must(Empty(3))
 	v, w := g.Vertices, gg.Vertices
@@ -318,7 +318,7 @@ func TestUnionAndIntersection(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2926
+//line gbbasic.gw:2925
 func TestLines(t *testing.T) {
 	g := must(Complete(4))
 	for i := range g.Vertices {
@@ -346,7 +346,7 @@ func TestLines(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2954
+//line gbbasic.gw:2953
 func TestProduct(t *testing.T) {
 	g, gg := must(Circuit(5)), must(Complete(4)) // $m=10$, $n=5$, $m'=12$, $n'=4$
 	for typ, m := range []int64{10*4 + 12*5, 10 * 12, 10*4 + 12*5 + 10*12} {
@@ -360,7 +360,7 @@ func TestProduct(t *testing.T) {
 	}
 }
 
-//line gbbasic.gw:2970
+//line gbbasic.gw:2969
 func TestInduced(t *testing.T) {
 	g := must(Circuit(10))
 	for i, k := range []int64{0, -1, -2, -2, 1, -1, 1, 3, 1, -1} {
@@ -382,7 +382,7 @@ func TestInduced(t *testing.T) {
 		t.Errorf("without self-loops, -2 is adjacent to %s", s)
 	}
 
-//line gbbasic.gw:2997
+//line gbbasic.gw:2996
 	g = must(Empty(4))
 	v := g.Vertices
 	v[0].Z.I, v[1].Z.I, v[2].Z.I, v[3].Z.I = -1, -2, -1, 1
@@ -394,9 +394,9 @@ func TestInduced(t *testing.T) {
 		t.Error("the induced arcs are", s)
 	}
 
-//line gbbasic.gw:2991
+//line gbbasic.gw:2990
 
-//line gbbasic.gw:3009
+//line gbbasic.gw:3008
 	g, gg := must(Circuit(5)), must(Complete(4))
 	for i := range g.Vertices[:g.N] {
 		g.Vertices[i].Z.I, g.Vertices[i].Y.G = IndGraph, gg
@@ -405,10 +405,10 @@ func TestInduced(t *testing.T) {
 		t.Errorf("%s has %d vertices and %d arcs", h.ID, h.N, h.M)
 	}
 
-//line gbbasic.gw:2992
+//line gbbasic.gw:2991
 }
 
-//line gbbasic.gw:3021
+//line gbbasic.gw:3020
 func TestMixed(t *testing.T) {
 	g := must(Board(1, 0, 0, 0, 1, 1, true)) // a directed self-loop
 	h := must(Transitive(3))

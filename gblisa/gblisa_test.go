@@ -1,4 +1,4 @@
-//line gblisa.gw:644
+//line gblisa.gw:643
 package gblisa
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gblisa.gw:657
+//line gblisa.gw:656
 func must[T any](result T, err error) T {
 	if err != nil {
 		panic(err)
@@ -18,7 +18,7 @@ func must[T any](result T, err error) T {
 
 const dir = "../data"
 
-//line gblisa.gw:667
+//line gblisa.gw:666
 func TestGiantMatrix(t *testing.T) {
 	full := must(Lisa(0, 0, 0, 0, 0, 0, 0, 0, 0, dir)).Pix
 	for _, s := range [][9]int64{
@@ -37,7 +37,7 @@ func TestGiantMatrix(t *testing.T) {
 			}
 		}
 
-//line gblisa.gw:689
+//line gblisa.gw:688
 		d0, d1 := s[7], s[8]
 		if d1 == 0 {
 			d1 = 255 * capM * capN
@@ -49,11 +49,11 @@ func TestGiantMatrix(t *testing.T) {
 			t.Errorf("%s is %v, not %v", a.ID, a.Pix, sum)
 		}
 
-//line gblisa.gw:685
+//line gblisa.gw:684
 	}
 }
 
-//line gblisa.gw:703
+//line gblisa.gw:702
 func TestExamples(t *testing.T) {
 	full := must(Lisa(0, 0, 0, 0, 0, 0, 0, 0, 0, dir))
 	if full.ID != "lisa(360,250,255,0,360,0,250,0,22950000)" {
@@ -73,21 +73,21 @@ func TestExamples(t *testing.T) {
 			t.Errorf("pixel [%d,%d] is %d, but its bit is %d", k, l, x, binary.Pix[i])
 		}
 
-//line gblisa.gw:729
+//line gblisa.gw:728
 		for j := range 16 {
 			if k < 250 && million.Pix[(4*k+j/4)*1000+4*l+j%4] != x {
 				t.Errorf("pixel [%d,%d] isn't replicated", k, l)
 			}
 		}
 
-//line gblisa.gw:722
+//line gblisa.gw:721
 	}
 	if !slices.Equal(sum, tenths.Pix) {
 		t.Error("the sums of 10 by 10 subsquares are wrong")
 	}
 }
 
-//line gblisa.gw:736
+//line gblisa.gw:735
 func TestRegions(t *testing.T) {
 	for _, r := range []struct {
 		Region
@@ -114,13 +114,13 @@ func TestBadSpecs(t *testing.T) {
 	}
 }
 
-//line gblisa.gw:768
+//line gblisa.gw:767
 func TestRegionGraph(t *testing.T) {
 	for d := int64(1); d <= 20; d++ {
 		a := must(Lisa(40, 50, d, 0, 0, 0, 0, 0, 0, dir)).Pix
 		g := must(PlaneLisa(40, 50, d, 0, 0, 0, 0, 0, 0, dir))
 
-//line gblisa.gw:795
+//line gblisa.gw:794
 		least := make([]int64, 2000)
 		for i := range least {
 			least[i] = int64(i)
@@ -136,7 +136,7 @@ func TestRegionGraph(t *testing.T) {
 			})
 		}
 
-//line gblisa.gw:773
+//line gblisa.gw:772
 		edges := make(map[[2]int64]bool)
 		neighbors(func(i, j int) {
 			if p, q := least[i], least[j]; p != q {
@@ -144,7 +144,7 @@ func TestRegionGraph(t *testing.T) {
 			}
 		})
 
-//line gblisa.gw:811
+//line gblisa.gw:810
 		last := make(map[int64]int64)
 		for i, p := range least {
 			last[p] = int64(i)
@@ -165,7 +165,7 @@ func TestRegionGraph(t *testing.T) {
 			}
 		}
 
-//line gblisa.gw:780
+//line gblisa.gw:779
 	}
 }
 
@@ -180,7 +180,7 @@ func neighbors(visit func(i, j int)) { // all neighboring pixels of a $40\times5
 	}
 }
 
-//line gblisa.gw:836
+//line gblisa.gw:835
 func TestVertex1294(t *testing.T) {
 	g := must(PlaneLisa(100, 100, 50, 1, 300, 1, 200, 50*299*199, 200*299*199, dir))
 	if g.ID != "plane_lisa(100,100,50,1,300,1,200,2975050,11900200)" ||
@@ -202,7 +202,7 @@ func TestVertex1294(t *testing.T) {
 	}
 }
 
-//line gblisa.gw:858
+//line gblisa.gw:857
 func TestBiLisa(t *testing.T) {
 	a := must(Lisa(0, 0, 65535, Smile.M0, Smile.M1, Smile.N0, Smile.N1, 0, 0, dir)).Pix
 	for _, dark := range []bool{false, true} {
@@ -220,7 +220,7 @@ func TestBiLisa(t *testing.T) {
 			t.Errorf("%s has %d arcs, not %d", g.ID, g.M, 2*count)
 		}
 
-//line gblisa.gw:879
+//line gblisa.gw:878
 		for v := range g.AllVertices() {
 			for e := range v.AllArcs() {
 				k, l := min(g.Index(v), g.Index(e.Tip)), max(g.Index(v), g.Index(e.Tip))-16
@@ -230,6 +230,6 @@ func TestBiLisa(t *testing.T) {
 			}
 		}
 
-//line gblisa.gw:875
+//line gblisa.gw:874
 	}
 }

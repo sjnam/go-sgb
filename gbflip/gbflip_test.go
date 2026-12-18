@@ -1,4 +1,4 @@
-//line gbflip.gw:276
+//line gbflip.gw:275
 package gbflip
 
 import "testing"
@@ -16,7 +16,7 @@ func TestFlip(t *testing.T) {
 	}
 }
 
-//line gbflip.gw:299
+//line gbflip.gw:298
 func TestIndependentStreams(t *testing.T) {
 	r1, r2 := New(-314159), New(271828)
 	want := New(-314159)
@@ -28,7 +28,7 @@ func TestIndependentStreams(t *testing.T) {
 	}
 }
 
-//line gbflip.gw:316
+//line gbflip.gw:315
 func TestUnifRejectionTrace(t *testing.T) {
 	const m = int64(0x55555555)
 	if thr := twoToThe31 - twoToThe31%m; thr != m {
@@ -40,7 +40,7 @@ func TestUnifRejectionTrace(t *testing.T) {
 		r.Next()
 	}
 
-//line gbflip.gw:330
+//line gbflip.gw:329
 	for _, want := range []int64{2081307921, 1621414801, 1469108743} {
 		if v := r.Next(); v != want {
 			t.Fatalf("The value to be rejected is %d, but got %d", want, v)
@@ -50,5 +50,5 @@ func TestUnifRejectionTrace(t *testing.T) {
 		t.Fatalf("The value to be accepted is 748103812, but got %d", v)
 	}
 
-//line gbflip.gw:327
+//line gbflip.gw:326
 }

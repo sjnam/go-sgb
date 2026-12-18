@@ -1,4 +1,4 @@
-//line gbraman.gw:82
+//line gbraman.gw:81
 package gbraman
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph" // we will use the {\sc GB\_\,GRAPH} data structures
 )
 
-//line gbraman.gw:437
+//line gbraman.gw:436
 type quaternion struct {
 	a0, a1, a2, a3 int64 // coefficients of a quaternion
 	bar            int64 // the index of the inverse (conjugate) quaternion
@@ -16,7 +16,7 @@ type quaternion struct {
 
 type generators []quaternion
 
-//line gbraman.gw:511
+//line gbraman.gw:510
 func (gen *generators) deposit(a, b, c, d int64) { // a solution to $a^2+b^2+c^2+d^2=p$
 	k := int64(len(*gen)) // the next available quaternion slot
 	if a != 0 {
@@ -26,12 +26,12 @@ func (gen *generators) deposit(a, b, c, d int64) { // a solution to $a^2+b^2+c^2
 	}
 }
 
-//line gbraman.gw:605
+//line gbraman.gw:604
 func mod(x, q int64) int64 { // the value of $x\bmod q$, between 0 and |q-1|
 	return (x%q + q) % q
 }
 
-//line gbraman.gw:752
+//line gbraman.gw:751
 func linFrac(z int64, // the number being transformed; $q$ represents $\infty$
 	m *quaternion, // the coefficients
 	qInv []int64) int64 { // reciprocals
@@ -46,14 +46,14 @@ func linFrac(z int64, // the number being transformed; $q$ represents $\infty$
 	return (num * qInv[den]) % q
 }
 
-//line gbraman.gw:94
+//line gbraman.gw:93
 func Raman(p int64, // one less than the desired degree; must be prime
 	q int64, // size parameter; must be prime and properly related to |typ|
 	typ int64, // selector between different possible constructions
 	reduce int64) ( // if nonzero, multiple edges and self-loops won't occur
 	*gbgraph.Graph, error) {
 
-//line gbraman.gw:118
+//line gbraman.gw:117
 	if q < 3 || q > 46337 {
 		return nil, gbgraph.VeryBadSpecs // |q| is way too small or way too big
 	}
@@ -64,7 +64,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 	qSqrt := make([]int64, q) // square roots (or $-1$ if not a quadratic residue)
 	qInv := make([]int64, q)  // reciprocals; note that |make| has initialized everything to zero
 
-//line gbraman.gw:132
+//line gbraman.gw:131
 	for a := int64(1); a < q; a++ {
 		qSqrt[a] = -1
 	}
@@ -74,7 +74,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 		qInv[aa] = -1     // we make |qInv[aa]| nonzero when |aa| can't be a primitive root
 	}
 
-//line gbraman.gw:150
+//line gbraman.gw:149
 	a, aa := int64(2), int64(0)
 	for ; ; a++ {
 		if qInv[a] == 0 {
@@ -92,7 +92,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 		}
 	}
 
-//line gbraman.gw:174
+//line gbraman.gw:173
 	b, bb := a, aa
 	for b != bb {
 		qInv[b], qInv[bb] = bb, b
@@ -102,9 +102,9 @@ func Raman(p int64, // one less than the desired degree; must be prime
 	qInv[b] = b // at this point |b| must equal |q-1|
 	qInv[0] = q
 
-//line gbraman.gw:100
+//line gbraman.gw:99
 
-//line gbraman.gw:189
+//line gbraman.gw:188
 	if p == 2 && (qSqrt[13%q] < 0 || qSqrt[q-2] < 0) {
 		return nil, gbgraph.BadSpecs + 2 // improper prime to go with |p==2|
 	}
@@ -119,7 +119,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 		typ = largest
 	}
 
-//line gbraman.gw:210
+//line gbraman.gw:209
 	var n int64
 	switch typ {
 	case 1:
@@ -136,21 +136,21 @@ func Raman(p int64, // one less than the desired degree; must be prime
 		n = nFactor * q * (q + 1)
 	}
 
-//line gbraman.gw:203
+//line gbraman.gw:202
 	if p >= 0x3fffffff/n {
 		return nil, gbgraph.BadSpecs + 6 // $(p+1)n\ge2^{30}$
 	}
 
-//line gbraman.gw:101
+//line gbraman.gw:100
 
-//line gbraman.gw:267
+//line gbraman.gw:266
 	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Raman|
 	newGraph.ID = fmt.Sprintf("raman(%d,%d,%d,%d)", p, q, typ, reduce)
 	newGraph.UtilTypes = "ZZZIIZIZZZZZZZ"
 	switch typ {
 	case 1:
 
-//line gbraman.gw:283
+//line gbraman.gw:282
 		newGraph.SetUtilType(4, 'Z')
 		for a := range q + 1 {
 			v := &newGraph.Vertices[a]
@@ -159,10 +159,10 @@ func Raman(p int64, // one less than the desired degree; must be prime
 		}
 		newGraph.Vertices[q].Name = "INF"
 
-//line gbraman.gw:273
+//line gbraman.gw:272
 	case 2:
 
-//line gbraman.gw:296
+//line gbraman.gw:295
 		k := 0
 		for a := range q {
 			for aa := a + 1; aa <= q; aa++ {
@@ -177,10 +177,10 @@ func Raman(p int64, // one less than the desired degree; must be prime
 			}
 		}
 
-//line gbraman.gw:275
+//line gbraman.gw:274
 	default:
 
-//line gbraman.gw:322
+//line gbraman.gw:321
 		newGraph.SetUtilType(5, 'I')
 		k := 0
 		for c := range q + 1 {
@@ -204,16 +204,16 @@ func Raman(p int64, // one less than the desired degree; must be prime
 			}
 		}
 
-//line gbraman.gw:277
+//line gbraman.gw:276
 	}
 
-//line gbraman.gw:102
+//line gbraman.gw:101
 
-//line gbraman.gw:449
+//line gbraman.gw:448
 	gen := make(generators, 0, p+1) // table of the |p+1| generators
 	if p == 2 {
 
-//line gbraman.gw:624
+//line gbraman.gw:623
 		s := qSqrt[q-2]
 		t := (qSqrt[13%q] * s) % q
 		gen = append(gen,
@@ -221,10 +221,10 @@ func Raman(p int64, // one less than the desired degree; must be prime
 			quaternion{(2 + s) % q, t, t, (q + 2 - s) % q, 2},
 			quaternion{(q + 2 - s) % q, q - t, q - t, (2 + s) % q, 1})
 
-//line gbraman.gw:452
+//line gbraman.gw:451
 	} else {
 
-//line gbraman.gw:482
+//line gbraman.gw:481
 		pp := (p >> 1) & 1                                             // 0 if $p\bmod4=1$, \ 1 if $p\bmod4=3$
 		for a, sa := 1-pp, p-(1-pp); sa > 0; a, sa = a+2, sa-4*(a+1) { // $|sa|=p-a^2$
 			for b, bb := pp, sa-3*pp; bb >= 0; b, bb = b+2, bb-12*(b+1) {
@@ -232,7 +232,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 					for d, aa := c, cc; aa >= 0; d, aa = d+2, aa-4*(d+1) {
 						if aa == 0 {
 
-//line gbraman.gw:521
+//line gbraman.gw:520
 							gen.deposit(a, b, c, d)
 							if b != 0 {
 								gen.deposit(a, -b, c, d)
@@ -243,7 +243,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 							}
 							if b < c {
 
-//line gbraman.gw:537
+//line gbraman.gw:536
 								gen.deposit(a, c, b, d)
 								gen.deposit(a, -c, b, d)
 								gen.deposit(a, c, d, b)
@@ -255,11 +255,11 @@ func Raman(p int64, // one less than the desired degree; must be prime
 									gen.deposit(a, -c, d, -b)
 								}
 
-//line gbraman.gw:531
+//line gbraman.gw:530
 							}
 							if c < d {
 
-//line gbraman.gw:549
+//line gbraman.gw:548
 								gen.deposit(a, b, d, c)
 								gen.deposit(a, d, b, c)
 								if b != 0 {
@@ -281,17 +281,17 @@ func Raman(p int64, // one less than the desired degree; must be prime
 									}
 								}
 
-//line gbraman.gw:534
+//line gbraman.gw:533
 							}
 
-//line gbraman.gw:489
+//line gbraman.gw:488
 						}
 					}
 				}
 			}
 		}
 
-//line gbraman.gw:590
+//line gbraman.gw:589
 		k := q - 1
 		for qSqrt[k] < 0 {
 			k-- // find the largest quadratic residue, |k|
@@ -304,15 +304,15 @@ func Raman(p int64, // one less than the desired degree; must be prime
 			gen[k].a3 = mod(m.a0-g*m.a1-h*m.a3, q)
 		}
 
-//line gbraman.gw:454
+//line gbraman.gw:453
 	}
 	if int64(len(gen)) != p+1 {
 		return nil, gbgraph.BadSpecs + 7 // |p| is not prime
 	}
 
-//line gbraman.gw:103
+//line gbraman.gw:102
 
-//line gbraman.gw:666
+//line gbraman.gw:665
 	for k := p; k >= 0; k-- {
 		kk := gen[k].bar
 		if kk > k {
@@ -322,11 +322,11 @@ func Raman(p int64, // one less than the desired degree; must be prime
 			v := &newGraph.Vertices[j] // the current vertex of interest
 			var u *gbgraph.Vertex
 
-//line gbraman.gw:709
+//line gbraman.gw:708
 			m := &gen[k]
 			if typ < 3 {
 
-//line gbraman.gw:770
+//line gbraman.gw:769
 				a := linFrac(v.X.I, m, qInv)
 				if typ == 2 {
 					aa := linFrac(v.Y.I, m, qInv)
@@ -335,27 +335,27 @@ func Raman(p int64, // one less than the desired degree; must be prime
 				}
 				u = &newGraph.Vertices[a]
 
-//line gbraman.gw:712
+//line gbraman.gw:711
 			} else {
 				a, b, c, d := v.X.I, v.Y.I, int64(1), v.Z.I
 				if d == q {
 					c, d = 0, 1
 				}
 
-//line gbraman.gw:727
+//line gbraman.gw:726
 				aa := (a*m.a0 + b*m.a2) % q
 				bb := (a*m.a1 + b*m.a3) % q
 				cc := (c*m.a0 + d*m.a2) % q
 				dd := (c*m.a1 + d*m.a3) % q
 
-//line gbraman.gw:718
+//line gbraman.gw:717
 				f := qInv[dd] // the normalization factor
 				if cc != 0 {
 					f = qInv[cc]
 				}
 				a, b, c, d = (f*aa)%q, (f*bb)%q, (f*cc)%q, (f*dd)%q
 
-//line gbraman.gw:733
+//line gbraman.gw:732
 				det := a // the determinant of the matrix
 				if c == 0 {
 					d = q
@@ -368,13 +368,13 @@ func Raman(p int64, // one less than the desired degree; must be prime
 				}
 				u = &newGraph.Vertices[(d*q+b)*nFactor+det-1]
 
-//line gbraman.gw:724
+//line gbraman.gw:723
 			}
 
-//line gbraman.gw:675
+//line gbraman.gw:674
 			if u != v {
 
-//line gbraman.gw:685
+//line gbraman.gw:684
 				if u.Arcs != nil && u.Arcs.A.I == kk {
 					continue // |kk==k| and we've already done this two-cycle
 				}
@@ -394,7 +394,7 @@ func Raman(p int64, // one less than the desired degree; must be prime
 					v.Arcs = ap
 				} // now the |v.Arcs| list has |ref| fields in order again
 
-//line gbraman.gw:677
+//line gbraman.gw:676
 			} else if reduce == 0 {
 				newGraph.NewEdge(v, v, 1)
 				v.Arcs.A.I, v.Arcs.Next.A.I = kk, k // see the remarks above regarding the case |kk==k|
@@ -402,6 +402,6 @@ func Raman(p int64, // one less than the desired degree; must be prime
 		}
 	}
 
-//line gbraman.gw:104
+//line gbraman.gw:103
 	return newGraph, nil
 }

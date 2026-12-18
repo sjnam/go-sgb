@@ -1,4 +1,4 @@
-//line gbroget.gw:228
+//line gbroget.gw:227
 package gbroget
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbroget.gw:241
+//line gbroget.gw:240
 func must(n, minDistance, prob, seed int64) *gbgraph.Graph {
 	g, err := Roget(n, minDistance, prob, seed, "../data")
 	if err != nil {
@@ -34,7 +34,7 @@ func references(v *gbgraph.Vertex) (list []int64) {
 	return
 }
 
-//line gbroget.gw:267
+//line gbroget.gw:266
 func TestAscent(t *testing.T) {
 	g := must(0, 0, 0, 0)
 	if g.N != 1022 || g.ID != "roget(1022,0,0,0)" {
@@ -53,7 +53,7 @@ func TestAscent(t *testing.T) {
 	}
 }
 
-//line gbroget.gw:291
+//line gbroget.gw:290
 func TestDistances(t *testing.T) {
 	g := must(0, 0, 0, 0)
 	count := make(map[int64]int64)
@@ -78,7 +78,7 @@ func TestDistances(t *testing.T) {
 	}
 }
 
-//line gbroget.gw:318
+//line gbroget.gw:317
 func TestProbability(t *testing.T) {
 	g, h := must(1000, 3, 0, 50), must(1000, 3, 32768, 50)
 	for i := range g.Vertices[:1000] {
@@ -98,7 +98,7 @@ func TestProbability(t *testing.T) {
 	}
 }
 
-//line gbroget.gw:342
+//line gbroget.gw:341
 func TestThought(t *testing.T) {
 	g := must(1000, 3, 1009, 1009)
 	v := &g.Vertices[40]

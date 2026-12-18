@@ -1,4 +1,4 @@
-//line gbsave.gw:831
+//line gbsave.gw:830
 package gbsave
 
 import (
@@ -27,7 +27,7 @@ V1,0,-8,1
 * Checksum -271828
 `
 
-//line gbsave.gw:860
+//line gbsave.gw:859
 func TestContrivedExample(t *testing.T) {
 	g := restore(t, contrived)
 	if g.ID != "somewhat_contrived_example(3.14159265358979323846264338327"+
@@ -42,7 +42,7 @@ func TestContrivedExample(t *testing.T) {
 		t.Fatalf("%d arcs, not 4", len(arcs))
 	}
 
-//line gbsave.gw:878
+//line gbsave.gw:877
 	v, a := &g.Vertices[0], arcs[0]
 	if v.Name != "look" || v.Arcs != a || v.U.I != 15 || v.W.A != arcs[1] {
 		t.Errorf("The first vertex is wrong: %v", v)
@@ -54,9 +54,9 @@ func TestContrivedExample(t *testing.T) {
 		t.Error("The special values 0 and 1 weren't recognized")
 	}
 
-//line gbsave.gw:874
+//line gbsave.gw:873
 
-//line gbsave.gw:894
+//line gbsave.gw:893
 	s := save(t, g, nil)
 	_, want, _ := strings.Cut(contrived, "* Vertices\n")
 	_, got, _ := strings.Cut(s, "* Vertices\n")
@@ -69,10 +69,10 @@ func TestContrivedExample(t *testing.T) {
 		t.Error("The graph changed when it was saved and restored")
 	}
 
-//line gbsave.gw:875
+//line gbsave.gw:874
 }
 
-//line gbsave.gw:910
+//line gbsave.gw:909
 func restoreString(t *testing.T, s string) (*gbgraph.Graph, error) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "in.gb")
@@ -104,7 +104,7 @@ func save(t *testing.T, g *gbgraph.Graph, want error) string {
 	return string(b)
 }
 
-//line gbsave.gw:946
+//line gbsave.gw:945
 func miles(t *testing.T) *gbgraph.Graph {
 	t.Helper()
 	g, err := gbmiles.Miles(50, 0, 0, 0, 0, 10, 0, "../data")
@@ -128,7 +128,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 	g2 := restore(t, s)
 
-//line gbsave.gw:975
+//line gbsave.gw:974
 	if g2.N != g.N || g2.M != g.M || g2.ID != g.ID || g2.UtilTypes != g.UtilTypes {
 		t.Fatalf("The graph %s became %s", g.ID, g2.ID)
 	}
@@ -151,13 +151,13 @@ func TestRoundTrip(t *testing.T) {
 		}
 	}
 
-//line gbsave.gw:969
+//line gbsave.gw:968
 	if save(t, g2, nil) != s {
 		t.Error("The restored graph isn't saved in the same way")
 	}
 }
 
-//line gbsave.gw:1001
+//line gbsave.gw:1000
 func TestPartners(t *testing.T) {
 	g := gbgraph.NewGraph(3)
 	u, v, w := &g.Vertices[0], &g.Vertices[1], &g.Vertices[2]
@@ -179,7 +179,7 @@ func TestPartners(t *testing.T) {
 	}
 }
 
-//line gbsave.gw:1026
+//line gbsave.gw:1025
 func TestChecksum(t *testing.T) {
 	s := save(t, miles(t), nil)
 	damaged := strings.Replace(s, "Seattle", "Seattla", 1)
@@ -202,7 +202,7 @@ func TestChecksum(t *testing.T) {
 	}
 }
 
-//line gbsave.gw:1051
+//line gbsave.gw:1050
 func TestSyntaxErrors(t *testing.T) {
 	for _, c := range []struct {
 		old, new string
@@ -231,7 +231,7 @@ func TestSyntaxErrors(t *testing.T) {
 	}
 }
 
-//line gbsave.gw:1083
+//line gbsave.gw:1082
 func TestAnomalies(t *testing.T) {
 	g := gbgraph.NewGraph(2)
 	u, v := &g.Vertices[0], &g.Vertices[1]
@@ -245,7 +245,7 @@ func TestAnomalies(t *testing.T) {
 	v.W.A = new(gbgraph.Arc)    // neither does this
 	s := save(t, g, badTypeCode|stringTooLong|addrNotInDataArea|badStringChar|ignoredData)
 
-//line gbsave.gw:1106
+//line gbsave.gw:1105
 	_, notes, _ := strings.Cut(s, "\n> ")
 	if notes != `WARNING: I had trouble making this file from the given graph!
 >> The original util_types had to be corrected.
@@ -260,7 +260,7 @@ func TestAnomalies(t *testing.T) {
 		t.Errorf("These notes are wrong:\n%s", notes)
 	}
 
-//line gbsave.gw:1096
+//line gbsave.gw:1095
 	g = restore(t, s)
 	u, v = &g.Vertices[0], &g.Vertices[1]
 	if g.ID != strings.Repeat("0123456789", 16)[:154] || g.UtilTypes != "ZVAZZZZZZZZZZZ" ||
@@ -270,7 +270,7 @@ func TestAnomalies(t *testing.T) {
 	}
 }
 
-//line gbsave.gw:1124
+//line gbsave.gw:1123
 func TestNoFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nowhere", "foo.gb")
 	if err := SaveGraph(nil, path); err != Anomalies(-1) {

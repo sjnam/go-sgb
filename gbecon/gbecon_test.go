@@ -1,4 +1,4 @@
-//line gbecon.gw:710
+//line gbecon.gw:709
 package gbecon
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbecon.gw:723
+//line gbecon.gw:722
 func must(n, omit, threshold, seed int64) *gbgraph.Graph {
 	g, err := Econ(n, omit, threshold, seed, "../data")
 	if err != nil {
@@ -35,7 +35,7 @@ func flow(g *gbgraph.Graph, from, to string) int64 {
 	return 0
 }
 
-//line gbecon.gw:750
+//line gbecon.gw:749
 func TestApparel(t *testing.T) {
 	g := must(0, 0, 0, 0)
 	for _, c := range []struct {
@@ -63,7 +63,7 @@ func TestApparel(t *testing.T) {
 	}
 }
 
-//line gbecon.gw:781
+//line gbecon.gw:780
 func TestCirculation(t *testing.T) {
 	for n := int64(3); n <= 81; n++ {
 		g := must(n, 0, 0, n%3)
@@ -91,7 +91,7 @@ func TestCirculation(t *testing.T) {
 	}
 }
 
-//line gbecon.gw:809
+//line gbecon.gw:808
 func TestParameters(t *testing.T) {
 	for _, c := range []struct{ n, omit, threshold, n1, m int64 }{
 		{0, 2, 0, 79, 4602}, {79, 2, 1, 79, 4473}, {0, 2, 6000, 79, 72},
@@ -103,7 +103,7 @@ func TestParameters(t *testing.T) {
 	}
 }
 
-//line gbecon.gw:823
+//line gbecon.gw:822
 func TestGrowth(t *testing.T) {
 	if list := names(must(2, 2, 0, 0)); !slices.Equal(list, []string{"Goods", "Services"}) {
 		t.Errorf("two sectors are %q", list)
@@ -124,7 +124,7 @@ func TestGrowth(t *testing.T) {
 	}
 }
 
-//line gbecon.gw:844
+//line gbecon.gw:843
 func TestSICCodes(t *testing.T) {
 	for v := range must(80, 1, 0, 0).AllVertices() {
 		a := v.Z.A
@@ -150,7 +150,7 @@ func TestSICCodes(t *testing.T) {
 	}
 }
 
-//line gbecon.gw:874
+//line gbecon.gw:873
 func TestPrinting(t *testing.T) {
 	g := must(40, 0, 400, -111)
 	v := &g.Vertices[11]

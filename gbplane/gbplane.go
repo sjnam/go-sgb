@@ -1,4 +1,4 @@
-//line gbplane.gw:64
+//line gbplane.gw:63
 package gbplane
 
 import (
@@ -10,10 +10,10 @@ import (
 	"github.com/sjnam/go-sgb/gbmiles" // and we might use {\sc GB\_\,MILES} for mileage data
 )
 
-//line gbplane.gw:53
+//line gbplane.gw:52
 const Infty = 0x10000000 // ``infinite'' length
 
-//line gbplane.gw:511
+//line gbplane.gw:510
 type arc struct {
 	vert *gbgraph.Vertex // |v|, if this arc goes from |u| to |v|
 	next *arc            // the arc from |v| that shares a triangle with this one
@@ -21,7 +21,7 @@ type arc struct {
 	mate *arc            // the arc from |v| to |u|
 }
 
-//line gbplane.gw:552
+//line gbplane.gw:551
 type node struct {
 	u   *gbgraph.Vertex // first vertex, or |nil| if this is a terminal node
 	v   *gbgraph.Vertex // second vertex
@@ -30,7 +30,7 @@ type node struct {
 	tri *arc            // pointer to the triangle corresponding to a terminal node
 }
 
-//line gbplane.gw:269
+//line gbplane.gw:268
 func intSqrt(x int64) int64 {
 	if x <= 0 {
 		return 0
@@ -45,7 +45,7 @@ func intSqrt(x int64) int64 {
 	}
 	for k > 0 {
 
-//line gbplane.gw:289
+//line gbplane.gw:288
 		y += y
 		if x&m != 0 {
 			y++
@@ -66,15 +66,15 @@ func intSqrt(x int64) int64 {
 		m >>= 1
 		k--
 
-//line gbplane.gw:283
+//line gbplane.gw:282
 	}
 	return q >> 1
 }
 
-//line gbplane.gw:329
+//line gbplane.gw:328
 func signTest(x1, x2, x3, y1, y2, y3 int64) int64 { return x1*y1 + x2*y2 + x3*y3 }
 
-//line gbplane.gw:459
+//line gbplane.gw:458
 func ff(t, u, v, w *gbgraph.Vertex) int64 {
 	wx, wy := w.X.I, w.Y.I       // $x_w$, $y_w$
 	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
@@ -101,7 +101,7 @@ func jj(t, u, v, w *gbgraph.Vertex) int64 {
 		(t.X.I-vx)*(t.X.I-vx) - (t.Y.I-wy)*(t.Y.I-wy)
 }
 
-//line gbplane.gw:357
+//line gbplane.gw:356
 func ccw(u, v, w *gbgraph.Vertex) bool {
 	wx, wy := w.X.I, w.Y.I // $x_w$, $y_w$
 	det := (u.X.I-wx)*(v.Y.I-wy) - (u.Y.I-wy)*(v.X.I-wx)
@@ -124,7 +124,7 @@ func ccw(u, v, w *gbgraph.Vertex) bool {
 	return det > 0
 }
 
-//line gbplane.gw:396
+//line gbplane.gw:395
 func incircle(t, u, v, w *gbgraph.Vertex) bool {
 	wx, wy := w.X.I, w.Y.I       // $x_w$, $y_w$
 	tx, ty := t.X.I-wx, t.Y.I-wy // $x_t-x_w$, $y_t-y_w$
@@ -134,7 +134,7 @@ func incircle(t, u, v, w *gbgraph.Vertex) bool {
 		vx*vx+vy*vy, tx*tx+ty*ty, ux*ux+uy*uy)
 	if det == 0 {
 
-//line gbplane.gw:411
+//line gbplane.gw:410
 		det = 1
 		if t.Z.I > u.Z.I {
 			t, u, det = u, t, -det
@@ -152,9 +152,9 @@ func incircle(t, u, v, w *gbgraph.Vertex) bool {
 			u, v, det = v, u, -det
 		}
 
-//line gbplane.gw:405
+//line gbplane.gw:404
 
-//line gbplane.gw:446
+//line gbplane.gw:445
 		for _, dd := range []int64{
 			ff(t, u, v, w), gg(t, u, v, w), ff(u, t, w, v), gg(u, t, w, v),
 			ff(v, w, t, u), gg(v, w, t, u), hh(t, u, v, w), jj(t, u, v, w),
@@ -167,12 +167,12 @@ func incircle(t, u, v, w *gbgraph.Vertex) bool {
 			}
 		}
 
-//line gbplane.gw:406
+//line gbplane.gw:405
 	}
 	return det > 0
 }
 
-//line gbplane.gw:755
+//line gbplane.gw:754
 func flip(c, d, e *arc, tpp, p *gbgraph.Vertex, xp, xpp *node) {
 	ep, cp := e.next, c.next
 	cpp := cp.next
@@ -184,24 +184,24 @@ func flip(c, d, e *arc, tpp, p *gbgraph.Vertex, xp, xpp *node) {
 	d.vert = tpp
 }
 
-//line gbplane.gw:220
+//line gbplane.gw:219
 func Delaunay(g *gbgraph.Graph, // vertices in the plane
 	f func(u, v *gbgraph.Vertex)) { // procedure that absorbs the triangulated edges
 	if g.N < 2 {
 		return // no edges unless there are at least 2 vertices
 	}
 
-//line gbplane.gw:527
+//line gbplane.gw:526
 	arcBlock := make([]arc, 6*g.N-6)
 	for i := range arcBlock {
 		arcBlock[i].mate = &arcBlock[len(arcBlock)-1-i]
 	}
 	nextArc := 0 // the first arc record that hasn't yet been used
 
-//line gbplane.gw:580
+//line gbplane.gw:579
 	root := new(node) // start here to locate a vertex in its triangle
 
-//line gbplane.gw:587
+//line gbplane.gw:586
 	u, v := &g.Vertices[0], &g.Vertices[1]
 	uv, vinf, infu := &arcBlock[0], &arcBlock[1], &arcBlock[2]
 	vu, infv, uinf := uv.mate, vinf.mate, infu.mate
@@ -215,11 +215,11 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 	infv.vert, infv.next, infv.inst = v, vu, root.r
 	nextArc += 3
 
-//line gbplane.gw:609
+//line gbplane.gw:608
 	for i := int64(2); i < g.N; i++ {
 		p := &g.Vertices[i]
 
-//line gbplane.gw:620
+//line gbplane.gw:619
 		x := root
 		for x.u != nil {
 			if ccw(x.u, x.v, p) {
@@ -230,14 +230,14 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 		}
 		a := x.tri // terminal node points to the arc we want
 
-//line gbplane.gw:612
+//line gbplane.gw:611
 
-//line gbplane.gw:657
+//line gbplane.gw:656
 		b := a.next
 		c := b.next
 		q, r, s := a.vert, b.vert, c.vert
 
-//line gbplane.gw:677
+//line gbplane.gw:676
 		pq, pr, ps := &arcBlock[nextArc], &arcBlock[nextArc+1], &arcBlock[nextArc+2]
 		qp, rp, sp := pq.mate, pr.mate, ps.mate
 		nextArc += 3
@@ -251,10 +251,10 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 		pq.next, b.next, rp.next = b, rp, pq // $\Delta pqr$
 		pq.inst, b.inst, rp.inst = ypp, ypp, ypp
 
-//line gbplane.gw:661
+//line gbplane.gw:660
 		if q == nil {
 
-//line gbplane.gw:702
+//line gbplane.gw:701
 			xp := &node{u: s, v: p, l: y, r: yp}
 			*x = node{u: r, v: p, l: ypp, r: xp}
 			d := a.mate.next
@@ -276,16 +276,16 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 			d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
 			r = s // this value of |r| shortens the exploration step that follows
 
-//line gbplane.gw:663
+//line gbplane.gw:662
 		} else {
 			*x = node{u: r, v: p,
 				l: &node{u: q, v: p, l: yp, r: ypp}, // instruction $x''$ above
 				r: &node{u: s, v: p, l: y, r: yp}}   // instruction $x'$ above
 		}
 
-//line gbplane.gw:613
+//line gbplane.gw:612
 
-//line gbplane.gw:729
+//line gbplane.gw:728
 		for {
 			d := c.mate
 			e := d.next
@@ -303,20 +303,20 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 			}
 		}
 
-//line gbplane.gw:614
+//line gbplane.gw:613
 	}
 
-//line gbplane.gw:226
+//line gbplane.gw:225
 
-//line gbplane.gw:534
+//line gbplane.gw:533
 	for i := range nextArc {
 		f(arcBlock[i].vert, arcBlock[i].mate.vert)
 	}
 
-//line gbplane.gw:227
+//line gbplane.gw:226
 }
 
-//line gbplane.gw:83
+//line gbplane.gw:82
 func Plane(n int64, // number of vertices desired
 	xRange, yRange int64, // upper bounds on rectangular coordinates
 	extend bool, // should a point at infinity be included?
@@ -336,10 +336,10 @@ func Plane(n int64, // number of vertices desired
 		yRange = 16384 // default
 	}
 
-//line gbplane.gw:123
+//line gbplane.gw:122
 	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Plane|
 
-//line gbplane.gw:140
+//line gbplane.gw:139
 	ext := 0                      // the value of |extend|, as it appears in the |ID|
 	var infVertex *gbgraph.Vertex // pointer to the vertex $\infty$, or |nil|
 	if extend {
@@ -350,7 +350,7 @@ func Plane(n int64, // number of vertices desired
 		infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
 	}
 
-//line gbplane.gw:125
+//line gbplane.gw:124
 	newGraph.ID = fmt.Sprintf("plane(%d,%d,%d,%d,%d,%d)", n, xRange, yRange, ext, prob, seed)
 	newGraph.UtilTypes = "ZZZIIIZZZZZZZZ"
 	for k := range n {
@@ -361,9 +361,9 @@ func Plane(n int64, // number of vertices desired
 		v.Name = strconv.FormatInt(k, 10)
 	}
 
-//line gbplane.gw:102
+//line gbplane.gw:101
 
-//line gbplane.gw:234
+//line gbplane.gw:233
 	Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
 		if rng.Next()>>15 < prob {
 			return
@@ -373,25 +373,25 @@ func Plane(n int64, // number of vertices desired
 			newGraph.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
 		} else if extend {
 
-//line gbplane.gw:247
+//line gbplane.gw:246
 			if u == nil {
 				newGraph.NewEdge(infVertex, v, Infty)
 			} else {
 				newGraph.NewEdge(u, infVertex, Infty)
 			}
 
-//line gbplane.gw:243
+//line gbplane.gw:242
 		}
 	})
 
-//line gbplane.gw:103
+//line gbplane.gw:102
 	if extend {
 		newGraph.N++ // make the ``infinite'' vertex legitimate
 	}
 	return newGraph, nil
 }
 
-//line gbplane.gw:806
+//line gbplane.gw:805
 func PlaneMiles(n int64, // number of vertices desired
 	northWeight int64, // coefficient of latitude in the weight function
 	westWeight int64, // coefficient of longitude in the weight function
@@ -402,7 +402,7 @@ func PlaneMiles(n int64, // number of vertices desired
 	dir string) (*gbgraph.Graph, error) {
 	rng := gbflip.New(seed)
 
-//line gbplane.gw:834
+//line gbplane.gw:833
 	newGraph, dist, err := gbmiles.MilesRNGDist(n, northWeight, westWeight, popWeight,
 		1, 0, seed, rng, dir)
 	if err != nil {
@@ -410,7 +410,7 @@ func PlaneMiles(n int64, // number of vertices desired
 	}
 	n = newGraph.N // compute true number of vertices
 
-//line gbplane.gw:140
+//line gbplane.gw:139
 	ext := 0                      // the value of |extend|, as it appears in the |ID|
 	var infVertex *gbgraph.Vertex // pointer to the vertex $\infty$, or |nil|
 	if extend {
@@ -421,13 +421,13 @@ func PlaneMiles(n int64, // number of vertices desired
 		infVertex.X.I, infVertex.Y.I, infVertex.Z.I = -1, -1, -1
 	}
 
-//line gbplane.gw:841
+//line gbplane.gw:840
 	newGraph.ID = fmt.Sprintf("plane_miles(%d,%d,%d,%d,%d,%d,%d)",
 		n, northWeight, westWeight, popWeight, ext, prob, seed)
 
-//line gbplane.gw:816
+//line gbplane.gw:815
 
-//line gbplane.gw:848
+//line gbplane.gw:847
 	Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
 		if rng.Next()>>15 < prob {
 			return
@@ -436,18 +436,18 @@ func PlaneMiles(n int64, // number of vertices desired
 			newGraph.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
 		} else if extend {
 
-//line gbplane.gw:247
+//line gbplane.gw:246
 			if u == nil {
 				newGraph.NewEdge(infVertex, v, Infty)
 			} else {
 				newGraph.NewEdge(u, infVertex, Infty)
 			}
 
-//line gbplane.gw:856
+//line gbplane.gw:855
 		}
 	})
 
-//line gbplane.gw:817
+//line gbplane.gw:816
 	if extend {
 		newGraph.N++ // make the ``infinite'' vertex legitimate
 	}

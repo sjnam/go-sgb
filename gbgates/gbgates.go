@@ -1,4 +1,4 @@
-//line gbgates/gbgates.gw:189
+//line gbgates.gw:188
 package gbgates
 
 import (
@@ -12,17 +12,17 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph" // and we will use the {\sc GB\_\,GRAPH} data structures
 )
 
-//line gbgates/gbgates.gw:89
+//line gbgates.gw:88
 const (
 	AND = '&'
 	OR  = '|'
 	NOT = '~'
 	XOR = '^'
 
-//line gbgates/gbgates.gw:94
+//line gbgates.gw:93
 )
 
-//line gbgates/gbgates.gw:417
+//line gbgates.gw:416
 type builder struct {
 	*gbgraph.Graph
 	nextVert int64  // index of the first vertex not yet assigned a name
@@ -30,10 +30,10 @@ type builder struct {
 	count    int64  // serial number for vertex names; negative if they aren't to be numbered
 }
 
-//line gbgates/gbgates.gw:457
+//line gbgates.gw:456
 const delay = 100
 
-//line gbgates/gbgates.gw:97
+//line gbgates.gw:96
 func IsBoolean(v *gbgraph.Vertex) bool { return v == nil || v == gbgraph.One } // is it constant?
 
 func TheBoolean(v *gbgraph.Vertex) int64 { // if so, this is its value
@@ -50,7 +50,7 @@ func TipValue(v *gbgraph.Vertex) int64 {
 	return v.X.I
 }
 
-//line gbgates/gbgates.gw:425
+//line gbgates.gw:424
 func (b *builder) newVert(t int64) *gbgraph.Vertex { // |t| is the type of the new gate
 	v := &b.Vertices[b.nextVert]
 	b.nextVert++
@@ -63,7 +63,7 @@ func (b *builder) newVert(t int64) *gbgraph.Vertex { // |t| is the type of the n
 	return v
 }
 
-//line gbgates/gbgates.gw:448
+//line gbgates.gw:447
 func (b *builder) makeGate(t int64, args ...*gbgraph.Vertex) *gbgraph.Vertex {
 	v := b.newVert(t)
 	for _, u := range args {
@@ -72,7 +72,7 @@ func (b *builder) makeGate(t int64, args ...*gbgraph.Vertex) *gbgraph.Vertex {
 	return v
 }
 
-//line gbgates/gbgates.gw:465
+//line gbgates.gw:464
 func (b *builder) comp(v *gbgraph.Vertex) *gbgraph.Vertex {
 	if v.W.V != nil {
 		return v.W.V
@@ -93,14 +93,14 @@ func (b *builder) evenComp(s int64, v *gbgraph.Vertex) *gbgraph.Vertex {
 	return b.comp(v)
 }
 
-//line gbgates/gbgates.gw:490
+//line gbgates.gw:489
 func (b *builder) makeXor(u, v *gbgraph.Vertex) *gbgraph.Vertex {
 	t1 := b.makeGate(AND, u, b.comp(v))
 	t2 := b.makeGate(AND, b.comp(u), v)
 	return b.makeGate(OR, t1, t2)
 }
 
-//line gbgates/gbgates.gw:557
+//line gbgates.gw:556
 func (b *builder) newVerts(n, t int64) []gbgraph.Vertex { // |n| new gates of type |t|
 	for range n {
 		b.newVert(t)
@@ -108,7 +108,7 @@ func (b *builder) newVerts(n, t int64) []gbgraph.Vertex { // |n| new gates of ty
 	return b.Vertices[b.nextVert-n : b.nextVert]
 }
 
-//line gbgates/gbgates.gw:839
+//line gbgates.gw:838
 func (b *builder) newOutput(t int64, u, v *gbgraph.Vertex) {
 	a := b.VirginArc()
 	a.Tip = b.makeGate(t, u, v)
@@ -116,7 +116,7 @@ func (b *builder) newOutput(t int64, u, v *gbgraph.Vertex) {
 	b.ZZ.A = a
 }
 
-//line gbgates/gbgates.gw:870
+//line gbgates.gw:869
 func (b *builder) makeAdder(n int, // number of bits
 	x, y []*gbgraph.Vertex, // input gates
 	z []*gbgraph.Vertex, // output gates
@@ -126,13 +126,13 @@ func (b *builder) makeAdder(n int, // number of bits
 	if carry == nil {
 		z[0] = b.makeXor(x[0], y[0])
 
-//line gbgates/gbgates.gw:901
+//line gbgates.gw:900
 		xk := x[k]
 		if !add {
 			xk = b.comp(xk)
 		}
 
-//line gbgates/gbgates.gw:879
+//line gbgates.gw:878
 		carry = b.makeGate(AND, xk, y[0])
 		k = 1
 	}
@@ -146,13 +146,13 @@ func (b *builder) makeAdder(n int, // number of bits
 			b.makeGate(AND, b.comp(x[k]), b.comp(y[k]), carry),
 			b.makeGate(AND, x[k], y[k], carry))
 
-//line gbgates/gbgates.gw:901
+//line gbgates.gw:900
 		xk := x[k]
 		if !add {
 			xk = b.comp(xk)
 		}
 
-//line gbgates/gbgates.gw:892
+//line gbgates.gw:891
 		carry = b.makeGate(OR,
 			b.makeGate(AND, xk, y[k]),
 			b.makeGate(AND, xk, carry),
@@ -161,7 +161,7 @@ func (b *builder) makeAdder(n int, // number of bits
 	z[n] = carry
 }
 
-//line gbgates/gbgates.gw:1183
+//line gbgates.gw:1182
 func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 	sentinel := &g.Vertices[g.N] // end of the vertices
 	for k := range g.N {
@@ -172,7 +172,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 		latches = latches[:0]
 		for v := &g.Vertices[0]; v != sentinel; v = v.X.V {
 
-//line gbgates/gbgates.gw:1221
+//line gbgates.gw:1220
 			switch v.Y.I {
 			case 'L':
 				latches = append(latches, v)
@@ -184,15 +184,15 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 				}
 			case NOT:
 
-//line gbgates/gbgates.gw:1242
+//line gbgates.gw:1241
 				u := v.Arcs.Tip
 
-//line gbgates/gbgates.gw:1254
+//line gbgates.gw:1253
 				if u.Y.I == '=' {
 					u = u.Z.V
 				}
 
-//line gbgates/gbgates.gw:1244
+//line gbgates.gw:1243
 				if u.Y.I == 'C' {
 					v.Y.I, v.Z.I, v.Arcs = 'C', 1-u.Z.I, nil
 				} else if u.W.V != nil { // this inverse already computed
@@ -202,10 +202,10 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 					u.W.V, v.W.V = v, u
 				}
 
-//line gbgates/gbgates.gw:1232
+//line gbgates.gw:1231
 			case AND, OR:
 
-//line gbgates/gbgates.gw:1262
+//line gbgates.gw:1261
 				dominant := int64(0) // any argument with this constant value determines the result
 				if v.Y.I == OR {
 					dominant = 1
@@ -215,12 +215,12 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 				for a := range v.AllArcs() {
 					u := a.Tip
 
-//line gbgates/gbgates.gw:1254
+//line gbgates.gw:1253
 					if u.Y.I == '=' {
 						u = u.Z.V
 					}
 
-//line gbgates/gbgates.gw:1271
+//line gbgates.gw:1270
 					a.Tip = u
 					if u.Y.I == 'C' {
 						dominated = dominated || u.Z.I == dominant
@@ -236,7 +236,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 					v.Y.I, v.Z.I, v.Arcs = 'C', 1-dominant, nil
 				} else {
 
-//line gbgates/gbgates.gw:1291
+//line gbgates.gw:1290
 					if len(args) == 1 {
 						v.Y.I, v.Z.V, v.Arcs = '=', args[0].Tip, nil
 					} else {
@@ -246,24 +246,24 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 						}
 					}
 
-//line gbgates/gbgates.gw:1286
+//line gbgates.gw:1285
 				}
 
-//line gbgates/gbgates.gw:1234
+//line gbgates.gw:1233
 			case XOR:
 
-//line gbgates/gbgates.gw:1309
+//line gbgates.gw:1308
 				cmp := int64(0)         // should the result be complemented?
 				var args []*gbgraph.Arc // the arguments that survive
 				for a := range v.AllArcs() {
 					u := a.Tip
 
-//line gbgates/gbgates.gw:1254
+//line gbgates.gw:1253
 					if u.Y.I == '=' {
 						u = u.Z.V
 					}
 
-//line gbgates/gbgates.gw:1314
+//line gbgates.gw:1313
 					a.Tip = u
 					if u.Y.I == 'C' {
 						cmp ^= u.Z.I
@@ -284,27 +284,27 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 				} else {
 					if cmp != 0 {
 
-//line gbgates/gbgates.gw:1339
+//line gbgates.gw:1338
 						k := slices.IndexFunc(args, func(b *gbgraph.Arc) bool { return b.Tip.W.V != nil })
 						if k < 0 { // oops, no complement is already known
 							k = len(args) - 1
 							u := args[k].Tip
 
-//line gbgates/gbgates.gw:1362
+//line gbgates.gw:1361
 							w := &gbgraph.Vertex{Name: u.Name + "~"}
 							w.Y.I = NOT
 							w.Arcs = &gbgraph.Arc{Tip: u, Len: delay}
 							w.W.V, u.W.V = u, w
 							w.X.V, u.X.V = u.X.V, w
 
-//line gbgates/gbgates.gw:1344
+//line gbgates.gw:1343
 						}
 						args[k].Tip = args[k].Tip.W.V
 
-//line gbgates/gbgates.gw:1334
+//line gbgates.gw:1333
 					}
 
-//line gbgates/gbgates.gw:1291
+//line gbgates.gw:1290
 					if len(args) == 1 {
 						v.Y.I, v.Z.V, v.Arcs = '=', args[0].Tip, nil
 					} else {
@@ -314,19 +314,19 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 						}
 					}
 
-//line gbgates/gbgates.gw:1336
+//line gbgates.gw:1335
 				}
 
-//line gbgates/gbgates.gw:1236
+//line gbgates.gw:1235
 			}
 			if v.Y.I != NOT {
 				v.W.V = nil // this field will point to the complement, if computed later
 			}
 
-//line gbgates/gbgates.gw:1193
+//line gbgates.gw:1192
 		}
 
-//line gbgates/gbgates.gw:1202
+//line gbgates.gw:1201
 		noConstantsYet := true
 		for _, v := range latches {
 			u := v.Z.V // the gate whose value will be latched
@@ -341,10 +341,10 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 			break
 		}
 
-//line gbgates/gbgates.gw:1195
+//line gbgates.gw:1194
 	}
 
-//line gbgates/gbgates.gw:1374
+//line gbgates.gw:1373
 	for v := &g.Vertices[0]; v != sentinel; v = v.X.V {
 		v.W.V = nil
 	}
@@ -354,12 +354,12 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 		}
 		u := a.Tip
 
-//line gbgates/gbgates.gw:1254
+//line gbgates.gw:1253
 		if u.Y.I == '=' {
 			u = u.Z.V
 		}
 
-//line gbgates/gbgates.gw:1383
+//line gbgates.gw:1382
 		a.Tip = u
 		if u.Y.I == 'C' { // this output is constant, so make it boolean
 			a.Tip = nil
@@ -368,7 +368,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 			}
 		} else if u.W.V == nil {
 
-//line gbgates/gbgates.gw:1395
+//line gbgates.gw:1394
 			u.W.V = sentinel
 			for v := u; v != sentinel; { // |v| represents the top of the stack of nodes to be marked
 				top := v.W.V
@@ -383,13 +383,13 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 				v = top
 			}
 
-//line gbgates/gbgates.gw:1391
+//line gbgates.gw:1390
 		}
 	}
 
-//line gbgates/gbgates.gw:1197
+//line gbgates.gw:1196
 
-//line gbgates/gbgates.gw:1458
+//line gbgates.gw:1457
 	n := int64(0)
 	for v := &g.Vertices[0]; v != sentinel; v = v.X.V {
 		v.U.I = 0
@@ -404,7 +404,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 		}
 	}
 
-//line gbgates/gbgates.gw:1414
+//line gbgates.gw:1413
 	b := &builder{Graph: gbgraph.NewGraph(n)}
 	b.ID = g.ID
 	b.UtilTypes = "ZZZIIVZZZZZZZA"
@@ -423,22 +423,22 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 		}
 	}
 
-//line gbgates/gbgates.gw:1473
+//line gbgates.gw:1472
 	for _, v := range slices.Backward(latches) {
 		u := v.W.V // the copy of a latch
 		u.Z.V = v.Z.V.W.V
 		if b.Index(u.Z.V) < b.Index(u) {
 
-//line gbgates/gbgates.gw:1490
+//line gbgates.gw:1489
 			w := u.Z.V // the input gate that should be copied for latching
 			b.prefix, b.count = w.Name+">"+u.Name, -1
 			u.Z.V = b.makeGate(OR, w, w)
 
-//line gbgates/gbgates.gw:1478
+//line gbgates.gw:1477
 		}
 	}
 
-//line gbgates/gbgates.gw:1437
+//line gbgates.gw:1436
 	var outs []*gbgraph.Arc
 	for a := g.ZZ.A; a != nil; a = a.Next {
 		outs = append(outs, a)
@@ -452,11 +452,11 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 		c.Next, b.ZZ.A = b.ZZ.A, c
 	}
 
-//line gbgates/gbgates.gw:1198
+//line gbgates.gw:1197
 	return b.Graph
 }
 
-//line gbgates/gbgates.gw:132
+//line gbgates.gw:131
 func GateEval(g *gbgraph.Graph, // graph with gates as vertices
 	inVec string) (string, int64) { // string for input values, or empty
 	if g == nil {
@@ -464,17 +464,17 @@ func GateEval(g *gbgraph.Graph, // graph with gates as vertices
 	}
 	k := int64(0) // the index of the current vertex of interest
 
-//line gbgates/gbgates.gw:149
+//line gbgates.gw:148
 	for ; k < int64(len(inVec)) && k < g.N; k++ {
 		g.Vertices[k].X.I = int64(inVec[k] - '0')
 	}
 
-//line gbgates/gbgates.gw:139
+//line gbgates.gw:138
 	for ; k < g.N; k++ {
 		v := &g.Vertices[k]
 		var t int64 // boolean value being computed
 
-//line gbgates/gbgates.gw:161
+//line gbgates.gw:160
 		switch v.Y.I { // branch on type of gate
 		case 'I':
 			continue // this input gate's value should be externally set
@@ -499,25 +499,25 @@ func GateEval(g *gbgraph.Graph, // graph with gates as vertices
 			return "", -1 // unknown gate type!
 		}
 
-//line gbgates/gbgates.gw:143
+//line gbgates.gw:142
 		v.X.I = t // assign the computed value
 	}
 
-//line gbgates/gbgates.gw:154
+//line gbgates.gw:153
 	var outVec []byte
 	for a := g.ZZ.A; a != nil; a = a.Next {
 		outVec = append(outVec, '0'+byte(TipValue(a.Tip)))
 	}
 	return string(outVec), 0
 
-//line gbgates/gbgates.gw:146
+//line gbgates.gw:145
 }
 
-//line gbgates/gbgates.gw:1124
+//line gbgates.gw:1123
 func PrintGates(out io.Writer, g *gbgraph.Graph) {
 	for v := range g.AllVertices() {
 
-//line gbgates/gbgates.gw:1138
+//line gbgates.gw:1137
 		fmt.Fprintf(out, "%s = ", v.Name)
 		switch v.Y.I {
 		case 'I':
@@ -542,7 +542,7 @@ func PrintGates(out io.Writer, g *gbgraph.Graph) {
 		}
 		fmt.Fprintln(out)
 
-//line gbgates/gbgates.gw:1127
+//line gbgates.gw:1126
 	}
 	for a := g.ZZ.A; a != nil; a = a.Next {
 		if IsBoolean(a.Tip) {
@@ -553,10 +553,10 @@ func PrintGates(out io.Writer, g *gbgraph.Graph) {
 	}
 }
 
-//line gbgates/gbgates.gw:226
+//line gbgates.gw:225
 func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of registers supported
 
-//line gbgates/gbgates.gw:522
+//line gbgates.gw:521
 	var runBit *gbgraph.Vertex   // the \.{RUN} input
 	var mem [16]*gbgraph.Vertex  // 16 bits of input from read-only memory
 	var prog []gbgraph.Vertex    // 10 bits in the program register
@@ -567,7 +567,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 	var extra *gbgraph.Vertex    // latched status bit: are we doing an extra memory cycle?
 	var reg [16][]gbgraph.Vertex // the 16 bits of a given register, least significant first
 
-//line gbgates/gbgates.gw:575
+//line gbgates.gw:574
 	var tmp [16]*gbgraph.Vertex // holding places for partial results
 	var imm *gbgraph.Vertex     // is the source value immediate (a given constant)?
 	var rel *gbgraph.Vertex     // is the source value relative to the current destination register?
@@ -578,7 +578,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 	var mod [4]*gbgraph.Vertex  // the \.{MOD} bits
 	var dest [4]*gbgraph.Vertex // the \.{DST} bits
 
-//line gbgates/gbgates.gw:645
+//line gbgates.gw:644
 	var destMatch [16]*gbgraph.Vertex   // |destMatch[r]==1| iff $\.{DST}=r$
 	var oldDest [16]*gbgraph.Vertex     // contents of destination register before operation
 	var oldSrc [16]*gbgraph.Vertex      // contents of source register before operation
@@ -592,24 +592,24 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 	var nextNextLoc [16]*gbgraph.Vertex // contents of register 0, plus 2
 	var result [18]*gbgraph.Vertex      // result of operating on |oldDest| and |source|
 
-//line gbgates/gbgates.gw:684
+//line gbgates.gw:683
 	var change *gbgraph.Vertex // is the destination register supposed to change?
 
-//line gbgates/gbgates.gw:755
+//line gbgates.gw:754
 	var jump *gbgraph.Vertex   // is this command a \.{JUMP}, assuming |cond| is false?
 	var nextra *gbgraph.Vertex // must we take an extra cycle?
 	var nzs *gbgraph.Vertex    // is the \.{SRC} field nonzero?
 	var nzd *gbgraph.Vertex    // is the \.{DST} field nonzero?
 
-//line gbgates/gbgates.gw:847
+//line gbgates.gw:846
 	var skip *gbgraph.Vertex    // are we skipping a conditional load operation?
 	var hop *gbgraph.Vertex     // are we doing a \.{JUMP}?
 	var normal *gbgraph.Vertex  // is this a case where register 0 is simply incremented?
 	var special *gbgraph.Vertex // is this a case where register 0 and the memory address register will not coincide?
 
-//line gbgates/gbgates.gw:228
+//line gbgates.gw:227
 
-//line gbgates/gbgates.gw:499
+//line gbgates.gw:498
 	if regs < 2 || regs > 16 {
 		regs = 16
 	}
@@ -617,9 +617,9 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 	b.ID = fmt.Sprintf("risc(%d)", regs)
 	b.UtilTypes = "ZZZIIVZZZZZZZA"
 
-//line gbgates/gbgates.gw:229
+//line gbgates.gw:228
 
-//line gbgates/gbgates.gw:533
+//line gbgates.gw:532
 	b.prefix, b.count = "RUN", -1
 	runBit = b.newVert('I')
 	b.prefix, b.count = "M", 0
@@ -643,12 +643,12 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		reg[r] = b.newVerts(16, 'L')
 	}
 
-//line gbgates/gbgates.gw:750
+//line gbgates.gw:749
 	latchit := func(u, latch *gbgraph.Vertex) {
 		latch.Z.V = b.makeGate(AND, u, runBit) // |u&runBit| is new value for |latch|
 	}
 
-//line gbgates/gbgates.gw:591
+//line gbgates.gw:590
 	b.prefix, b.count = "D", 0
 	imm = b.makeGate(AND, b.comp(extra), b.comp(mem[4]), b.comp(mem[5])) // $\.A=0$
 	rel = b.makeGate(AND, b.comp(extra), mem[4], b.comp(mem[5]))         // $\.A=1$
@@ -663,10 +663,10 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 			b.makeGate(AND, b.comp(extra), mem[12+k]))
 	}
 
-//line gbgates/gbgates.gw:606
+//line gbgates.gw:605
 	b.prefix, b.count = "F", 0
 
-//line gbgates/gbgates.gw:624
+//line gbgates.gw:623
 	for r := range regs {
 		destMatch[r] = b.makeGate(AND, b.evenComp(r, dest[0]), b.evenComp(r>>1, dest[1]),
 			b.evenComp(r>>2, dest[2]), b.evenComp(r>>3, dest[3]))
@@ -678,7 +678,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		oldDest[k] = b.makeGate(OR, tmp[:regs]...)
 	}
 
-//line gbgates/gbgates.gw:636
+//line gbgates.gw:635
 	for k := range 16 {
 		for r := range regs {
 			tmp[r] = b.makeGate(AND, &reg[r][k], b.evenComp(r, mem[0]), b.evenComp(r>>1, mem[1]),
@@ -687,7 +687,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		oldSrc[k] = b.makeGate(OR, tmp[:regs]...)
 	}
 
-//line gbgates/gbgates.gw:912
+//line gbgates.gw:911
 	b.makeAdder(4, oldDest[:], mem[:], incDest[:], nil, true)
 	up := b.makeGate(AND, incDest[4], b.comp(mem[3]))   // remaining bits must increase
 	down := b.makeGate(AND, b.comp(incDest[4]), mem[3]) // remaining bits must decrease
@@ -705,7 +705,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		down = b.makeGate(AND, down, b.comp(oldDest[k]))
 	}
 
-//line gbgates/gbgates.gw:610
+//line gbgates.gw:609
 	for k := range 16 {
 		source[k] = b.makeGate(OR,
 			b.makeGate(AND, imm, mem[min(k, 3)]),
@@ -714,7 +714,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 			b.makeGate(AND, extra, mem[k]))
 	}
 
-//line gbgates/gbgates.gw:659
+//line gbgates.gw:658
 	b.prefix, b.count = "L", 0
 	for k := range 16 {
 		log[k] = b.makeGate(OR,
@@ -724,7 +724,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 			b.makeGate(AND, mod[3], oldDest[k], source[k]))
 	}
 
-//line gbgates/gbgates.gw:669
+//line gbgates.gw:668
 	b.prefix, b.count = "C", 0
 	tmp[0] = b.makeGate(OR,
 		b.makeGate(AND, mod[0], b.comp(sign), b.comp(nonzero)),
@@ -739,10 +739,10 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 	change = b.makeGate(OR, b.comp(cond),
 		b.makeGate(AND, tmp[0], b.comp(op)), b.makeGate(AND, tmp[1], op))
 
-//line gbgates/gbgates.gw:933
+//line gbgates.gw:932
 	b.prefix, b.count = "A", 0
 
-//line gbgates/gbgates.gw:945
+//line gbgates.gw:944
 	for k := range 16 {
 		var t [4]*gbgraph.Vertex // results of shifting left 1, left 4, right 1, right 4
 		if k == 0 {
@@ -768,7 +768,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		shift[k] = b.makeGate(OR, t[:]...)
 	}
 
-//line gbgates/gbgates.gw:972
+//line gbgates.gw:971
 	shift[16] = b.makeGate(OR,
 		b.makeGate(AND, b.comp(mod[2]), source[15]),
 		b.makeGate(AND, b.comp(mod[2]), mod[1],
@@ -785,7 +785,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		b.makeGate(AND, mod[2], mod[1],
 			b.makeGate(OR, source[0], source[1], source[2]))) // ``overflow''
 
-//line gbgates/gbgates.gw:935
+//line gbgates.gw:934
 	b.makeAdder(16, oldDest[:], source[:], sum[:], b.makeGate(AND, carry, mod[0]), true)   // adder
 	b.makeAdder(16, oldDest[:], source[:], diff[:], b.makeGate(AND, carry, mod[0]), false) // subtracter
 	sum[17] = b.makeGate(OR,
@@ -795,10 +795,10 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		b.makeGate(AND, oldDest[15], b.comp(source[15]), b.comp(diff[15])),
 		b.makeGate(AND, b.comp(oldDest[15]), source[15], diff[15])) // overflow
 
-//line gbgates/gbgates.gw:692
+//line gbgates.gw:691
 	b.prefix, b.count = "Z", 0
 
-//line gbgates/gbgates.gw:701
+//line gbgates.gw:700
 	nextLoc[0], nextNextLoc[0] = b.comp(&reg[0][0]), &reg[0][0]
 	nextLoc[1], nextNextLoc[1] = b.makeXor(&reg[0][1], &reg[0][0]), b.comp(&reg[0][1])
 	t5 := &reg[0][1]
@@ -808,7 +808,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		t5 = b.makeGate(AND, t5, &reg[0][k])
 	}
 
-//line gbgates/gbgates.gw:711
+//line gbgates.gw:710
 	jump = b.makeGate(AND, op, mod[0], mod[1], mod[2], mod[3]) // assume |cond==0|
 	for k := range 16 {
 		result[k] = b.makeGate(OR,
@@ -828,7 +828,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 			b.makeGate(AND, op, mod[3], b.comp(mod[2]), mod[1], diff[k]))
 	}
 
-//line gbgates/gbgates.gw:761
+//line gbgates.gw:760
 	t5 = b.makeGate(AND, change, b.comp(ind)) // should destination register change?
 	for r := int64(1); r < regs; r++ {
 		t4 := b.makeGate(AND, t5, destMatch[r]) // should register |r| change?
@@ -839,14 +839,14 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		}
 	}
 
-//line gbgates/gbgates.gw:772
+//line gbgates.gw:771
 	latchit(b.makeGate(OR,
 		b.makeGate(AND, sign, cond),
 		b.makeGate(AND, sign, jump),
 		b.makeGate(AND, sign, ind),
 		b.makeGate(AND, result[15], b.comp(cond), b.comp(jump), b.comp(ind))), sign)
 
-//line gbgates/gbgates.gw:792
+//line gbgates.gw:791
 	t5 = b.makeGate(OR,
 		b.makeGate(OR, result[0], result[1], result[2], result[3]),
 		b.makeGate(OR, result[4], result[5], result[6], result[7]),
@@ -859,7 +859,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		b.makeGate(AND, nonzero, ind),
 		b.makeGate(AND, t5, b.comp(cond), b.comp(jump), b.comp(ind))), nonzero)
 
-//line gbgates/gbgates.gw:778
+//line gbgates.gw:777
 	latchit(b.makeGate(OR,
 		b.makeGate(AND, overflow, cond),
 		b.makeGate(AND, overflow, jump),
@@ -873,7 +873,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		b.makeGate(AND, carry, ind),
 		b.makeGate(AND, result[16], b.comp(cond), b.comp(jump), b.comp(ind), op)), carry)
 
-//line gbgates/gbgates.gw:741
+//line gbgates.gw:740
 	for k := range prog {
 		latchit(mem[k+6], &prog[k])
 	}
@@ -882,7 +882,7 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 	nzs = b.makeGate(OR, mem[0], mem[1], mem[2], mem[3])
 	nzd = b.makeGate(OR, dest[0], dest[1], dest[2], dest[3])
 
-//line gbgates/gbgates.gw:815
+//line gbgates.gw:814
 	skip = b.makeGate(AND, cond, b.comp(change)) // false conditional?
 	hop = b.makeGate(AND, b.comp(cond), jump)    // \.{JUMP} command?
 	normal = b.makeGate(OR,
@@ -906,16 +906,16 @@ func Risc(regs int64) (*gbgraph.Graph, error) { // |regs| is the number of regis
 		b.newOutput(AND, t4, runBit) // memory address bit
 	} // arcs for output bits will appear in big-endian order
 
-//line gbgates/gbgates.gw:514
+//line gbgates.gw:513
 	if b.nextVert != b.N {
 		return nil, gbgraph.Impossible // oops, we miscounted; this should be impossible
 	}
 
-//line gbgates/gbgates.gw:230
+//line gbgates.gw:229
 	return b.Graph, nil
 }
 
-//line gbgates/gbgates.gw:1011
+//line gbgates.gw:1010
 func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 	rom []int64, // contents of read-only memory
 	traceRegs int64, // if nonzero, this many registers will be traced
@@ -923,13 +923,13 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 	statusBits := [5]int{31, 27, 28, 29, 30} // |extra|, |sign|, |nonzero|, |carry|, |overflow|
 	if traceRegs != 0 {
 
-//line gbgates/gbgates.gw:1048
+//line gbgates.gw:1047
 		for r := range traceRegs {
 			fmt.Fprintf(out, " r%-2d ", r) // register names
 		}
 		fmt.Fprintf(out, " P XSNKV MEM\n") // |prog|, |extra|, status bits, memory
 
-//line gbgates/gbgates.gw:1018
+//line gbgates.gw:1017
 	}
 	if _, code = GateEval(g, "0"); code < 0 { // reset the RISC by turning off the \.{RUN} bit
 		return riscState, code // not a valid gate graph!
@@ -943,10 +943,10 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 		}
 		if traceRegs != 0 {
 
-//line gbgates/gbgates.gw:1060
+//line gbgates.gw:1059
 			for r := range traceRegs {
 
-//line gbgates/gbgates.gw:1079
+//line gbgates.gw:1078
 				m := int64(0)
 				for k := 16*r + 47; k > 16*r+31; k-- { // begin with the most significant bit
 					if v := &g.Vertices[k]; v.Y.I == 'L' {
@@ -954,17 +954,17 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 					}
 				}
 
-//line gbgates/gbgates.gw:1062
+//line gbgates.gw:1061
 				fmt.Fprintf(out, "%04x ", m)
 			}
 
-//line gbgates/gbgates.gw:1087
+//line gbgates.gw:1086
 			m := int64(0)
 			for k := 26; k > 16; k-- {
 				m = 2*m + g.Vertices[k].Z.V.X.I // |prog|
 			}
 
-//line gbgates/gbgates.gw:1065
+//line gbgates.gw:1064
 			status := []byte(".....")
 			for i, k := range statusBits {
 				if g.Vertices[k].Z.V.X.I != 0 {
@@ -978,7 +978,7 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 				fmt.Fprintf(out, "%04x\n", rom[l])
 			}
 
-//line gbgates/gbgates.gw:1031
+//line gbgates.gw:1030
 		}
 		if l >= int64(len(rom)) {
 			break // stop if memory check occurs
@@ -990,16 +990,16 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 	}
 	if traceRegs != 0 {
 
-//line gbgates/gbgates.gw:1054
+//line gbgates.gw:1053
 		fmt.Fprintf(out, "Execution terminated with memory address %04x.\n", l)
 
-//line gbgates/gbgates.gw:1042
+//line gbgates.gw:1041
 	}
 
-//line gbgates/gbgates.gw:1093
+//line gbgates.gw:1092
 	for r := range int64(16) {
 
-//line gbgates/gbgates.gw:1079
+//line gbgates.gw:1078
 		m := int64(0)
 		for k := 16*r + 47; k > 16*r+31; k-- { // begin with the most significant bit
 			if v := &g.Vertices[k]; v.Y.I == 'L' {
@@ -1007,17 +1007,17 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 			}
 		}
 
-//line gbgates/gbgates.gw:1095
+//line gbgates.gw:1094
 		riscState[r] = m
 	}
 
-//line gbgates/gbgates.gw:1087
+//line gbgates.gw:1086
 	m := int64(0)
 	for k := 26; k > 16; k-- {
 		m = 2*m + g.Vertices[k].Z.V.X.I // |prog|
 	}
 
-//line gbgates/gbgates.gw:1098
+//line gbgates.gw:1097
 	m *= 2
 	for _, k := range statusBits {
 		m = 2*m + g.Vertices[k].Z.V.X.I
@@ -1025,11 +1025,11 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 	riscState[16] = m // program register and status bits go here
 	riscState[17] = l // this is the out-of-range address that caused termination
 
-//line gbgates/gbgates.gw:1044
+//line gbgates.gw:1043
 	return riscState, 0
 }
 
-//line gbgates/gbgates.gw:1525
+//line gbgates.gw:1524
 func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers to be multiplied
 	if m < 2 {
 		m = 2
@@ -1038,29 +1038,29 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 		n = 2
 	}
 
-//line gbgates/gbgates.gw:1559
+//line gbgates.gw:1558
 	mPlusN := m + n // guess what this variable holds
 
-//line gbgates/gbgates.gw:1566
+//line gbgates.gw:1565
 	f := int64(4)                                     // initially $\flog(m+n)$, later flog of other things
 	for j, k := int64(3), int64(5); k < mPlusN; f++ { // $j=F_f$, $k=F_{f+1}$
 		j, k = k, k+j
 	}
 
-//line gbgates/gbgates.gw:1561
+//line gbgates.gw:1560
 	b := &builder{Graph: gbgraph.NewGraph((6*m - 7 + 3*f) * mPlusN)} // to be reduced eventually
 	b.ID = fmt.Sprintf("prod(%d,%d)", m, n)
 	b.UtilTypes = "ZZZIIVZZZZZZZA"
 
-//line gbgates/gbgates.gw:1533
+//line gbgates.gw:1532
 
-//line gbgates/gbgates.gw:1618
+//line gbgates.gw:1617
 	b.prefix, b.count = "X", 0
 	x := b.newVerts(m, 'I')
 	b.prefix, b.count = "Y", 0
 	y := b.newVerts(n, 'I')
 
-//line gbgates/gbgates.gw:1630
+//line gbgates.gw:1629
 	for j := range m {
 		b.prefix, b.count = fmt.Sprintf("A%d:", j), 0
 		b.newVerts(j, 'C') // these gates are the constant 0
@@ -1070,7 +1070,7 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 		b.newVerts(m-j, 'C') // these gates are the constant 0
 	}
 
-//line gbgates/gbgates.gw:1643
+//line gbgates.gw:1642
 	aPos := func(j int64) int64 { // location of the least-significant bit of $A_j$
 		if j < m {
 			return (j + 1) * mPlusN
@@ -1088,7 +1088,7 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 			b.makeGate(AND, &alpha[k], &beta[k])
 		}
 
-//line gbgates/gbgates.gw:1663
+//line gbgates.gw:1662
 		alpha, beta = b.Vertices[b.nextVert-2*mPlusN:], b.Vertices[aPos(3*j+2):]
 		b.prefix, b.count = fmt.Sprintf("A%d:", m+2*j), 0
 		for k := range mPlusN {
@@ -1105,10 +1105,10 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 			b.makeGate(OR, &alpha[k], &beta[k])
 		}
 
-//line gbgates/gbgates.gw:1660
+//line gbgates.gw:1659
 	}
 
-//line gbgates/gbgates.gw:1684
+//line gbgates.gw:1683
 	alpha, beta := b.Vertices[aPos(3*m-6):], b.Vertices[aPos(3*m-5):]
 	b.prefix, b.count = "U", 0
 	for k := range mPlusN {
@@ -1119,7 +1119,7 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 		b.makeGate(AND, &alpha[k], &beta[k])
 	}
 
-//line gbgates/gbgates.gw:1771
+//line gbgates.gw:1770
 	w := make([]*gbgraph.Vertex, mPlusN)       // table of pointers to $w_k$
 	c := make([]*gbgraph.Vertex, (f-1)*mPlusN) // table of pointers to potentially important $c_k^{\,i}$
 	flog := make([]int64, mPlusN+1)            // table of flog values
@@ -1133,7 +1133,7 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 		flog[l], down[l] = i, l-k+j
 	}
 
-//line gbgates/gbgates.gw:1785
+//line gbgates.gw:1784
 	uu := b.Vertices[b.nextVert-2*mPlusN:] // $u_0$, $u_1$, \dots
 	vv := b.Vertices[b.nextVert-mPlusN:]   // $v_0$, $v_1$, \dots
 	b.prefix, b.count = "W", 0
@@ -1143,13 +1143,13 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 	var anc []int64   // table of ancestors of the current $k$
 	for k := int64(2); k < mPlusN; k++ {
 
-//line gbgates/gbgates.gw:1815
+//line gbgates.gw:1814
 		anc = anc[:0]
 		for j := k; j >= 2; j = down[j] {
 			anc = append(anc, j) // the last of these will be 2
 		}
 
-//line gbgates/gbgates.gw:1823
+//line gbgates.gw:1822
 		specGate := func(a byte, j, t int64, u, v *gbgraph.Vertex) *gbgraph.Vertex {
 			prefix, count := b.prefix, b.count
 			b.prefix, b.count = fmt.Sprintf("%c%d:%d", a, k, j), -1
@@ -1158,12 +1158,12 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 			return g
 		}
 
-//line gbgates/gbgates.gw:1794
+//line gbgates.gw:1793
 		i, cc, dd := int64(1), &vv[k-1], &uu[k-1] // |cc| and |dd| point to $c_k^{\,i}$ and $d_k^{\,i}$
 		for l := len(anc) - 1; ; l-- {
 			j := anc[l] // now $i=\down[j]$
 
-//line gbgates/gbgates.gw:1832
+//line gbgates.gw:1831
 			f = flog[j-i] // get ready to compute the second argument, $c_{k-i}^{\,j-i}$
 			arg := &vv[k-i-1]
 			if f > 0 {
@@ -1171,16 +1171,16 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 			}
 			v := specGate('B', j, AND, dd, arg)
 
-//line gbgates/gbgates.gw:1798
+//line gbgates.gw:1797
 
-//line gbgates/gbgates.gw:1840
+//line gbgates.gw:1839
 			if l > 0 {
 				cc = specGate('C', j, OR, cc, v)
 			} else {
 				cc = b.makeGate(OR, cc, v) // if $l$ is zero, this gate is $c_k^k=w_k$
 			}
 
-//line gbgates/gbgates.gw:1799
+//line gbgates.gw:1798
 			if flog[j] < flog[j+1] { // $j$ is a Fibonacci number
 				c[k+(flog[j]-2)*mPlusN] = cc
 			}
@@ -1188,33 +1188,33 @@ func Prod(m, n int64) (*gbgraph.Graph, error) { // lengths of the binary numbers
 				break
 			}
 
-//line gbgates/gbgates.gw:1849
+//line gbgates.gw:1848
 			arg = &uu[k-i-1]
 			if f > 0 {
 				arg = &b.Vertices[b.Index(c[k-i+(f-2)*mPlusN])+1] // the gate after $c_{k-i}^{\,j-i}$
 			}
 			dd = specGate('D', j, AND, dd, arg)
 
-//line gbgates/gbgates.gw:1806
+//line gbgates.gw:1805
 			i = j
 		}
 		w[k] = cc
 	}
 
-//line gbgates/gbgates.gw:1860
+//line gbgates.gw:1859
 	b.prefix, b.count = "Z", 0
 	for k := range mPlusN {
 		b.newOutput(XOR, &uu[k], w[k])
 	}
 
-//line gbgates/gbgates.gw:1759
+//line gbgates.gw:1758
 	b.N = b.nextVert // reduce to the actual number of gates used
 
-//line gbgates/gbgates.gw:1534
+//line gbgates.gw:1533
 	return reduce(b.Graph), nil
 }
 
-//line gbgates/gbgates.gw:1910
+//line gbgates.gw:1909
 func PartialGates(g *gbgraph.Graph, // generalized gate graph
 	r int64, // the number of initial gates to leave untouched
 	prob int64, // scaled probability of not touching subsequent input gates
@@ -1228,7 +1228,7 @@ func PartialGates(g *gbgraph.Graph, // generalized gate graph
 		buf = new(strings.Builder)
 	}
 
-//line gbgates/gbgates.gw:1929
+//line gbgates.gw:1928
 scan:
 	for k := max(r, 0); k < g.N; k++ {
 		switch v := &g.Vertices[k]; v.Y.I {
@@ -1245,15 +1245,15 @@ scan:
 		}
 	}
 
-//line gbgates/gbgates.gw:1923
+//line gbgates.gw:1922
 	g = reduce(g)
 
-//line gbgates/gbgates.gw:1949
+//line gbgates.gw:1948
 	if len(g.ID) > 54 {
 		g.ID = g.ID[:51] + "..."
 	}
 	g.ID = fmt.Sprintf("partial_gates(%s,%d,%d,%d)", g.ID, r, prob, seed)
 
-//line gbgates/gbgates.gw:1925
+//line gbgates.gw:1924
 	return g, nil
 }

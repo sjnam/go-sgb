@@ -1,4 +1,4 @@
-//line gbio.gw:584
+//line gbio.gw:583
 package gbio
 
 import (
@@ -13,7 +13,7 @@ func TestIO(t *testing.T) {
 		t.Fatalf("Can't open test.dat: %v", err)
 	}
 
-//line gbio.gw:609
+//line gbio.gw:608
 	if v := f.Number(10); v != 123456789 {
 		t.Fatalf("decimal number not working (%d)", v)
 	}
@@ -26,7 +26,7 @@ func TestIO(t *testing.T) {
 		t.Fatalf("hexadecimal number not working (%#x)", v)
 	}
 
-//line gbio.gw:624
+//line gbio.gw:623
 	f.NextLine() // now we should be scanning a blank line
 	if f.Char() != '\n' {
 		t.Fatal("newline not inserted at end")
@@ -45,7 +45,7 @@ func TestIO(t *testing.T) {
 		t.Fatalf("string not read properly (%q)", s)
 	}
 
-//line gbio.gw:643
+//line gbio.gw:642
 	if f.Digit(10) != -1 {
 		t.Fatal("Digit error not detected")
 	}
@@ -60,13 +60,13 @@ func TestIO(t *testing.T) {
 		t.Fatal("postmature end-of-file indication")
 	}
 
-//line gbio.gw:598
+//line gbio.gw:597
 	if err := f.Close(); err != nil {
 		t.Fatalf("Bad checksum, or difficulty closing the file: %v", err)
 	}
 }
 
-//line gbio.gw:663
+//line gbio.gw:662
 func TestOpenChecksHeader(t *testing.T) {
 	good, err := os.ReadFile("../data/test.dat")
 	if err != nil {
@@ -84,7 +84,7 @@ func TestOpenChecksHeader(t *testing.T) {
 	}
 	for _, c := range cases {
 
-//line gbio.gw:688
+//line gbio.gw:687
 		lines := splitLines(good)
 		lines[c.line] = "x"
 		dir := t.TempDir()
@@ -98,10 +98,10 @@ func TestOpenChecksHeader(t *testing.T) {
 			t.Errorf("The %s was spoiled, but the error is %v", c.name, err)
 		}
 
-//line gbio.gw:680
+//line gbio.gw:679
 	}
 
-//line gbio.gw:705
+//line gbio.gw:704
 	if _, err := Open(filepath.Join(t.TempDir(), "missing.dat")); err == nil {
 		t.Error("No error was reported when opening a missing file")
 	}
@@ -123,10 +123,10 @@ func TestOpenChecksHeader(t *testing.T) {
 		t.Error("The checksum is wrong, but Close didn't notice")
 	}
 
-//line gbio.gw:682
+//line gbio.gw:681
 }
 
-//line gbio.gw:731
+//line gbio.gw:730
 func splitLines(b []byte) []string {
 	var out []string
 	start := 0

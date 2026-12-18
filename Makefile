@@ -52,14 +52,14 @@ test:
 # In nonstopmode, luatex does not wait after an error; it puts everything into the .log.
 doc:
 	for p in $(PKGS) $(DEMOS); do \
-	  (cd $$p && $(GWEAVE) $$(basename $$p).gw && \
+	  (cd $$p && $(GWEAVE) -gotypes $$(basename $$p).gw && \
 	   luatex --interaction=nonstopmode $$(basename $$p).tex); \
 	done
 	for r in $(ROOTS); do \
-	  $(GWEAVE) $$r.gw && luatex --interaction=nonstopmode $$r.tex; \
+	  $(GWEAVE) -gotypes $$r.gw && luatex --interaction=nonstopmode $$r.tex; \
 	done
 	mkdir -p demos/queen_wrap
-	cd demos/queen && $(GWEAVE) -o ../queen_wrap queen.gw queen_wrap.ch
+	cd demos/queen && $(GWEAVE) -gotypes -o ../queen_wrap queen.gw queen_wrap.ch
 	cd demos/queen_wrap && luatex --interaction=nonstopmode queen.tex
 
 # The original SGB book was typeset with CTWILL, and gtwill is its counterpart for
@@ -93,19 +93,19 @@ BUX = python3 $(CURDIR)/twill/bux.py
 
 twill:
 	@for p in $(PKGS) $(TWILL_DEMOS); do \
-	  (cd $$p && $(GTWILL) $$(basename $$p).gw >/dev/null 2>&1); \
+	  (cd $$p && $(GTWILL) -gotypes $$(basename $$p).gw >/dev/null 2>&1); \
 	done; \
-	for j in $(ROOTS); do $(GTWILL) $$j.gw >/dev/null 2>&1; done
+	for j in $(ROOTS); do $(GTWILL) -gotypes $$j.gw >/dev/null 2>&1; done
 	for p in $(PKGS) $(TWILL_DEMOS); do \
 	  (cd $$p && j=$$(basename $$p) && $(BUX) $$j $$j.gw && \
-	   $(GTWILL) $$j.gw && { $(TWILL_TEX); }); \
+	   $(GTWILL) -gotypes $$j.gw && { $(TWILL_TEX); }); \
 	done
 	for j in $(ROOTS); do \
-	  $(BUX) $$j $$j.gw && $(GTWILL) $$j.gw && { $(TWILL_TEX); }; \
+	  $(BUX) $$j $$j.gw && $(GTWILL) -gotypes $$j.gw && { $(TWILL_TEX); }; \
 	done
 	mkdir -p demos/queen_wrap
 	cd demos/queen && $(BUX) queen queen.gw queen_wrap.ch && \
-	  $(GTWILL) -o ../queen_wrap queen.gw queen_wrap.ch
+	  $(GTWILL) -gotypes -o ../queen_wrap queen.gw queen_wrap.ch
 	cd demos/queen_wrap && j=queen && { $(TWILL_TEX); }
 
 clean:

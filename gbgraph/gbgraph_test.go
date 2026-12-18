@@ -1,4 +1,4 @@
-//line gbgraph.gw:724
+//line gbgraph.gw:723
 package gbgraph
 
 import (
@@ -19,7 +19,7 @@ func TestGraph(t *testing.T) {
 	}
 }
 
-//line gbgraph.gw:750
+//line gbgraph.gw:749
 func TestPartner(t *testing.T) {
 	g := NewGraph(2)
 	u, v := &g.Vertices[0], &g.Vertices[1]
@@ -42,7 +42,7 @@ func TestPartner(t *testing.T) {
 	}
 }
 
-//line gbgraph.gw:777
+//line gbgraph.gw:776
 func TestMixedArcAndEdge(t *testing.T) {
 	g := NewGraph(4)
 	v := func(i int) *Vertex { return &g.Vertices[i] }
@@ -59,7 +59,7 @@ func TestMixedArcAndEdge(t *testing.T) {
 			}
 			edges++
 
-//line gbgraph.gw:801
+//line gbgraph.gw:800
 			if a.Partner.Partner != a {
 				t.Fatalf("The partner of an arc's partner is somebody else!")
 			}
@@ -70,7 +70,7 @@ func TestMixedArcAndEdge(t *testing.T) {
 				t.Errorf("The partner doesn't point back to where we came from")
 			}
 
-//line gbgraph.gw:793
+//line gbgraph.gw:792
 		}
 	}
 	if edges != 6 { // three edges make six arcs
@@ -78,7 +78,7 @@ func TestMixedArcAndEdge(t *testing.T) {
 	}
 }
 
-//line gbgraph.gw:816
+//line gbgraph.gw:815
 func TestCompoundID(t *testing.T) {
 	g, a, b := NewGraph(1), NewGraph(1), NewGraph(1)
 	g.MakeDoubleCompoundID("f(", a, ",", b, ")")
@@ -96,7 +96,7 @@ func TestCompoundID(t *testing.T) {
 	}
 }
 
-//line gbgraph.gw:837
+//line gbgraph.gw:836
 func TestHashAndIndex(t *testing.T) {
 	g := NewGraph(5)
 	names := []string{"aargh", "abaca", "abaci", "aback", "abaft"}
@@ -121,7 +121,7 @@ func TestHashAndIndex(t *testing.T) {
 	}
 }
 
-//line gbgraph.gw:866
+//line gbgraph.gw:865
 func TestIterators(t *testing.T) {
 	g := NewGraph(3)
 	u := &g.Vertices[0]
@@ -135,7 +135,7 @@ func TestIterators(t *testing.T) {
 		t.Fatalf("AllVertices produced %v", got)
 	}
 
-//line gbgraph.gw:882
+//line gbgraph.gw:881
 	n := 0
 	for range u.AllArcs() {
 		n++
@@ -152,5 +152,5 @@ func TestIterators(t *testing.T) {
 		t.Fatal("AllArcs didn't respect the break")
 	}
 
-//line gbgraph.gw:879
+//line gbgraph.gw:878
 }

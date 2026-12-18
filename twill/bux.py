@@ -104,7 +104,6 @@ def typeset(exprs):
                                         open(os.path.join(d, f), encoding='utf-8').read()))
     tmp = tempfile.mkdtemp()
     with open(os.path.join(tmp, 'x.gw'), 'w', encoding='utf-8') as f:
-        f.write('@i %s/gbtypes.gw\n' % ROOT)
         f.writelines('@s %s int\n' % t for t in sorted(types))
         f.write('@* x.\n')
         f.writelines('|%s|\\par\n' % e for e in exprs)

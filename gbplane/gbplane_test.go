@@ -1,4 +1,4 @@
-//line gbplane.gw:862
+//line gbplane.gw:861
 package gbplane
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/sjnam/go-sgb/gbmiles"
 )
 
-//line gbplane.gw:876
+//line gbplane.gw:875
 func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
 		panic(err)
@@ -17,7 +17,7 @@ func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	return g
 }
 
-//line gbplane.gw:954
+//line gbplane.gw:953
 func area(g *gbgraph.Graph, i, j, k int) int64 {
 	u, v, w := &g.Vertices[i], &g.Vertices[j], &g.Vertices[k]
 	return (v.X.I-u.X.I)*(w.Y.I-u.Y.I) - (v.Y.I-u.Y.I)*(w.X.I-u.X.I)
@@ -31,7 +31,7 @@ func inside(g *gbgraph.Graph, i, j, k, l int) bool { // is $l$ inside the circle
 	return power(i)*area(g, l, j, k)+power(j)*area(g, l, k, i)+power(k)*area(g, l, i, j) > 0
 }
 
-//line gbplane.gw:884
+//line gbplane.gw:883
 func TestIntSqrt(t *testing.T) {
 	if intSqrt(0) != 0 || intSqrt(1) != 1024 || intSqrt(2) != 1448 {
 		t.Errorf("the first values are %d, %d, %d", intSqrt(0), intSqrt(1), intSqrt(2))
@@ -43,7 +43,7 @@ func TestIntSqrt(t *testing.T) {
 	}
 }
 
-//line gbplane.gw:901
+//line gbplane.gw:900
 func TestBruteForce(t *testing.T) {
 	const n = 12
 	for seed := range int64(100) {
@@ -53,7 +53,7 @@ func TestBruteForce(t *testing.T) {
 			for j := range n {
 				if i != j {
 
-//line gbplane.gw:936
+//line gbplane.gw:935
 					left := 0 // the number of points to the left of $ij$
 					for k := range n {
 						if k != i && k != j && area(g, i, j, k) > 0 {
@@ -71,7 +71,7 @@ func TestBruteForce(t *testing.T) {
 						edge[i][n], edge[n][i], edge[i][j] = true, true, true
 					}
 
-//line gbplane.gw:910
+//line gbplane.gw:909
 				}
 			}
 		}
@@ -95,7 +95,7 @@ func adjacent(u, v *gbgraph.Vertex) bool {
 	return false
 }
 
-//line gbplane.gw:972
+//line gbplane.gw:971
 func TestDegeneracy(t *testing.T) {
 	for n := int64(2); n <= 60; n++ {
 		for size := int64(1); size <= 8; size++ {
@@ -117,7 +117,7 @@ func TestDegeneracy(t *testing.T) {
 	}
 }
 
-//line gbplane.gw:994
+//line gbplane.gw:993
 func TestRejection(t *testing.T) {
 	full, half := must(Plane(1000, 0, 0, true, 0, 5)), must(Plane(1000, 0, 0, true, 32768, 5))
 	if half.M < full.M*4/10 || half.M > full.M*6/10 {
@@ -136,7 +136,7 @@ func TestRejection(t *testing.T) {
 	}
 }
 
-//line gbplane.gw:1016
+//line gbplane.gw:1015
 func TestMileage(t *testing.T) {
 	for _, n := range []int64{1, 2, 3, 50, 128, 0, 200} {
 		g := must(PlaneMiles(n, 1, -2, 3, true, 0, n, "../data"))
@@ -162,7 +162,7 @@ func TestMileage(t *testing.T) {
 	}
 }
 
-//line gbplane.gw:1046
+//line gbplane.gw:1045
 func TestSaintLouis(t *testing.T) {
 	g := must(PlaneMiles(50, 500, -100, 1, true, 40000, 271818, "../data"))
 	v := &g.Vertices[14]

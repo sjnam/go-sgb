@@ -1,7 +1,6 @@
 % This is a GWEB (Go) version of book_components.w, (c) 1993 Stanford University.
 % It is not part of the Stanford GraphBase.
 @i ../../boilerplate.gw
-@i ../../gbtypes.gw
 
 \def\title{BOOK\_\kern.05emCOMPONENTS}
 \def\<#1>{$\langle${\rm#1}$\rangle$}

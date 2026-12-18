@@ -1,4 +1,4 @@
-//line gbraman.gw:791
+//line gbraman.gw:790
 package gbraman
 
 import (
@@ -7,7 +7,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbraman.gw:803
+//line gbraman.gw:802
 func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	if err != nil {
 		panic(err)
@@ -15,7 +15,7 @@ func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	return g
 }
 
-//line gbraman.gw:889
+//line gbraman.gw:888
 func once(v *gbgraph.Vertex) func(func(*gbgraph.Arc) bool) {
 	return func(yield func(*gbgraph.Arc) bool) {
 		for a := range v.AllArcs() {
@@ -29,7 +29,7 @@ func once(v *gbgraph.Vertex) func(func(*gbgraph.Arc) bool) {
 	}
 }
 
-//line gbraman.gw:815
+//line gbraman.gw:814
 func TestEigenvalues(t *testing.T) {
 	cases := 0
 	for _, p := range []int64{2, 3, 5, 7, 11, 13, 17} {
@@ -41,7 +41,7 @@ func TestEigenvalues(t *testing.T) {
 				}
 				cases++
 
-//line gbraman.gw:838
+//line gbraman.gw:837
 				parity := map[*gbgraph.Vertex]int{&g.Vertices[0]: 0}
 				bipartite := true
 				for list := []*gbgraph.Vertex{&g.Vertices[0]}; len(list) > 0; list = list[1:] {
@@ -58,9 +58,9 @@ func TestEigenvalues(t *testing.T) {
 					t.Errorf("%s: %d vertices reached, bipartite=%v", g.ID, len(parity), bipartite)
 				}
 
-//line gbraman.gw:826
+//line gbraman.gw:825
 
-//line gbraman.gw:858
+//line gbraman.gw:857
 				k := float64(p + 1)
 				m := make([][]float64, g.N)
 				for i := range m {
@@ -91,7 +91,7 @@ func TestEigenvalues(t *testing.T) {
 					}
 				}
 
-//line gbraman.gw:827
+//line gbraman.gw:826
 			}
 		}
 	}
@@ -100,7 +100,7 @@ func TestEigenvalues(t *testing.T) {
 	}
 }
 
-//line gbraman.gw:906
+//line gbraman.gw:905
 func TestArcNumbers(t *testing.T) {
 	for _, s := range [][3]int64{{2, 3, 1}, {2, 17, 2}, {3, 5, 4}, {11, 5, 2}, {19, 5, 3}, {71, 3, 4}} {
 		p, q, typ := s[0], s[1], s[2]
@@ -117,7 +117,7 @@ func TestArcNumbers(t *testing.T) {
 			}
 			delete(neighbors, i)
 
-//line gbraman.gw:927
+//line gbraman.gw:926
 			last := int64(-1)
 			for a := range gg.Vertices[i].AllArcs() {
 				if !neighbors[gg.Index(a.Tip)] || a.A.I <= last {
@@ -130,12 +130,12 @@ func TestArcNumbers(t *testing.T) {
 				t.Errorf("%s: %s has %d arcs and lacks %d", g.ID, v.Name, next, len(neighbors))
 			}
 
-//line gbraman.gw:922
+//line gbraman.gw:921
 		}
 	}
 }
 
-//line gbraman.gw:943
+//line gbraman.gw:942
 func TestExamples(t *testing.T) {
 	for _, s := range []struct {
 		p, q, typ, reduce, n, m int64
@@ -153,7 +153,7 @@ func TestExamples(t *testing.T) {
 	}
 }
 
-//line gbraman.gw:963
+//line gbraman.gw:962
 func TestBadSpecs(t *testing.T) {
 	for _, s := range []struct {
 		p, q, typ int64

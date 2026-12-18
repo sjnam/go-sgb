@@ -1,4 +1,4 @@
-//line gbwords.gw:22
+//line gbwords.gw:21
 package gbwords
 
 import (
@@ -12,47 +12,47 @@ import (
 	"github.com/sjnam/go-sgb/gbsort"
 )
 
-//line gbwords.gw:39
+//line gbwords.gw:38
 type (
 	Graph  = gbgraph.Graph
 	Vertex = gbgraph.Vertex
 
-//line gbwords.gw:42
+//line gbwords.gw:41
 )
 
-//line gbwords.gw:125
+//line gbwords.gw:124
 var maxC = [7]int64{15194, 3560, 4467, 460, 6976, 756, 362} // maximum counts $C_j$
 
 var defaultWtVector = []int64{100, 10, 4, 2, 2, 1, 1, 1, 1} // use this if |wtVector==nil|
 
-//line gbwords.gw:287
+//line gbwords.gw:286
 const weightBias = 1 << 30
 
-//line gbwords.gw:406
+//line gbwords.gw:405
 const hashPrime = 6997 // a prime number larger than the total number of words
 
 type wordHash [5][]*Vertex
 
-//line gbwords.gw:173
+//line gbwords.gw:172
 func Words(n int64, wtVector []int64, wtThreshold, seed int64, dir string) (*Graph, error) {
 	rng := gbflip.New(seed)
 	usedDefault := wtVector == nil // we'll need to know this when we set the |ID|
 
-//line gbwords.gw:200
+//line gbwords.gw:199
 	if wtVector == nil {
 		wtVector = defaultWtVector
 	} else {
 
-//line gbwords.gw:213
+//line gbwords.gw:212
 		if len(wtVector) < 9 {
 			padded := make([]int64, 9)
 			copy(padded, wtVector)
 			wtVector = padded
 		}
 
-//line gbwords.gw:204
+//line gbwords.gw:203
 
-//line gbwords.gw:237
+//line gbwords.gw:236
 		flacc := math.Abs(float64(wtVector[0]))
 		if b := math.Abs(float64(wtVector[1])); flacc < b {
 			flacc = b
@@ -64,9 +64,9 @@ func Words(n int64, wtVector []int64, wtThreshold, seed int64, dir string) (*Gra
 			return nil, gbgraph.VeryBadSpecs // whoa; the weight vector is way too big
 		}
 
-//line gbwords.gw:205
+//line gbwords.gw:204
 
-//line gbwords.gw:254
+//line gbwords.gw:253
 		acc := iabs(wtVector[0])
 		if b := iabs(wtVector[1]); acc < b {
 			acc = b
@@ -78,19 +78,19 @@ func Words(n int64, wtVector []int64, wtThreshold, seed int64, dir string) (*Gra
 			return nil, gbgraph.BadSpecs // the weight vector is a bit too big
 		}
 
-//line gbwords.gw:206
+//line gbwords.gw:205
 	}
 
-//line gbwords.gw:177
+//line gbwords.gw:176
 
-//line gbwords.gw:297
+//line gbwords.gw:296
 	f, err := gbio.Open(filepath.Join(dir, "words.dat"))
 	if err != nil {
 		return nil, gbgraph.EarlyDataFault
 		// couldn't open |"words.dat"| using GraphBase conventions
 		//
+//line gbwords.gw:299
 //line gbwords.gw:300
-//line gbwords.gw:301
 	}
 	stack, nn, err := readWords(f, wtVector, wtThreshold)
 	if cerr := f.Close(); err == nil && cerr != nil {
@@ -100,12 +100,12 @@ func Words(n int64, wtVector []int64, wtThreshold, seed int64, dir string) (*Gra
 		return nil, err
 	}
 
-//line gbwords.gw:178
+//line gbwords.gw:177
 
-//line gbwords.gw:384
+//line gbwords.gw:383
 	sorted := gbsort.LinkSort(stack, rng)
 
-//line gbwords.gw:426
+//line gbwords.gw:425
 	if n == 0 || nn < n {
 		n = nn
 	}
@@ -119,14 +119,14 @@ func Words(n int64, wtVector []int64, wtThreshold, seed int64, dir string) (*Gra
 	}
 	g.UtilTypes = "IZZZZZIZZZZZZZ"
 
-//line gbwords.gw:386
+//line gbwords.gw:385
 	ht := makeWordHash()
 	var added int64 // the number of vertices created so far
 Outer:
 	for j := 127; j >= 0; j-- {
 		for p := sorted[j]; p != nil; p = p.Link {
 
-//line gbwords.gw:446
+//line gbwords.gw:445
 			v := &g.Vertices[added]
 			v.Name = p.Data
 			v.U.I = p.Key - weightBias
@@ -136,7 +136,7 @@ Outer:
 				v.Arcs.Partner.A.I = int64(k)
 			})
 
-//line gbwords.gw:392
+//line gbwords.gw:391
 			added++
 			if added == n {
 				break Outer
@@ -144,11 +144,11 @@ Outer:
 		}
 	}
 
-//line gbwords.gw:179
+//line gbwords.gw:178
 	return g, nil
 }
 
-//line gbwords.gw:266
+//line gbwords.gw:265
 func iabs(x int64) int64 {
 	if x >= 0 {
 		return x
@@ -156,20 +156,20 @@ func iabs(x int64) int64 {
 	return -x
 }
 
-//line gbwords.gw:315
+//line gbwords.gw:314
 func readWords(f *gbio.File, wtVector []int64, wtThreshold int64) (
 	stack *gbsort.Node[string], nn int64, err error,
 ) {
 	for {
 
-//line gbwords.gw:328
+//line gbwords.gw:327
 		var word [5]byte // the current five-letter word
 		for j := range word {
 			word[j] = f.Char()
 		}
 		var wt int64 // the weight of the current word
 
-//line gbwords.gw:348
+//line gbwords.gw:347
 		switch f.Char() {
 		case '*':
 			wt = wtVector[0] // `common' word
@@ -194,14 +194,14 @@ func readWords(f *gbio.File, wtVector []int64, wtThreshold int64) (
 			}
 		}
 
-//line gbwords.gw:334
+//line gbwords.gw:333
 		if wt >= wtThreshold { // it qualifies
 			stack = &gbsort.Node[string]{Key: wt + weightBias, Data: string(word[:]), Link: stack}
 			nn++
 		}
 		f.NextLine()
 
-//line gbwords.gw:320
+//line gbwords.gw:319
 		if f.EOF() {
 			break
 		}
@@ -209,7 +209,7 @@ func readWords(f *gbio.File, wtVector []int64, wtThreshold int64) (
 	return stack, nn, nil
 }
 
-//line gbwords.gw:411
+//line gbwords.gw:410
 func makeWordHash() wordHash {
 	var ht wordHash
 	for i := range ht {
@@ -218,7 +218,7 @@ func makeWordHash() wordHash {
 	return ht
 }
 
-//line gbwords.gw:461
+//line gbwords.gw:460
 func rawHash(q string) int64 {
 	var h int64
 	for i := 0; i < 5; i++ {
@@ -231,7 +231,7 @@ func blanked(rh int64, q string, k int) int64 {
 	return rh - (int64(q[k]) << ((4 - k) * 5))
 }
 
-//line gbwords.gw:477
+//line gbwords.gw:476
 func down(idx int) int {
 	if idx == 0 {
 		return hashPrime - 1
@@ -239,7 +239,7 @@ func down(idx int) int {
 	return idx - 1
 }
 
-//line gbwords.gw:488
+//line gbwords.gw:487
 func matchExcept(q, r string, k int) bool {
 	for i := 0; i < 5; i++ {
 		if i != k && q[i] != r[i] {
@@ -249,7 +249,7 @@ func matchExcept(q, r string, k int) bool {
 	return true
 }
 
-//line gbwords.gw:503
+//line gbwords.gw:502
 func (ht wordHash) insert(v *Vertex, near func(k int, r *Vertex)) {
 	q := v.Name
 	rh := rawHash(q)
@@ -267,7 +267,7 @@ func (ht wordHash) insert(v *Vertex, near func(k int, r *Vertex)) {
 	}
 }
 
-//line gbwords.gw:539
+//line gbwords.gw:538
 func FindWord(g *Graph, q string, f func(*Vertex)) *Vertex {
 	if len(q) != 5 {
 		return nil
@@ -277,7 +277,7 @@ func FindWord(g *Graph, q string, f func(*Vertex)) *Vertex {
 		ht.insert(v, nil)
 	}
 
-//line gbwords.gw:553
+//line gbwords.gw:552
 	rh := rawHash(q)
 	for idx := int(blanked(rh, q, 0) % hashPrime); ht[0][idx] != nil; idx = down(idx) {
 		if r := ht[0][idx]; q[0] == r.Name[0] && matchExcept(q, r.Name, 0) {
@@ -285,9 +285,9 @@ func FindWord(g *Graph, q string, f func(*Vertex)) *Vertex {
 		}
 	}
 
-//line gbwords.gw:548
+//line gbwords.gw:547
 
-//line gbwords.gw:561
+//line gbwords.gw:560
 	if f != nil {
 		for k := 0; k < 5; k++ {
 			for idx := int(blanked(rh, q, k) % hashPrime); ht[k][idx] != nil; idx = down(idx) {
@@ -298,6 +298,6 @@ func FindWord(g *Graph, q string, f func(*Vertex)) *Vertex {
 		}
 	}
 
-//line gbwords.gw:549
+//line gbwords.gw:548
 	return nil
 }

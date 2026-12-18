@@ -1,7 +1,6 @@
 % This is a GWEB (Go) version of econ_order.w, (c) 1993 Stanford University.
 % It is not part of the Stanford GraphBase.
 @i ../../boilerplate.gw
-@i ../../gbtypes.gw
 
 \def\title{ECON\_\,ORDER}
 \def\<#1>{$\langle${\rm#1}$\rangle$}

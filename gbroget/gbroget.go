@@ -1,4 +1,4 @@
-//line gbroget.gw:69
+//line gbroget.gw:68
 package gbroget
 
 import (
@@ -11,10 +11,10 @@ import (
 	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
 )
 
-//line gbroget.gw:58
+//line gbroget.gw:57
 const maxN = 1022 // the number of categories in Roget's book
 
-//line gbroget.gw:83
+//line gbroget.gw:82
 func Roget(n int64, // number of vertices desired
 	minDistance int64, // smallest inter-category distance allowed in an arc
 	prob int64, // 65536 times the probability of rejecting an arc
@@ -25,14 +25,14 @@ func Roget(n int64, // number of vertices desired
 		n = maxN
 	}
 
-//line gbroget.gw:101
+//line gbroget.gw:100
 	newGraph := gbgraph.NewGraph(n) // the graph constructed by |Roget|
 	newGraph.ID = fmt.Sprintf("roget(%d,%d,%d,%d)", n, minDistance, prob, seed)
 	newGraph.UtilTypes = "IZZZZZZZZZZZZZ"
 
-//line gbroget.gw:93
+//line gbroget.gw:92
 
-//line gbroget.gw:118
+//line gbroget.gw:117
 	var mapping [maxN + 1]*gbgraph.Vertex // the vertex corresponding to a given category
 	var cats [maxN]int64                  // table of category numbers that have not yet been used
 	for k := range cats {
@@ -45,22 +45,22 @@ func Roget(n int64, // number of vertices desired
 		cats[j] = cats[k]
 	}
 
-//line gbroget.gw:94
+//line gbroget.gw:93
 
-//line gbroget.gw:143
+//line gbroget.gw:142
 	f, err := gbio.Open(filepath.Join(dir, "roget.dat"))
 	if err != nil {
 		return nil, gbgraph.EarlyDataFault
 		// couldn't open |"roget.dat"| using GraphBase conventions
 		//
+//line gbroget.gw:145
 //line gbroget.gw:146
-//line gbroget.gw:147
 	}
 	defer f.RawClose() // this has no effect if we succeed
 	k := int64(1)
 	for ; !f.EOF(); k++ {
 
-//line gbroget.gw:168
+//line gbroget.gw:167
 		if v := mapping[k]; v != nil { // yes, this category has been selected
 			if f.Number(10) != k {
 				return nil, gbgraph.SyntaxError // out of synch
@@ -71,7 +71,7 @@ func Roget(n int64, // number of vertices desired
 			}
 			v.U.I = k
 
-//line gbroget.gw:185
+//line gbroget.gw:184
 		arcs:
 			for j := f.Number(10); j != 0; j = f.Number(10) {
 				if j > maxN {
@@ -98,19 +98,19 @@ func Roget(n int64, // number of vertices desired
 			}
 			f.NextLine()
 
-//line gbroget.gw:178
+//line gbroget.gw:177
 		} else {
 
-//line gbroget.gw:220
+//line gbroget.gw:219
 			if strings.HasSuffix(f.String('\n'), "\\") {
 				f.NextLine() // the first line ended with backslash
 			}
 			f.NextLine()
 
-//line gbroget.gw:180
+//line gbroget.gw:179
 		}
 
-//line gbroget.gw:152
+//line gbroget.gw:151
 	}
 	if f.Close() != nil {
 		return nil, gbgraph.LateDataFault // something's wrong with |"roget.dat"|
@@ -119,6 +119,6 @@ func Roget(n int64, // number of vertices desired
 		return nil, gbgraph.Impossible // we don't have the right value of |maxN|
 	}
 
-//line gbroget.gw:95
+//line gbroget.gw:94
 	return newGraph, nil
 }

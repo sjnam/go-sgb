@@ -1,4 +1,4 @@
-//line gbdijk.gw:63
+//line gbdijk.gw:62
 package gbdijk
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph" // the standard GraphBase data structures
 )
 
-//line gbdijk.gw:153
+//line gbdijk.gw:152
 type PriorityQueue interface {
 	Init(d int64)                       // create an empty priority queue for |Dijkstra|
 	Enqueue(v *gbgraph.Vertex, d int64) // insert a new element in the priority queue
@@ -16,18 +16,18 @@ type PriorityQueue interface {
 	DelMin() *gbgraph.Vertex            // remove an element with smallest key
 }
 
-//line gbdijk.gw:346
+//line gbdijk.gw:345
 type dlist struct {
 	head gbgraph.Vertex // list-head element that is always present
 }
 
-//line gbdijk.gw:411
+//line gbdijk.gw:410
 type list128 struct {
 	head      [128]gbgraph.Vertex // list-head elements that are always present
 	masterKey int64               // smallest key that may be present in the priority queue
 }
 
-//line gbdijk.gw:165
+//line gbdijk.gw:164
 func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 	gg *gbgraph.Graph, // the graph they belong to
 	hh func(*gbgraph.Vertex) int64, // heuristic function
@@ -40,7 +40,7 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 		pq = NewDList()
 	}
 
-//line gbdijk.gw:198
+//line gbdijk.gw:197
 	for v := range gg.AllVertices() {
 		v.Y.V = nil
 	}
@@ -49,22 +49,22 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 	uu.X.I = hh(uu)
 	pq.Init(0) // make the priority queue empty
 
-//line gbdijk.gw:177
+//line gbdijk.gw:176
 	t := uu // current vertex of interest
 	if trace != nil {
 
-//line gbdijk.gw:236
+//line gbdijk.gw:235
 		fmt.Fprintf(trace, "Distances from %s", uu.Name)
 		if hasHH {
 			fmt.Fprintf(trace, " [%d]", uu.X.I)
 		}
 		fmt.Fprint(trace, ":\n")
 
-//line gbdijk.gw:180
+//line gbdijk.gw:179
 	}
 	for t != vv {
 
-//line gbdijk.gw:210
+//line gbdijk.gw:209
 		d := t.Z.I - t.X.I
 		for a := range t.AllArcs() { // |a| is an arc leading from |t|
 			v := a.Tip        // a vertex adjacent to |t|
@@ -81,34 +81,34 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 			}
 		}
 
-//line gbdijk.gw:183
+//line gbdijk.gw:182
 		t = pq.DelMin()
 		if t == nil {
 			return -1 // if the queue becomes empty, there's no way to get to |vv|
 		}
 		if trace != nil {
 
-//line gbdijk.gw:243
+//line gbdijk.gw:242
 			fmt.Fprintf(trace, " %d to %s", t.Z.I-t.X.I+uu.X.I, t.Name)
 			if hasHH {
 				fmt.Fprintf(trace, " [%d]", t.X.I)
 			}
 			fmt.Fprintf(trace, " via %s\n", t.Y.V.Name)
 
-//line gbdijk.gw:189
+//line gbdijk.gw:188
 		}
 	}
 	return vv.Z.I - vv.X.I + uu.X.I // true distance from |uu| to |vv|
 }
 
-//line gbdijk.gw:261
+//line gbdijk.gw:260
 func PrintResult(vv *gbgraph.Vertex, out io.Writer) { // |vv| is the ending vertex
 	if vv.Y.V == nil {
 		fmt.Fprintf(out, "Sorry, %s is unreachable.\n", vv.Name)
 		return
 	}
 
-//line gbdijk.gw:272
+//line gbdijk.gw:271
 	var t *gbgraph.Vertex
 	p := vv
 	for { // pop an item from |p| to |t|
@@ -121,16 +121,16 @@ func PrintResult(vv *gbgraph.Vertex, out io.Writer) { // |vv| is the ending vert
 		}
 	}
 
-//line gbdijk.gw:267
+//line gbdijk.gw:266
 
-//line gbdijk.gw:285
+//line gbdijk.gw:284
 	for s := t; s != nil; s = s.Y.V {
 		fmt.Fprintf(out, "%10d %s\n", s.Z.I-s.X.I+p.X.I, s.Name)
 	}
 
-//line gbdijk.gw:268
+//line gbdijk.gw:267
 
-//line gbdijk.gw:290
+//line gbdijk.gw:289
 	t = p
 	for { // pop an item from |t| to |p|
 		q := t.Y.V
@@ -142,22 +142,22 @@ func PrintResult(vv *gbgraph.Vertex, out io.Writer) { // |vv| is the ending vert
 		}
 	}
 
-//line gbdijk.gw:269
+//line gbdijk.gw:268
 }
 
-//line gbdijk.gw:309
+//line gbdijk.gw:308
 func llink(v *gbgraph.Vertex) *gbgraph.Vertex { return v.V.V }
 
-//line gbdijk.gw:310
+//line gbdijk.gw:309
 func rlink(v *gbgraph.Vertex) *gbgraph.Vertex { return v.W.V }
 
-//line gbdijk.gw:311
+//line gbdijk.gw:310
 func setLlink(v, x *gbgraph.Vertex) { v.V.V = x }
 
-//line gbdijk.gw:312
+//line gbdijk.gw:311
 func setRlink(v, x *gbgraph.Vertex) { v.W.V = x }
 
-//line gbdijk.gw:321
+//line gbdijk.gw:320
 func insertRight(t, v *gbgraph.Vertex) { // put |v| between |t| and its |rlink|
 	r := rlink(t)
 	setLlink(v, t)
@@ -179,7 +179,7 @@ func unlink(v *gbgraph.Vertex) { // remove |v|
 	setLlink(rlink(v), llink(v))
 }
 
-//line gbdijk.gw:351
+//line gbdijk.gw:350
 func NewDList() PriorityQueue { return new(dlist) } // create an empty dlist
 
 func (q *dlist) Init(d int64) {
@@ -189,7 +189,7 @@ func (q *dlist) Init(d int64) {
 	h.Z.I = d - 1 // a value guaranteed to be smaller than any actual key
 }
 
-//line gbdijk.gw:370
+//line gbdijk.gw:369
 func (q *dlist) Enqueue(v *gbgraph.Vertex, d int64) {
 	t := llink(&q.head)
 	v.Z.I = d
@@ -199,7 +199,7 @@ func (q *dlist) Enqueue(v *gbgraph.Vertex, d int64) {
 	insertRight(t, v)
 }
 
-//line gbdijk.gw:380
+//line gbdijk.gw:379
 func (q *dlist) Requeue(v *gbgraph.Vertex, d int64) {
 	t := llink(v)
 	unlink(v)
@@ -210,7 +210,7 @@ func (q *dlist) Requeue(v *gbgraph.Vertex, d int64) {
 	insertRight(t, v)
 }
 
-//line gbdijk.gw:391
+//line gbdijk.gw:390
 func (q *dlist) DelMin() *gbgraph.Vertex {
 	h := &q.head
 	t := rlink(h)
@@ -221,7 +221,7 @@ func (q *dlist) DelMin() *gbgraph.Vertex {
 	return t
 }
 
-//line gbdijk.gw:417
+//line gbdijk.gw:416
 func NewList128() PriorityQueue { return new(list128) }
 
 func (q *list128) Init(d int64) {
@@ -233,7 +233,7 @@ func (q *list128) Init(d int64) {
 	}
 }
 
-//line gbdijk.gw:432
+//line gbdijk.gw:431
 func (q *list128) DelMin() *gbgraph.Vertex {
 	for d := q.masterKey; d < q.masterKey+128; d++ {
 		u := &q.head[d&0x7f] // that's |d%128|
@@ -247,13 +247,13 @@ func (q *list128) DelMin() *gbgraph.Vertex {
 	return nil // all 128 lists are empty
 }
 
-//line gbdijk.gw:446
+//line gbdijk.gw:445
 func (q *list128) Enqueue(v *gbgraph.Vertex, d int64) {
 	v.Z.I = d
 	insertLeft(&q.head[d&0x7f], v)
 }
 
-//line gbdijk.gw:464
+//line gbdijk.gw:463
 func (q *list128) Requeue(v *gbgraph.Vertex, d int64) {
 	unlink(v)
 	v.Z.I = d // the new |dist| is smaller than it was before

@@ -1,4 +1,4 @@
-//line gbbooks.gw:575
+//line gbbooks.gw:574
 package gbbooks
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/sjnam/go-sgb/gbgraph"
 )
 
-//line gbbooks.gw:588
+//line gbbooks.gw:587
 const dir = "../data"
 
 func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
@@ -18,7 +18,7 @@ func must(g *gbgraph.Graph, err error) *gbgraph.Graph {
 	return g
 }
 
-//line gbbooks.gw:602
+//line gbbooks.gw:601
 func TestBooks(t *testing.T) {
 	for _, c := range []struct {
 		title                string
@@ -36,7 +36,7 @@ func TestBooks(t *testing.T) {
 			t.Errorf("the graph is %s, not %s", g.ID, s)
 		}
 
-//line gbbooks.gw:624
+//line gbbooks.gw:623
 		weight := c.chapters
 		for v := range g.AllVertices() {
 			if v.Y.I < 1 || v.Y.I > weight || v.X.I != 0 || v.U.I <= 0 || v.U.I >= maxCode {
@@ -45,9 +45,9 @@ func TestBooks(t *testing.T) {
 			weight = v.Y.I
 		}
 
-//line gbbooks.gw:619
+//line gbbooks.gw:618
 
-//line gbbooks.gw:633
+//line gbbooks.gw:632
 		names, err := ChapNames(c.title, dir)
 		if err != nil || int64(len(names)) != c.chapters+1 {
 			t.Fatalf("%s has %d chapters, error %v", c.title, len(names)-1, err)
@@ -56,11 +56,11 @@ func TestBooks(t *testing.T) {
 			t.Errorf("%s has chapters %s to %s", c.title, names[1], names[c.chapters])
 		}
 
-//line gbbooks.gw:620
+//line gbbooks.gw:619
 	}
 }
 
-//line gbbooks.gw:644
+//line gbbooks.gw:643
 func TestKarenin(t *testing.T) {
 	for v := range must(Book("anna", 0, 0, 0, 0, 0, 0, 0, dir)).AllVertices() {
 		if v.U.I == 10*36+21 { // \.{AL}
@@ -73,7 +73,7 @@ func TestKarenin(t *testing.T) {
 	t.Error("AL isn't in the book")
 }
 
-//line gbbooks.gw:657
+//line gbbooks.gw:656
 func TestExamples(t *testing.T) {
 	g := must(Book("anna", 50, 0, 0, 0, 1, 1, 0, dir))
 	h := must(Book("anna", 50, 0, 10, 120, 1, 1, 0, dir))
@@ -93,15 +93,15 @@ func TestExamples(t *testing.T) {
 		t.Errorf("chapters 10 and 120 are %s and %s", names[10], names[120])
 	}
 
-//line gbbooks.gw:680
+//line gbbooks.gw:679
 	d, e := must(Book("david", 0, 0, 0, 0, 1, 1, 0, dir)), must(Book("david", 0, 1, 0, 0, 1, 1, 0, dir))
 	if e.N != 86 || d.Vertices[0].Name != "David Copperfield" || d.Vertices[1].Name != e.Vertices[0].Name {
 		t.Errorf("%d characters remain after the exclusion of %s", e.N, d.Vertices[0].Name)
 	}
 
-//line gbbooks.gw:676
+//line gbbooks.gw:675
 
-//line gbbooks.gw:686
+//line gbbooks.gw:685
 	if _, err := Book("anna", 0, 0, 0, 0, 1000001, 0, 0, dir); err != gbgraph.BadSpecs {
 		t.Error("a weight was too large, but the error was", err)
 	}
@@ -112,10 +112,10 @@ func TestExamples(t *testing.T) {
 		t.Error("nothing was selected, but there are", g.N, "vertices")
 	}
 
-//line gbbooks.gw:677
+//line gbbooks.gw:676
 }
 
-//line gbbooks.gw:700
+//line gbbooks.gw:699
 func TestBiBook(t *testing.T) {
 	g := must(Book("anna", 50, 0, 10, 120, 1, 1, 0, dir))
 	h := must(BiBook("anna", 50, 0, 10, 120, 1, 1, 0, dir))

@@ -1,4 +1,4 @@
-//line gbmiles.gw:101
+//line gbmiles.gw:100
 package gbmiles
 
 import (
@@ -11,17 +11,17 @@ import (
 	"github.com/sjnam/go-sgb/gbsort"  // and the linksort routine
 )
 
-//line gbmiles.gw:63
+//line gbmiles.gw:62
 const MaxN = 128 // maximum and default number of cities
 
-//line gbmiles.gw:200
+//line gbmiles.gw:199
 type cityInfo struct {
 	kk            int64  // index of city in the original database
 	lat, lon, pop int64  // latitude, longitude, population
 	name          string // |"City Name, ST"|
 }
 
-//line gbmiles.gw:210
+//line gbmiles.gw:209
 const ( // tight bounds on data entries
 	minLat = 2672
 	maxLat = 5042
@@ -30,10 +30,10 @@ const ( // tight bounds on data entries
 	minPop = 2521
 	maxPop = 875538
 
-//line gbmiles.gw:217
+//line gbmiles.gw:216
 )
 
-//line gbmiles.gw:117
+//line gbmiles.gw:116
 func Miles(n int64, // number of vertices desired
 	northWeight int64, // coefficient of latitude in the weight function
 	westWeight int64, // coefficient of longitude in the weight function
@@ -46,7 +46,7 @@ func Miles(n int64, // number of vertices desired
 		maxDistance, maxDegree, seed, gbflip.New(seed), dir)
 }
 
-//line gbmiles.gw:137
+//line gbmiles.gw:136
 func MilesRNG(n, northWeight, westWeight, popWeight, maxDistance, maxDegree, seed int64,
 	rng *gbflip.RNG, dir string) (*gbgraph.Graph, error) {
 	g, _, err := MilesRNGDist(n, northWeight, westWeight, popWeight,
@@ -54,11 +54,11 @@ func MilesRNG(n, northWeight, westWeight, popWeight, maxDistance, maxDegree, see
 	return g, err
 }
 
-//line gbmiles.gw:161
+//line gbmiles.gw:160
 func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree, seed int64,
 	rng *gbflip.RNG, dir string) (*gbgraph.Graph, []int64, error) {
 
-//line gbmiles.gw:173
+//line gbmiles.gw:172
 	if n == 0 || n > MaxN {
 		n = MaxN
 	}
@@ -70,17 +70,17 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 		return nil, nil, gbgraph.BadSpecs // the magnitude of at least one weight is too big
 	}
 
-//line gbmiles.gw:164
+//line gbmiles.gw:163
 
-//line gbmiles.gw:185
+//line gbmiles.gw:184
 	g := gbgraph.NewGraph(n)
 	g.ID = fmt.Sprintf("miles(%d,%d,%d,%d,%d,%d,%d)",
 		n, northWeight, westWeight, popWeight, maxDistance, maxDegree, seed)
 	g.UtilTypes = "ZZIIIIZZZZZZZZ"
 
-//line gbmiles.gw:165
+//line gbmiles.gw:164
 
-//line gbmiles.gw:254
+//line gbmiles.gw:253
 	nodes := make([]gbsort.Node[cityInfo], MaxN) // array of nodes holding city info
 	dist := make([]int64, MaxN*MaxN)             // array of distances
 	f, err := gbio.Open(filepath.Join(dir, "miles.dat"))
@@ -88,8 +88,8 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 		return nil, nil, gbgraph.EarlyDataFault
 		// couldn't open |"miles.dat"| using GraphBase conventions
 		//
+//line gbmiles.gw:258
 //line gbmiles.gw:259
-//line gbmiles.gw:260
 	}
 	err = readCities(f, nodes, dist, northWeight, westWeight, popWeight)
 	if cerr := f.Close(); err == nil && cerr != nil {
@@ -99,16 +99,16 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 		return nil, nil, err
 	}
 
-//line gbmiles.gw:166
+//line gbmiles.gw:165
 
-//line gbmiles.gw:335
+//line gbmiles.gw:334
 	sorted := gbsort.LinkSort(&nodes[MaxN-1], rng)
 	var filled int64 // the number of vertices already filled
 	for j := 127; j >= 0; j-- {
 		for p := sorted[j]; p != nil; p = p.Link { // the current node being considered
 			if filled < n {
 
-//line gbmiles.gw:365
+//line gbmiles.gw:364
 				v := &g.Vertices[filled]
 				v.X.I = maxLon - p.Data.lon // |x| coordinate is complement of longitude
 				y := p.Data.lat - minLat
@@ -117,7 +117,7 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 				v.W.I = p.Data.pop
 				v.Name = p.Data.name
 
-//line gbmiles.gw:341
+//line gbmiles.gw:340
 				filled++
 			} else {
 				p.Data.pop = 0 // this city is not being used
@@ -125,13 +125,13 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 		}
 	}
 
-//line gbmiles.gw:167
+//line gbmiles.gw:166
 	origDist := append([]int64(nil), dist...) // the distances, all positive
 
-//line gbmiles.gw:381
+//line gbmiles.gw:380
 	if maxDistance > 0 || maxDegree > 0 {
 
-//line gbmiles.gw:397
+//line gbmiles.gw:396
 		if maxDegree == 0 {
 			maxDegree = MaxN
 		}
@@ -143,7 +143,7 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 			if p.Data.pop != 0 { // this city not deleted
 				k := p.Data.kk
 
-//line gbmiles.gw:417
+//line gbmiles.gw:416
 				var s *gbsort.Node[cityInfo] // list of nodes containing edges from city |k|
 				for ii := range nodes {
 					q := &nodes[ii]
@@ -168,11 +168,11 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 					}
 				}
 
-//line gbmiles.gw:408
+//line gbmiles.gw:407
 			}
 		}
 
-//line gbmiles.gw:383
+//line gbmiles.gw:382
 	}
 	for i := int64(0); i < n; i++ {
 		u := &g.Vertices[i]
@@ -186,16 +186,16 @@ func MilesRNGDist(n, northWeight, westWeight, popWeight, maxDistance, maxDegree,
 		}
 	}
 
-//line gbmiles.gw:169
+//line gbmiles.gw:168
 	return g, origDist, nil
 }
 
-//line gbmiles.gw:274
+//line gbmiles.gw:273
 func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
 	northWeight, westWeight, popWeight int64) error {
 	for k := int64(MaxN - 1); k >= 0; k-- {
 
-//line gbmiles.gw:286
+//line gbmiles.gw:285
 		p := &nodes[k]
 		p.Data.kk = k
 		if k > 0 {
@@ -221,7 +221,7 @@ func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
 			westWeight*(p.Data.lon-minLon) +
 			popWeight*(p.Data.pop-minPop) + 0x40000000
 
-//line gbmiles.gw:316
+//line gbmiles.gw:315
 		for j := k + 1; j < MaxN; j++ {
 			if f.Char() != ' ' {
 				f.NextLine()
@@ -231,10 +231,10 @@ func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
 			dist[MaxN*k+j] = d
 		}
 
-//line gbmiles.gw:311
+//line gbmiles.gw:310
 		f.NextLine()
 
-//line gbmiles.gw:278
+//line gbmiles.gw:277
 	}
 	return nil
 }

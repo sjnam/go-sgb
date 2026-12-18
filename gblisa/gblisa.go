@@ -1,4 +1,4 @@
-//line gblisa.gw:154
+//line gblisa.gw:153
 package gblisa
 
 import (
@@ -10,14 +10,14 @@ import (
 	"github.com/sjnam/go-sgb/gbio"    // we will use the {\sc GB\_\,IO} routines for input
 )
 
-//line gblisa.gw:55
+//line gblisa.gw:54
 const (
 	maxM = 360 // the total number of rows of input data
 	maxN = 250 // the total number of columns of input data
 	maxD = 255 // maximum pixel value in the input data
 )
 
-//line gblisa.gw:117
+//line gblisa.gw:116
 type Region struct { // rows $[|M0|\,.\,.\,|M1|)$ and columns $[|N0|\,.\,.\,|N1|)$
 	M0, M1, N0, N1 int64
 }
@@ -27,7 +27,7 @@ var (
 	Eyes  = Region{61, 80, 91, 140}  // $19\times49$
 )
 
-//line gblisa.gw:136
+//line gblisa.gw:135
 type Matrix struct {
 	M, N   int64   // the number of rows and columns
 	D      int64   // the maximum pixel value
@@ -37,7 +37,7 @@ type Matrix struct {
 	ID     string  // for example, |"lisa(360,250,255,0,360,0,250,0,22950000)"|
 }
 
-//line gblisa.gw:167
+//line gblisa.gw:166
 func Lisa(m, n int64, // number of rows and columns desired
 	d int64, // maximum pixel value desired
 	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
@@ -45,7 +45,7 @@ func Lisa(m, n int64, // number of rows and columns desired
 	d0, d1 int64, // lower and upper threshold of raw pixel scores
 	dir string) (*Matrix, error) {
 
-//line gblisa.gw:184
+//line gblisa.gw:183
 	if m1 <= 0 || m1 > maxM {
 		m1 = maxM
 	}
@@ -80,10 +80,10 @@ func Lisa(m, n int64, // number of rows and columns desired
 	capD := d1 - d0 // scale factor
 	id := fmt.Sprintf("lisa(%d,%d,%d,%d,%d,%d,%d,%d,%d)", m, n, d, m0, m1, n0, n1, d0, d1)
 
-//line gblisa.gw:174
+//line gblisa.gw:173
 	matx := make([]int64, m*n) // the matrix constructed by |Lisa|
 
-//line gblisa.gw:338
+//line gblisa.gw:337
 	df, err := gbio.Open(filepath.Join(dir, "lisa.dat"))
 	if err != nil {
 		return nil, gbgraph.EarlyDataFault // couldn't open the file
@@ -93,7 +93,7 @@ func Lisa(m, n int64, // number of rows and columns desired
 		df.NextLine() // ignore one fifth of a row of data
 	}
 
-//line gblisa.gw:277
+//line gblisa.gw:276
 	var (
 		inRow   [maxN]int64 // a row of input
 		kappa   int64       // bottom boundary in giant for the input pixels in |inRow|
@@ -105,7 +105,7 @@ func Lisa(m, n int64, // number of rows and columns desired
 		for nextKap += capM; kap < nextKap; {
 			if kap >= kappa {
 
-//line gblisa.gw:356
+//line gblisa.gw:355
 				for p := 0; ; p += 4 {
 					dd := df.Digit(85)
 					dd = dd*85 + df.Digit(85)
@@ -124,13 +124,13 @@ func Lisa(m, n int64, // number of rows and columns desired
 				}
 				df.NextLine()
 
-//line gblisa.gw:288
+//line gblisa.gw:287
 				kappa += m
 			}
 			nk := min(kappa, nextKap) // giant row where something new might happen
 			f := nk - kap             // factor by which current input sums should be replicated
 
-//line gblisa.gw:251
+//line gblisa.gw:250
 			var (
 				curPix  = n0  // current position within |inRow|
 				lambda  = n   // right boundary in giant for the input pixel in |inRow[curPix]|
@@ -151,11 +151,11 @@ func Lisa(m, n int64, // number of rows and columns desired
 				out[l] += f * sum
 			}
 
-//line gblisa.gw:293
+//line gblisa.gw:292
 			kap = nk
 		}
 
-//line gblisa.gw:318
+//line gblisa.gw:317
 		for l, sum := range out {
 			switch {
 			case sum <= d0:
@@ -167,10 +167,10 @@ func Lisa(m, n int64, // number of rows and columns desired
 			}
 		}
 
-//line gblisa.gw:296
+//line gblisa.gw:295
 	}
 
-//line gblisa.gw:348
+//line gblisa.gw:347
 	for range 5 * (maxM - m1) {
 		df.NextLine() // ignore one fifth of a row of data
 	}
@@ -178,11 +178,11 @@ func Lisa(m, n int64, // number of rows and columns desired
 		return nil, gbgraph.LateDataFault // checksum or other failure in data file
 	}
 
-//line gblisa.gw:176
+//line gblisa.gw:175
 	return &Matrix{m, n, d, m0, m1, n0, n1, matx, id}, nil
 }
 
-//line gblisa.gw:421
+//line gblisa.gw:420
 func PlaneLisa(m, n int64, // number of rows and columns desired
 	d int64, // maximum value desired
 	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
@@ -190,7 +190,7 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 	d0, d1 int64, // lower and upper threshold of raw pixel scores
 	dir string) (*gbgraph.Graph, error) {
 
-//line gblisa.gw:464
+//line gblisa.gw:463
 	pix, err := Lisa(m, n, d, m0, m1, n0, n1, d0, d1, dir)
 	if err != nil {
 		return nil, err // |Lisa| has explained the problem
@@ -200,12 +200,12 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 	f := make([]int64, n) // |f[j]| is the column of an equivalent element
 	regs := int64(0)      // number of vertices generated so far
 
-//line gblisa.gw:483
+//line gblisa.gw:482
 	for k, apos := m, n*(m+1)-1; k >= 0; k-- {
 		for l := n - 1; l >= 0; l, apos = l-1, apos-1 {
 			if k < m {
 
-//line gblisa.gw:496
+//line gblisa.gw:495
 				if k > 0 && a[apos-n] == a[apos] {
 					j := l
 					for f[j] != j {
@@ -220,7 +220,7 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 					a[apos] = f[l]
 				}
 
-//line gblisa.gw:487
+//line gblisa.gw:486
 			}
 			if k > 0 && l < n-1 && a[apos-n] == a[apos-n+1] {
 				f[l+1] = l
@@ -229,18 +229,18 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 		}
 	}
 
-//line gblisa.gw:428
+//line gblisa.gw:427
 
-//line gblisa.gw:511
+//line gblisa.gw:510
 	newGraph := gbgraph.NewGraph(regs) // the graph constructed by |PlaneLisa|
 	newGraph.ID = "plane_" + pix.ID
 	newGraph.UtilTypes = "ZZZIIIZZIIZZZZ"
 	newGraph.UU.I = m // |matrix_rows|
 	newGraph.VV.I = n // |matrix_cols|
 
-//line gblisa.gw:429
+//line gblisa.gw:428
 
-//line gblisa.gw:528
+//line gblisa.gw:527
 	regs = 0
 	u := make([]*gbgraph.Vertex, n) // table of vertices for previous |n| pixels
 	for k, aloc := int64(0), int64(0); k < m; k++ {
@@ -249,14 +249,14 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 			var v *gbgraph.Vertex // vertex corresponding to position $[k,l]$
 			if a[aloc] < 0 {
 
-//line gblisa.gw:551
+//line gblisa.gw:550
 				v = &newGraph.Vertices[regs]
 				v.Name = strconv.FormatInt(regs, 10)
 				v.X.I = -a[aloc] - 1 // |pixel_value|
 				v.Y.I = aloc         // |first_pixel|
 				regs++
 
-//line gblisa.gw:536
+//line gblisa.gw:535
 			} else {
 				v = u[a[aloc]]
 			}
@@ -271,11 +271,11 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 		}
 	}
 
-//line gblisa.gw:430
+//line gblisa.gw:429
 	return newGraph, nil
 }
 
-//line gblisa.gw:561
+//line gblisa.gw:560
 func adjac(g *gbgraph.Graph, u, v *gbgraph.Vertex) {
 	for a := range u.AllArcs() {
 		if a.Tip == v {
@@ -285,7 +285,7 @@ func adjac(g *gbgraph.Graph, u, v *gbgraph.Vertex) {
 	g.NewEdge(u, v, 1)
 }
 
-//line gblisa.gw:592
+//line gblisa.gw:591
 func BiLisa(m, n int64, // number of rows and columns desired
 	m0, m1 int64, // input will be from rows $[|m0|\,.\,.\,|m1|)$
 	n0, n1 int64, // and from columns $[|n0|\,.\,.\,|n1|)$
@@ -293,7 +293,7 @@ func BiLisa(m, n int64, // number of rows and columns desired
 	c bool, // should we prefer dark pixels to light pixels?
 	dir string) (*gbgraph.Graph, error) {
 
-//line gblisa.gw:604
+//line gblisa.gw:603
 	pix, err := Lisa(m, n, 65535, m0, m1, n0, n1, 0, 0, dir)
 	if err != nil {
 		return nil, err // |Lisa| has explained the problem
@@ -315,9 +315,9 @@ func BiLisa(m, n int64, // number of rows and columns desired
 		newGraph.Vertices[m+l].Name = fmt.Sprintf("c%d", l)
 	}
 
-//line gblisa.gw:599
+//line gblisa.gw:598
 
-//line gblisa.gw:629
+//line gblisa.gw:628
 	for k := range m {
 		u := &newGraph.Vertices[k]
 		for l := range n {
@@ -329,6 +329,6 @@ func BiLisa(m, n int64, // number of rows and columns desired
 		}
 	}
 
-//line gblisa.gw:600
+//line gblisa.gw:599
 	return newGraph, nil
 }
