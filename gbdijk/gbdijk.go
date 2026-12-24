@@ -40,7 +40,7 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 		pq = NewDList()
 	}
 
-//line gbdijk.gw:197
+//line gbdijk.gw:193
 	for v := range gg.AllVertices() {
 		v.Y.V = nil
 	}
@@ -51,20 +51,18 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 
 //line gbdijk.gw:176
 	t := uu // current vertex of interest
-	if trace != nil {
-
-//line gbdijk.gw:235
+	if trace != nil /*line gbdijk.gw:231*/ {
+//line gbdijk.gw:232
 		fmt.Fprintf(trace, "Distances from %s", uu.Name)
 		if hasHH {
 			fmt.Fprintf(trace, " [%d]", uu.X.I)
 		}
 		fmt.Fprint(trace, ":\n")
-
-//line gbdijk.gw:179
-	}
+	} /*line gbdijk.gw:177*/
+//line gbdijk.gw:178
 	for t != vv {
 
-//line gbdijk.gw:209
+//line gbdijk.gw:205
 		d := t.Z.I - t.X.I
 		for a := range t.AllArcs() { // |a| is an arc leading from |t|
 			v := a.Tip        // a vertex adjacent to |t|
@@ -81,22 +79,20 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 			}
 		}
 
-//line gbdijk.gw:182
+//line gbdijk.gw:180
 		t = pq.DelMin()
 		if t == nil {
 			return -1 // if the queue becomes empty, there's no way to get to |vv|
 		}
-		if trace != nil {
-
-//line gbdijk.gw:242
+		if trace != nil /*line gbdijk.gw:240*/ {
+//line gbdijk.gw:241
 			fmt.Fprintf(trace, " %d to %s", t.Z.I-t.X.I+uu.X.I, t.Name)
 			if hasHH {
 				fmt.Fprintf(trace, " [%d]", t.X.I)
 			}
 			fmt.Fprintf(trace, " via %s\n", t.Y.V.Name)
-
-//line gbdijk.gw:188
-		}
+		} /*line gbdijk.gw:184*/
+//line gbdijk.gw:185
 	}
 	return vv.Z.I - vv.X.I + uu.X.I // true distance from |uu| to |vv|
 }

@@ -83,20 +83,12 @@ func main() {
 	@<Local variables@>
 	@<Scan the command-line options@>
 	@<Obtain the matrix |mtx|; exit if that's impossible@>
-	if printing {
-		@<Display the input matrix@>
-	}
-	if postScript {
-		@<Output the input matrix in PostScript format@>
-	}
+	if printing @<Display the input matrix@>
+	if postScript @<Output the input matrix in PostScript format@>
 	mems = 0
 	@<Solve the assignment problem@>
-	if printing {
-		@<Display the solution@>
-	}
-	if postScript {
-		@<Output the solution in PostScript format@>
-	}
+	if printing @<Display the solution@>
+	if postScript @<Output the solution in PostScript format@>
 	fmt.Printf("Solved in %d mems", mems)
 	if heur {
 		fmt.Print(" with square-matrix heuristic")
@@ -207,15 +199,17 @@ if m != n {
 }
 
 @ @<Display the input matrix@>=
-for k := range m {
-	for l := range n {
-		if compl {
-			fmt.Printf("% 4d", d-mtx[k*n+l])
-		} else {
-			fmt.Printf("% 4d", mtx[k*n+l])
+{
+	for k := range m {
+		for l := range n {
+			if compl {
+				fmt.Printf("% 4d", d-mtx[k*n+l])
+			} else {
+				fmt.Printf("% 4d", mtx[k*n+l])
+			}
 		}
+		fmt.Println()
 	}
-	fmt.Println()
 }
 
 @ We obtain a crude but useful estimate of the computation time
@@ -367,21 +361,23 @@ by writing the routine that is called into
 action when the \.{-h} option has been specified:
 
 @<Subtract column minima in order to start with lots of zeroes@>=
-for l = 0; l < n; l++ {
-	mems++; s = mtx[l] // row 0
-	for k = 1; k < n; k++ {
-		if mems++; mtx[k*n+l] < s {
-			s = mtx[k*n+l]
+{
+	for l = 0; l < n; l++ {
+		mems++; s = mtx[l] // row 0
+		for k = 1; k < n; k++ {
+			if mems++; mtx[k*n+l] < s {
+				s = mtx[k*n+l]
+			}
+		}
+		if s != 0 {
+			for k = 0; k < n; k++ {
+				mems += 2; mtx[k*n+l] -= s
+			}
 		}
 	}
-	if s != 0 {
-		for k = 0; k < n; k++ {
-			mems += 2; mtx[k*n+l] -= s
-		}
+	if verbose > 0 {
+		fmt.Printf(" The heuristic has cost %d mems.\n", mems)
 	}
-}
-if verbose > 0 {
-	fmt.Printf(" The heuristic has cost %d mems.\n", mems)
 }
 
 @ @<Local var...@>=
@@ -496,17 +492,19 @@ if l < n {
 we prepare for a new stage by reinitializing the forest as follows.
 
 @<Get ready for another stage@>=
-t = 0
-for l = 0; l < n; l++ {
-	mems++; parentRow[l] = -1
-	mems++; slack[l] = inf
-}
-for k = 0; k < m; k++ {
-	if mems++; colMate[k] < 0 {
-		if verbose > 1 {
-			fmt.Printf("  node %d: unmatched row %d\n", t, k)
+{
+	t = 0
+	for l = 0; l < n; l++ {
+		mems++; parentRow[l] = -1
+		mems++; slack[l] = inf
+	}
+	for k = 0; k < m; k++ {
+		if mems++; colMate[k] < 0 {
+			if verbose > 1 {
+				fmt.Printf("  node %d: unmatched row %d\n", t, k)
+			}
+			mems++; unchosenRow[t] = k; t++
 		}
-		mems++; unchosenRow[t] = k; t++
 	}
 }
 
@@ -535,9 +533,7 @@ search:
 		  if the matching can be increased, |break search|@>
 	}
 	@<Update the matching by pairing row $k$ with column $l$@>
-	if unmatched--; unmatched > 0 {
-		@<Get ready for another stage@>
-	}
+	if unmatched--; unmatched > 0 @<Get ready for another stage@>
 }
 @<Doublecheck the solution@>
 
@@ -691,40 +687,40 @@ processing it with the algorithm developed above.
 
 @<Solve the assignment problem@>=
 transposed := m > n // has the data been transposed?
-if transposed {
-	@<Transpose the matrix@>
-}
+if transposed @<Transpose the matrix@>
 @<Allocate the intermediate data structures@>
 if !compl {
 	for i := range mtx {
 		mtx[i] = d - mtx[i]
 	}
 }
-if heur {
-	@<Subtract column minima in order to start with lots of zeroes@>
-}
+if heur @<Subtract column minima in order to start with lots of zeroes@>
 @<Do the Hungarian algorithm@>
 
 @ @<Transpose...@>=
-if verbose > 1 {
-	fmt.Println("Temporarily transposing rows and columns...")
-}
-tmtx := make([]int64, m*n) // the transpose of |mtx|
-for k = 0; k < m; k++ {
-	for l = 0; l < n; l++ {
-		tmtx[l*m+k] = mtx[k*n+l]
+{
+	if verbose > 1 {
+		fmt.Println("Temporarily transposing rows and columns...")
 	}
+	tmtx := make([]int64, m*n) // the transpose of |mtx|
+	for k = 0; k < m; k++ {
+		for l = 0; l < n; l++ {
+			tmtx[l*m+k] = mtx[k*n+l]
+		}
+	}
+	m, n = n, m
+	mtx = tmtx
 }
-m, n = n, m
-mtx = tmtx
 
 @ @<Display the solution@>=
-fmt.Println("The following entries produce an optimum assignment:")
-for k = 0; k < m; k++ {
-	if transposed {
-		fmt.Printf(" [%d,%d]\n", colMate[k], k)
-	} else {
-		fmt.Printf(" [%d,%d]\n", k, colMate[k])
+{
+	fmt.Println("The following entries produce an optimum assignment:")
+	for k = 0; k < m; k++ {
+		if transposed {
+			fmt.Printf(" [%d,%d]\n", colMate[k], k)
+		} else {
+			fmt.Printf(" [%d,%d]\n", k, colMate[k])
+		}
 	}
 }
 
@@ -757,21 +753,21 @@ by many software packages and printing devices. We use a subset of
 PostScript that should be easy to convert to other languages if necessary.
 
 @<Output the input matrix in PostScript format@>=
-epsFile, err = os.Create("lisa.eps")
-if err != nil {
-	fmt.Fprintln(os.Stderr, "Sorry, I can't open the file `lisa.eps'!")
-	postScript = false
-} else {
-	fmt.Fprintf(epsFile, "%%!PS-Adobe-3.0 EPSF-3.0\n") // \.{1.0} and \.{2.0} also OK
-	fmt.Fprintf(epsFile, "%%%%BoundingBox: -1 -1 %d %d\n", n+1, m+1)
-	fmt.Fprintf(epsFile, "/buffer %d string def\n", n)
-	fmt.Fprintf(epsFile, "%d %d 8 [%d 0 0 -%d 0 %d]\n", n, m, n, m, m)
-	fmt.Fprintf(epsFile, "{currentfile buffer readhexstring pop} bind\n")
-	fmt.Fprintf(epsFile, "gsave %d %d scale image\n", n, m)
-	for k = 0; k < m; k++ {
-		@<Output row |k| as a hexadecimal string@>
+{
+	epsFile, err = os.Create("lisa.eps")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Sorry, I can't open the file `lisa.eps'!")
+		postScript = false
+	} else {
+		fmt.Fprintf(epsFile, "%%!PS-Adobe-3.0 EPSF-3.0\n") // \.{1.0} and \.{2.0} also OK
+		fmt.Fprintf(epsFile, "%%%%BoundingBox: -1 -1 %d %d\n", n+1, m+1)
+		fmt.Fprintf(epsFile, "/buffer %d string def\n", n)
+		fmt.Fprintf(epsFile, "%d %d 8 [%d 0 0 -%d 0 %d]\n", n, m, n, m, m)
+		fmt.Fprintf(epsFile, "{currentfile buffer readhexstring pop} bind\n")
+		fmt.Fprintf(epsFile, "gsave %d %d scale image\n", n, m)
+		for k = 0; k < m; k++ @<Output row |k| as a hexadecimal string@>
+		fmt.Fprintf(epsFile, "grestore\n")
 	}
-	fmt.Fprintf(epsFile, "grestore\n")
 }
 
 @ @<Local v...@>=
@@ -782,34 +778,38 @@ safely use floating-point arithmetic here. At most 64 characters
 (32 pixel-bytes) are output on each line.
 
 @<Output row |k|...@>=
-conv := 255 / float32(d)
-for l = 0; l < n; l++ {
-	x := mtx[k*n+l]
-	if compl {
-		x = d - x
+{
+	conv := 255 / float32(d)
+	for l = 0; l < n; l++ {
+		x := mtx[k*n+l]
+		if compl {
+			x = d - x
+		}
+		fmt.Fprintf(epsFile, "%02x", min(255, int64(conv*float32(x))))
+		if l&0x1f == 0x1f {
+			fmt.Fprintln(epsFile)
+		}
 	}
-	fmt.Fprintf(epsFile, "%02x", min(255, int64(conv*float32(x))))
-	if l&0x1f == 0x1f {
+	if n&0x1f != 0 {
 		fmt.Fprintln(epsFile)
 	}
 }
-if n&0x1f != 0 {
-	fmt.Fprintln(epsFile)
-}
 
 @ @<Output the solution in PostScript format@>=
-fmt.Fprint(epsFile,
-	"/bx {moveto 0 1 rlineto 1 0 rlineto 0 -1 rlineto closepath\n",
-	" gsave .3 setlinewidth 1 setgray clip stroke",
-	" grestore stroke} bind def\n",
-	" .1 setlinewidth\n")
-for k = 0; k < m; k++ {
-	if transposed {
-		fmt.Fprintf(epsFile, " %d %d bx\n", k, n-1-colMate[k])
-	} else {
-		fmt.Fprintf(epsFile, " %d %d bx\n", colMate[k], m-1-k)
+{
+	fmt.Fprint(epsFile,
+		"/bx {moveto 0 1 rlineto 1 0 rlineto 0 -1 rlineto closepath\n",
+		" gsave .3 setlinewidth 1 setgray clip stroke",
+		" grestore stroke} bind def\n",
+		" .1 setlinewidth\n")
+	for k = 0; k < m; k++ {
+		if transposed {
+			fmt.Fprintf(epsFile, " %d %d bx\n", k, n-1-colMate[k])
+		} else {
+			fmt.Fprintf(epsFile, " %d %d bx\n", colMate[k], m-1-k)
+		}
 	}
+	epsFile.Close()
 }
-epsFile.Close()
 
 @* Index. As usual, we close with a list of identifier definitions and uses.

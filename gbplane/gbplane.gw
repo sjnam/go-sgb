@@ -237,16 +237,16 @@ Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
 	if u != nil && v != nil {
 		dx, dy := u.X.I-v.X.I, u.Y.I-v.Y.I
 		newGraph.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
-	} else if extend {
-		@<Append an edge between $\infty$ and a finite vertex@>
-	}
+	} else if extend @<Append an edge between $\infty$ and a finite vertex@>
 })
 
 @ @<Append an edge between $\infty$ and a finite vertex@>=
-if u == nil {
-	newGraph.NewEdge(infVertex, v, Infty)
-} else {
-	newGraph.NewEdge(u, infVertex, Infty)
+{
+	if u == nil {
+		newGraph.NewEdge(infVertex, v, Infty)
+	} else {
+		newGraph.NewEdge(u, infVertex, Infty)
+	}
 }
 
 @* Arithmetic. Before we lunge into the world of geometric algorithms,
@@ -657,9 +657,7 @@ b := a.next
 c := b.next
 q, r, s := a.vert, b.vert, c.vert
 @<Create new terminal nodes |y|, |yp|, |ypp|, and new arcs pointing to them@>
-if q == nil {
-	@<Compile instructions to update convex hull@>
-} else {
+if q == nil @<Compile instructions to update convex hull@>@/ else {
 	*x = node{u: r, v: p,
 		l: &node{u: q, v: p, l: yp, r: ypp}, // instruction $x''$ above
 		r: &node{u: s, v: p, l: y, r: yp}} // instruction $x'$ above
@@ -698,26 +696,28 @@ This was the hardest part of the program to prove correct; a complete
 proof can be found in {\sl Axioms and Hulls}.
 
 @<Compile...@>=
-xp := &node{u: s, v: p, l: y, r: yp}
-*x = node{u: r, v: p, l: ypp, r: xp}
-d := a.mate.next
-t := d.vert
-for t != r && ccw(p, s, t) {
-	xpp := &node{tri: d}
-	xp.r = d.inst
-	xp = d.inst
-	*xp = node{u: t, v: p, l: xpp, r: yp}
-	aa := a.mate
-	flip(a, aa, d, t, p, xpp, yp)
-	a = aa.next
-	d = a.mate.next
-	s, t = t, d.vert
-	yp.tri = a
+{
+	xp := &node{u: s, v: p, l: y, r: yp}
+	*x = node{u: r, v: p, l: ypp, r: xp}
+	d := a.mate.next
+	t := d.vert
+	for t != r && ccw(p, s, t) {
+		xpp := &node{tri: d}
+		xp.r = d.inst
+		xp = d.inst
+		*xp = node{u: t, v: p, l: xpp, r: yp}
+		aa := a.mate
+		flip(a, aa, d, t, p, xpp, yp)
+		a = aa.next
+		d = a.mate.next
+		s, t = t, d.vert
+		yp.tri = a
+	}
+	xp = &node{tri: d.next}
+	*d.inst = node{u: s, v: p, l: xp, r: yp}
+	d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
+	r = s // this value of |r| shortens the exploration step that follows
 }
-xp = &node{tri: d.next}
-*d.inst = node{u: s, v: p, l: xp, r: yp}
-d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
-r = s // this value of |r| shortens the exploration step that follows
 
 @ The updating process finishes by walking around the triangles
 that surround |p|, making sure that none of them are adjacent to
@@ -850,9 +850,7 @@ Delaunay(newGraph, func(u, v *gbgraph.Vertex) {
 	}
 	if u != nil && v != nil {
 		newGraph.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
-	} else if extend {
-		@<Append an edge between $\infty$ and a finite vertex@>
-	}
+	} else if extend @<Append an edge between $\infty$ and a finite vertex@>
 })
 
 @* Validation. First let's make sure that |intSqrt| has the property that was claimed for it.
@@ -904,9 +902,7 @@ func TestBruteForce(t *testing.T) {
 		var edge [n + 1][n + 1]bool
 		for i := range n {
 			for j := range n {
-				if i != j {
-					@<Find the edges of triangles that contain $i$ and $j$@>
-				}
+				if i != j @<Find the edges of triangles that contain $i$ and $j$@>
 			}
 		}
 		for i := range n + 1 {
@@ -932,21 +928,23 @@ func adjacent(u, v *gbgraph.Vertex) bool {
 @ Here we think of |edge[i]| as the set of all neighbors of $i$.
 
 @<Find the edges of triangles that contain $i$ and $j$@>=
-left := 0 // the number of points to the left of $ij$
-for k := range n {
-	if k != i && k != j && area(g, i, j, k) > 0 {
-		left++
-		empty := true
-		for l := range n {
-			empty = empty && (l == i || l == j || l == k || !inside(g, i, j, k, l))
-		}
-		if empty {
-			edge[i][j], edge[j][i] = true, true
+{
+	left := 0 // the number of points to the left of $ij$
+	for k := range n {
+		if k != i && k != j && area(g, i, j, k) > 0 {
+			left++
+			empty := true
+			for l := range n {
+				empty = empty && (l == i || l == j || l == k || !inside(g, i, j, k, l))
+			}
+			if empty {
+				edge[i][j], edge[j][i] = true, true
+			}
 		}
 	}
-}
-if left == 0 || left == n-2 {
-	edge[i][n], edge[n][i], edge[i][j] = true, true, true
+	if left == 0 || left == n-2 {
+		edge[i][n], edge[n][i], edge[i][j] = true, true, true
+	}
 }
 
 @ @<Test helpers@>=

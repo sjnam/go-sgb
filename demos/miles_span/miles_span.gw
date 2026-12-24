@@ -1032,9 +1032,7 @@ func (f *fibHeap) DelMin() *gbgraph.Vertex {
 		var v *gbgraph.Vertex
 		if f.mems++; f.fHeap.X.I < 2 {
 			f.mems++; v = f.fHeap.W.V
-		} else {
-			@<Link the children of the deleted node into the list@>
-		}
+		} else @<Link the children of the deleted node into the list@>
 		for v != f.fHeap {
 			f.mems++; w := v.W.V
 			@<Put the tree rooted at |v| into the |newRoots| forest@>
@@ -1046,11 +1044,13 @@ func (f *fibHeap) DelMin() *gbgraph.Vertex {
 }
 
 @ @<Link the children of the deleted node into the list@>=
-f.mems++; w := f.fHeap.X.V
-f.mems++; v = w.W.V
-f.mems += 2; w.W.V = f.fHeap.W.V
-for w = v; w != f.fHeap.W.V; w, f.mems = w.W.V, f.mems+1 {
-	f.mems++; w.U.V = nil
+{
+	f.mems++; w := f.fHeap.X.V
+	f.mems++; v = w.W.V
+	f.mems += 2; w.W.V = f.fHeap.W.V
+	for w = v; w != f.fHeap.W.V; w, f.mems = w.W.V, f.mems+1 {
+		f.mems++; w.U.V = nil
+	}
 }
 
 @ The work we do in this step is paid for by the unit of potential
@@ -1221,14 +1221,8 @@ func (s *solver) qunite(m int64, q *gbgraph.Arc, // number of nodes, and first t
 	k := int64(1) // size of trees currently being processed
 	for m != 0 {
 		if m&k == 0 {
-			if mm&k != 0 {
-				@<Put |qq| into the merged list@>
-			}
-		} else if mm&k == 0 {
-			@<Put |q| into the merged list@>
-		} else {
-			@<Combine |q| and |qq| into a ``carry'' tree that propagates as far as it can@>
-		}
+			if mm&k != 0 @<Put |qq| into the merged list@>
+		} else if mm&k == 0 @<Put |q| into the merged list@>@/ else @<Combine |q| and |qq| into a ``carry'' tree that propagates as far as it can@>
 		k <<= 1
 	}
 	if mm != 0 {
@@ -1237,19 +1231,23 @@ func (s *solver) qunite(m int64, q *gbgraph.Arc, // number of nodes, and first t
 }
 
 @ @<Put |q| into the merged list@>=
-s.mems++; p.B.A = q
-p = q
-m -= k
-if m != 0 {
-	s.mems++; q = q.B.A
+{
+	s.mems++; p.B.A = q
+	p = q
+	m -= k
+	if m != 0 {
+		s.mems++; q = q.B.A
+	}
 }
 
 @ @<Put |qq| into the merged list@>=
-s.mems++; p.B.A = qq
-p = qq
-mm -= k
-if mm != 0 {
-	s.mems++; qq = qq.B.A
+{
+	s.mems++; p.B.A = qq
+	p = qq
+	mm -= k
+	if mm != 0 {
+		s.mems++; qq = qq.B.A
+	}
 }
 
 @ As we have seen in Fibonacci heaps, two heap-ordered trees can be combined
@@ -1260,33 +1258,31 @@ are binomial queues.) The number of trees decreases by~1, so we have a
 unit of potential energy to pay for this computation.
 
 @<Combine |q| and |qq| into a ``carry'' tree that propagates as far as it can@>=
-var c *gbgraph.Arc     // the ``carry,'' a tree of size |2k|
-var key int64          // |c.Len|
-var r, rr *gbgraph.Arc // remainders of the input lists
-m -= k
-if m != 0 {
-	s.mems++; r = q.B.A
-}
-mm -= k
-if mm != 0 {
-	s.mems++; rr = qq.B.A
-}
-@<Set |c| to the combination of |q| and |qq|@>
-k <<= 1
-q, qq = r, rr
-for (m|mm)&k != 0 {
-	if m&k == 0 {
-		@<Merge |qq| into |c| and advance |qq|@>
-	} else {
-		@<Merge |q| into |c| and advance |q|@>
-		if mm&k != 0 {
-			@<Put |qq| into the merged list@>
-		}
+{
+	var c *gbgraph.Arc     // the ``carry,'' a tree of size |2k|
+	var key int64          // |c.Len|
+	var r, rr *gbgraph.Arc // remainders of the input lists
+	m -= k
+	if m != 0 {
+		s.mems++; r = q.B.A
 	}
+	mm -= k
+	if mm != 0 {
+		s.mems++; rr = qq.B.A
+	}
+	@<Set |c| to the combination of |q| and |qq|@>
 	k <<= 1
+	q, qq = r, rr
+	for (m|mm)&k != 0 {
+		if m&k == 0 @<Merge |qq| into |c| and advance |qq|@>@/ else {
+			@<Merge |q| into |c| and advance |q|@>
+			if mm&k != 0 @<Put |qq| into the merged list@>
+		}
+		k <<= 1
+	}
+	s.mems++; p.B.A = c
+	p = c
 }
-s.mems++; p.B.A = c
-p = c
 
 @ @<Set |c| to the combination of |q| and |qq|@>=
 if s.mems += 2; q.Len < qq.Len {
@@ -1329,22 +1325,24 @@ s.mems++; rr.B.A = q
 q = r
 
 @ @<Merge |qq| into |c| and advance |qq|@>=
-mm -= k
-if mm != 0 {
-	s.mems++; rr = qq.B.A
+{
+	mm -= k
+	if mm != 0 {
+		s.mems++; rr = qq.B.A
+	}
+	if s.mems++; qq.Len < key {
+		c, key, qq = qq, qq.Len, c
+	}
+	s.mems++; r = c.A.A
+	s.mems++; c.A.A = qq
+	if k == 2 {
+		s.mems++; qq.B.A = r
+	} else {
+		s.mems += 2; qq.B.A = r.B.A
+	}
+	s.mems++; r.B.A = qq
+	qq = rr
 }
-if s.mems++; qq.Len < key {
-	c, key, qq = qq, qq.Len, c
-}
-s.mems++; r = c.A.A
-s.mems++; c.A.A = qq
-if k == 2 {
-	s.mems++; qq.B.A = r
-} else {
-	s.mems += 2; qq.B.A = r.B.A
-}
-s.mems++; r.B.A = qq
-qq = rr
 
 @ OK, now the hard work is done and we can reap the benefits of the
 basic |qunite| routine. One easy application enqueues a new arc
@@ -1654,9 +1652,7 @@ case newSize < hiSqrt: // |u| was and still is small
 	}
 	if u == ss {
 		s.mems++; ss = u.W.V // remove |u| from front
-	} else {
-		@<Detach |u| from middle@>
-	}
+	} else @<Detach |u| from middle@>
 	s.mems++; tt.W.V = u // insert |u| at the end
 	s.mems++; u.V.V = tt
 	tt = u
@@ -1668,17 +1664,17 @@ default: // |u| has just become large
 		s.mems++; tt = u.V.V // remove |u| from end
 	} else if u == ss {
 		s.mems++; ss = u.W.V // remove |u| from front
-	} else {
-		@<Detach |u| from middle@>
-	}
+	} else @<Detach |u| from middle@>
 	s.mems++; u.W.V = largeList
 	largeList = u // make |u| large
 }
 
 @ @<Detach |u| from middle@>=
-s.mems += 3; u.W.V.V.V = u.V.V
-s.mems++; u.V.V.W.V = u.W.V // do you follow the mem-counting here?
-@^discussion of \\{mems}@>
+{
+	s.mems += 3; u.W.V.V.V = u.V.V
+	s.mems++; u.V.V.W.V = u.W.V // do you follow the mem-counting here?
+	@^discussion of \\{mems}@>
+}
 
 @* Cheriton, Tarjan, and Karp's algorithm (continued).
 And now for the second part of the algorithm. Here we need to
@@ -1729,23 +1725,23 @@ for v := ss; v != nil; v, s.mems = v.W.V, s.mems+1 {
 	k++
 }
 for v := range s.g.AllVertices() {
-	if s.mems++; v.Y.V != nil {
-		@<Set the |findex| of |v|, and of all vertices on its path@>
-	}
+	if s.mems++; v.Y.V != nil @<Set the |findex| of |v|, and of all vertices on its path@>
 }
 
 @ @<Set the |findex| of |v|, and of all vertices on its path@>=
-t := v.Y.V
-for s.mems++; t.Y.V != nil; s.mems++ {
-	t = t.Y.V
-}
-s.mems++; k := t.X.I
-t = v
-s.mems++
-for u := t.Y.V; u != nil; u, s.mems = t.Y.V, s.mems+1 {
-	s.mems++; t.Y.V = nil
-	s.mems++; t.X.I = k
-	t = u
+{
+	t := v.Y.V
+	for s.mems++; t.Y.V != nil; s.mems++ {
+		t = t.Y.V
+	}
+	s.mems++; k := t.X.I
+	t = v
+	s.mems++
+	for u := t.Y.V; u != nil; u, s.mems = t.Y.V, s.mems+1 {
+		s.mems++; t.Y.V = nil
+		s.mems++; t.X.I = k
+		t = u
+	}
 }
 
 @ @<Create the reduced matrix by running through all remaining edges@>=
@@ -1809,36 +1805,36 @@ for k := int64(1); k < loSqrt; k++ {
 		d, j = distance[k], k
 	}
 }
-for frags > 1 {
-	@<Connect fragment 0 with fragment |j|; also compute |j| and |d| for the next round@>
-}
+for frags > 1 @<Connect fragment 0 with fragment |j|; also compute |j| and |d| for the next round@>
 
 @ Here |j| is the column achieving the smallest distance, |d|.
 
 @<Connect fragment 0 with fragment |j|; also compute |j| and |d| for the next round@>=
-if d == inf {
-	return infinity // the graph isn't connected
-}
-s.mems++; distance[j] = -1 // fragment |j| now will join up with fragment 0
-totLen += d
-if s.verbose {
-	a := distArc[j]
-	s.report(a.Partner.Tip, a.Tip, a.Len)
-}
-frags--
-d = inf
-for k := int64(1); k < loSqrt; k++ {
-	if s.mems++; distance[k] >= 0 {
-		if s.mems++; *matx(j, k) < distance[k] {
-			s.mems++; distance[k] = *matx(j, k)
-			distArc[k] = *matxArc(j, k)
-		}
-		if distance[k] < d {
-			d, kk = distance[k], k
+{
+	if d == inf {
+		return infinity // the graph isn't connected
+	}
+	s.mems++; distance[j] = -1 // fragment |j| now will join up with fragment 0
+	totLen += d
+	if s.verbose {
+		a := distArc[j]
+		s.report(a.Partner.Tip, a.Tip, a.Len)
+	}
+	frags--
+	d = inf
+	for k := int64(1); k < loSqrt; k++ {
+		if s.mems++; distance[k] >= 0 {
+			if s.mems++; *matx(j, k) < distance[k] {
+				s.mems++; distance[k] = *matx(j, k)
+				distArc[k] = *matxArc(j, k)
+			}
+			if distance[k] < d {
+				d, kk = distance[k], k
+			}
 		}
 	}
+	j = kk
 }
-j = kk
 
 @* Conclusions. The winning algorithm, of the four methods considered here,
 on problems of the size considered here, with respect to mem counting, is

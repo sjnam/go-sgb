@@ -481,9 +481,7 @@ compression, but the extra complication is rarely worth the trouble.
 @<Pass over |a| from bottom right to top left, looking for new regions@>=
 for k, apos := m, n*(m+1)-1; k >= 0; k-- {
 	for l := n - 1; l >= 0; l, apos = l-1, apos-1 {
-		if k < m {
-			@<Update |a[apos]|, |f|, and |regs| for the pixel in position $[k,l]$@>
-		}
+		if k < m @<Update |a[apos]|, |f|, and |regs| for the pixel in position $[k,l]$@>
 		if k > 0 && l < n-1 && a[apos-n] == a[apos-n+1] {
 			f[l+1] = l
 		}
@@ -492,18 +490,20 @@ for k, apos := m, n*(m+1)-1; k >= 0; k-- {
 }
 
 @ @<Update |a[apos]|, |f|, and |regs| for the pixel in position $[k,l]$@>=
-if k > 0 && a[apos-n] == a[apos] {
-	j := l
-	for f[j] != j {
-		j = f[j] // find the first element
+{
+	if k > 0 && a[apos-n] == a[apos] {
+		j := l
+		for f[j] != j {
+			j = f[j] // find the first element
+		}
+		f[j] = l // link it to the new first element
+		a[apos] = l
+	} else if f[l] == l {
+		a[apos] = -1 - a[apos]
+		regs++ // new region found
+	} else {
+		a[apos] = f[l]
 	}
-	f[j] = l // link it to the new first element
-	a[apos] = l
-} else if f[l] == l {
-	a[apos] = -1 - a[apos]
-	regs++ // new region found
-} else {
-	a[apos] = f[l]
 }
 
 @ @<Set up a graph with |regs| vertices@>=
@@ -530,9 +530,7 @@ for k, aloc := int64(0), int64(0); k < m; k++ {
 	for l := int64(0); l < n; l, aloc = l+1, aloc+1 { // |aloc=k*n+l|
 		w := u[l] // vertex corresponding to position $[k-1,l]$
 		var v *gbgraph.Vertex // vertex corresponding to position $[k,l]$
-		if a[aloc] < 0 {
-			@<Let |v| be a new vertex, for the region that begins here@>
-		} else {
+		if a[aloc] < 0 @<Let |v| be a new vertex, for the region that begins here@>@/ else {
 			v = u[a[aloc]]
 		}
 		u[l] = v
@@ -547,11 +545,13 @@ for k, aloc := int64(0), int64(0); k < m; k++ {
 }
 
 @ @<Let |v| be a new vertex, for the region that begins here@>=
-v = &newGraph.Vertices[regs]
-v.Name = strconv.FormatInt(regs, 10)
-v.X.I = -a[aloc] - 1 // |pixel_value|
-v.Y.I = aloc // |first_pixel|
-regs++
+{
+	v = &newGraph.Vertices[regs]
+	v.Name = strconv.FormatInt(regs, 10)
+	v.X.I = -a[aloc] - 1 // |pixel_value|
+	v.Y.I = aloc // |first_pixel|
+	regs++
+}
 
 @ The |adjac| routine makes two vertices adjacent, if they aren't already.
 A faster way to recognize duplicates would probably speed things up.

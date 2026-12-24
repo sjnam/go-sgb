@@ -82,9 +82,8 @@ func TestOpenChecksHeader(t *testing.T) {
 		{"third line", 2, BadThirdLine},
 		{"fourth line", 3, BadFourthLine},
 	}
-	for _, c := range cases {
-
-//line gbio.gw:687
+	for _, c := range cases /*line gbio.gw:685*/ {
+//line gbio.gw:686
 		lines := splitLines(good)
 		lines[c.line] = "x"
 		dir := t.TempDir()
@@ -97,9 +96,8 @@ func TestOpenChecksHeader(t *testing.T) {
 		if !ok || ioe&c.want == 0 {
 			t.Errorf("The %s was spoiled, but the error is %v", c.name, err)
 		}
-
-//line gbio.gw:679
-	}
+	} /*line gbio.gw:677*/
+//line gbio.gw:678
 
 //line gbio.gw:704
 	if _, err := Open(filepath.Join(t.TempDir(), "missing.dat")); err == nil {
@@ -123,7 +121,7 @@ func TestOpenChecksHeader(t *testing.T) {
 		t.Error("The checksum is wrong, but Close didn't notice")
 	}
 
-//line gbio.gw:681
+//line gbio.gw:679
 }
 
 //line gbio.gw:730

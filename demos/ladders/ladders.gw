@@ -129,9 +129,7 @@ var (
 	dir     = "data" // the directory that contains \.{words.dat}
 )
 @<Prepare to complain about bad options@>
-for _, arg := range os.Args[1:] {
-	@<Interpret the option |arg|@>
-}
+for _, arg := range os.Args[1:] @<Interpret the option |arg|@>
 if alph || randm {
 	freq = false
 }
@@ -144,27 +142,29 @@ strip off the first two characters and convert the rest.
 @^UNIX dependencies@>
 
 @<Interpret the option |arg|@>=
-switch {
-case arg == "-v":
-	verbose = true
-case arg == "-a":
-	alph = true
-case arg == "-f":
-	freq = true
-case arg == "-h":
-	heur = true
-case arg == "-e":
-	echo = true
-case strings.HasPrefix(arg, "-n"):
-	n, randm = number(arg[2:]), false
-case strings.HasPrefix(arg, "-r"):
-	n, randm = number(arg[2:]), true
-case strings.HasPrefix(arg, "-s"):
-	seed = number(arg[2:])
-case strings.HasPrefix(arg, "-d"):
-	dir = arg[2:]
-default:
-	usage()
+{
+	switch {
+	case arg == "-v":
+		verbose = true
+	case arg == "-a":
+		alph = true
+	case arg == "-f":
+		freq = true
+	case arg == "-h":
+		heur = true
+	case arg == "-e":
+		echo = true
+	case strings.HasPrefix(arg, "-n"):
+		n, randm = number(arg[2:]), false
+	case strings.HasPrefix(arg, "-r"):
+		n, randm = number(arg[2:]), true
+	case strings.HasPrefix(arg, "-s"):
+		seed = number(arg[2:])
+	case strings.HasPrefix(arg, "-d"):
+		dir = arg[2:]
+	default:
+		usage()
+	}
 }
 
 @ @<Prepare to complain about bad options@>=
@@ -311,9 +311,7 @@ var uu, vv *gbgraph.Vertex // start and goal vertices in |gg|
 @<Define the |plantNewEdge| function@>
 @<Put the |start| word into |gg|, and let |uu| point to it@>
 @<Put the |goal| word into |gg|, and let |vv| point to it@>
-if gg.N == g.N+2 {
-	@<Check if |start| is adjacent to |goal|@>
-}
+if gg.N == g.N+2 @<Check if |start| is adjacent to |goal|@>
 
 @ The |FindWord| procedure returns |nil| if it can't find the given word
 in the graph just constructed by |Words|. In that case it has applied its
@@ -374,10 +372,12 @@ to be adjacent to each other yet not in the original graph. We had
 better fix this, otherwise the computer will look stupid.
 
 @<Check if |start| is adjacent to |goal|@>=
-if hammDist(start, goal) == 1 {
-	gg.N--           // temporarily pretend |vv| hasn't been added yet
-	plantNewEdge(uu) // make |vv| adjacent to |uu|
-	gg.N++           // and recognize it again
+{
+	if hammDist(start, goal) == 1 {
+		gg.N--           // temporarily pretend |vv| hasn't been added yet
+		plantNewEdge(uu) // make |vv| adjacent to |uu|
+		gg.N++           // and recognize it again
+	}
 }
 
 @ The Hamming distance between words is the number of character positions

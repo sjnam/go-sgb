@@ -68,9 +68,7 @@ func main() {
 	@<Scan the command-line options@>
 	@<Obtain the graph |g|; exit if that's impossible@>
 	fmt.Printf("Biconnectivity analysis of %s\n\n", g.ID)
-	if verbose > 0 {
-		@<Print the cast of selected characters@>
-	}
+	if verbose > 0 @<Print the cast of selected characters@>
 	@<Perform the Hopcroft-Tarjan algorithm on |g|@>
 }
 
@@ -169,15 +167,17 @@ set by |Book|, namely the \\{in\_count} |v.Y.I| and the \\{out\_count} |v.X.I|; 
 character's description.
 
 @<Print the cast of selected characters@>=
-for v := range g.AllVertices() {
-	if verbose == 1 {
-		fmt.Printf("%s=%s\n", vertexName(v), v.Name)
-	} else {
-		fmt.Printf("%s=%s, %s [weight %d]\n", vertexName(v), v.Name, v.Z.S,
-			i*v.Y.I+o*v.X.I)
+{
+	for v := range g.AllVertices() {
+		if verbose == 1 {
+			fmt.Printf("%s=%s\n", vertexName(v), v.Name)
+		} else {
+			fmt.Printf("%s=%s, %s [weight %d]\n", vertexName(v), v.Name, v.Z.S,
+				i*v.Y.I+o*v.X.I)
+		}
 	}
+	fmt.Println()
 }
-fmt.Println()
 
 @*The algorithm.
 The Hopcroft-Tarjan algorithm is inherently recursive. We will
@@ -361,9 +361,7 @@ The search will find the bicomponents of all unseen vertices reachable from~|vv|
 v := vv
 v.Y.V = &dummy
 @<Make vertex |v| active@>
-for v != &dummy {
-	@<Explore one step from the current vertex~|v|@>
-}
+for v != &dummy @<Explore one step from the current vertex~|v|@>
 
 @ @<Make vertex |v| active@>=
 nn++
@@ -379,27 +377,27 @@ depending on whether the current vertex stays where it is, moves
 to a new child, or backtracks to a parent.
 
 @<Explore one step from the current vertex~|v|@>=
-if a := v.X.A; a != nil { // |a| is |v|'s first remaining untagged arc
-	u := a.Tip     // a vertex adjacent to |v|
-	v.X.A = a.Next // tag the arc from |v| to |u|
-	if u.Z.I != 0 { // we've seen |u| already
-		if u.Z.I < v.V.V.Z.I {
-			v.V.V = u // non-tree arc, just update |v.min|
+{
+	if a := v.X.A; a != nil { // |a| is |v|'s first remaining untagged arc
+		u := a.Tip     // a vertex adjacent to |v|
+		v.X.A = a.Next // tag the arc from |v| to |u|
+		if u.Z.I != 0 { // we've seen |u| already
+			if u.Z.I < v.V.V.Z.I {
+				v.V.V = u // non-tree arc, just update |v.min|
+			}
+		} else { // |u| is presently unseen
+			u.Y.V = v // the arc from |v| to |u| is a new tree arc
+			v = u     // |u| will now be the current vertex
+			@<Make vertex |v| active@>
 		}
-	} else { // |u| is presently unseen
-		u.Y.V = v // the arc from |v| to |u| is a new tree arc
-		v = u     // |u| will now be the current vertex
-		@<Make vertex |v| active@>
+	} else { // all arcs from |v| are tagged, so |v| matures
+		u := v.Y.V // prepare to backtrack in the tree
+		if v.V.V == u @<Settle |v| and its active descendants, reporting a bicomponent@>@/ else if v.V.V.Z.I < u.V.V.Z.I {
+			u.V.V = v.V.V // the arc from |u| to |v| has just matured,
+				// making |v.min| visible from |u|
+		}
+		v = u // the former parent of |v| is the new current vertex |v|
 	}
-} else { // all arcs from |v| are tagged, so |v| matures
-	u := v.Y.V // prepare to backtrack in the tree
-	if v.V.V == u {
-		@<Settle |v| and its active descendants, reporting a bicomponent@>
-	} else if v.V.V.Z.I < u.V.V.Z.I {
-		u.V.V = v.V.V // the arc from |u| to |v| has just matured,
-			// making |v.min| visible from |u|
-	}
-	v = u // the former parent of |v| is the new current vertex |v|
 }
 
 @ The elements of the active stack are always in order by rank, and
@@ -448,20 +446,22 @@ We print out enough information for a reader to verify the
 biconnectedness of the claimed component easily.
 
 @<Settle |v| and its active descendants, reporting a bicomponent@>=
-if u == &dummy { // |activeStack| contains just |v|
-	if articPt != nil {
-		fmt.Printf(" and %s (this ends a connected component of the graph)\n",
-			vertexName(articPt))
+{
+	if u == &dummy { // |activeStack| contains just |v|
+		if articPt != nil {
+			fmt.Printf(" and %s (this ends a connected component of the graph)\n",
+				vertexName(articPt))
+		} else {
+			fmt.Printf("Isolated vertex %s\n", vertexName(v))
+		}
+		activeStack, articPt = nil, nil
 	} else {
-		fmt.Printf("Isolated vertex %s\n", vertexName(v))
+		if articPt != nil {
+			fmt.Printf(" and articulation point %s\n", vertexName(articPt))
+		}
+		@<Remove |v| and all its successors on the active stack@>
+		articPt = u // the printout will be finished later
 	}
-	activeStack, articPt = nil, nil
-} else {
-	if articPt != nil {
-		fmt.Printf(" and articulation point %s\n", vertexName(articPt))
-	}
-	@<Remove |v| and all its successors on the active stack@>
-	articPt = u // the printout will be finished later
 }
 
 @ @<Remove |v| and all its successors on the active stack@>=

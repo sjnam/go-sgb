@@ -203,9 +203,8 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 //line gblisa.gw:482
 	for k, apos := m, n*(m+1)-1; k >= 0; k-- {
 		for l := n - 1; l >= 0; l, apos = l-1, apos-1 {
-			if k < m {
-
-//line gblisa.gw:495
+			if k < m /*line gblisa.gw:493*/ {
+//line gblisa.gw:494
 				if k > 0 && a[apos-n] == a[apos] {
 					j := l
 					for f[j] != j {
@@ -219,9 +218,8 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 				} else {
 					a[apos] = f[l]
 				}
-
-//line gblisa.gw:486
-			}
+			} /*line gblisa.gw:484*/
+//line gblisa.gw:485
 			if k > 0 && l < n-1 && a[apos-n] == a[apos-n+1] {
 				f[l+1] = l
 			}
@@ -247,17 +245,15 @@ func PlaneLisa(m, n int64, // number of rows and columns desired
 		for l := int64(0); l < n; l, aloc = l+1, aloc+1 { // |aloc=k*n+l|
 			w := u[l]             // vertex corresponding to position $[k-1,l]$
 			var v *gbgraph.Vertex // vertex corresponding to position $[k,l]$
-			if a[aloc] < 0 {
-
-//line gblisa.gw:550
+			if a[aloc] < 0 /*line gblisa.gw:548*/ {
+//line gblisa.gw:549
 				v = &newGraph.Vertices[regs]
 				v.Name = strconv.FormatInt(regs, 10)
 				v.X.I = -a[aloc] - 1 // |pixel_value|
 				v.Y.I = aloc         // |first_pixel|
 				regs++
-
-//line gblisa.gw:535
-			} else {
+			} else /*line gblisa.gw:533*/ {
+//line gblisa.gw:534
 				v = u[a[aloc]]
 			}
 			u[l] = v

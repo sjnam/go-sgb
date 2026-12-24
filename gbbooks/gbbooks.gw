@@ -421,22 +421,24 @@ chapter but were omitted from the graph. Thus the |in_count| and
 for characters.
 
 @<Read the chapter information again, creating bipartite edges@>=
-for _, p := range nodes {
-	p.Data.chap = 0
-}
-for k := int64(1); !f.EOF(); k++ {
-	s := f.String(':') // read the chapter number
-	if s[0] == '&' {
-		k--
+{
+	for _, p := range nodes {
+		p.Data.chap = 0
 	}
-	if k >= firstChapter && k <= lastChapter {
-		u := &newGraph.Vertices[chapBase+k]
-		if s[0] != '&' {
-			u.Name = strings.TrimSuffix(s, "\n")
+	for k := int64(1); !f.EOF(); k++ {
+		s := f.String(':') // read the chapter number
+		if s[0] == '&' {
+			k--
 		}
-		@<Make |u| adjacent to the characters of chapter |k|@>
+		if k >= firstChapter && k <= lastChapter {
+			u := &newGraph.Vertices[chapBase+k]
+			if s[0] != '&' {
+				u.Name = strings.TrimSuffix(s, "\n")
+			}
+			@<Make |u| adjacent to the characters of chapter |k|@>
+		}
+		f.NextLine()
 	}
-	f.NextLine()
 }
 
 @ @<Make |u| adjacent to the characters of chapter |k|@>=
@@ -460,22 +462,22 @@ utility field |chap_no| of the corresponding |Arc| record. (That is, |a.A.I|
 holds a chapter number.)
 
 @<Read the chapter information again, creating edges for encounters@>=
-var clique []*gbgraph.Vertex // pointers to vertices in the current clique
-for k := int64(1); !f.EOF(); k++ {
-	if strings.HasPrefix(f.String(':'), "&") { // read the chapter number
-		k--
-	}
-	if k >= firstChapter && k <= lastChapter {
-		for c := f.Char(); c != '\n'; {
-			@<Read a clique, and set |c| to the character that follows it@>
-			for i, u := range clique {
-				for _, v := range clique[i+1:] {
-					@<Make the vertices |u| and |v| adjacent, if they aren't already@>
+{
+	var clique []*gbgraph.Vertex // pointers to vertices in the current clique
+	for k := int64(1); !f.EOF(); k++ {
+		if strings.HasPrefix(f.String(':'), "&") { // read the chapter number
+			k--
+		}
+		if k >= firstChapter && k <= lastChapter {
+			for c := f.Char(); c != '\n'; {
+				@<Read a clique, and set |c| to the character that follows it@>
+				for i, u := range clique {
+					for _, v := range clique[i+1:] @<Make the vertices |u| and |v| adjacent, if they aren't already@>
 				}
 			}
 		}
+		f.NextLine()
 	}
-	f.NextLine()
 }
 
 @ @<Read a clique, and set |c| to the character that follows it@>=
@@ -487,14 +489,16 @@ for c = ','; c == ','; c = f.Char() { // repeat until end of the clique
 }
 
 @ @<Make the vertices |u| and |v| adjacent, if they aren't already@>=
-a := u.Arcs
-for a != nil && a.Tip != v {
-	a = a.Next
-}
-if a == nil { // not found, so they weren't already adjacent
-	newGraph.NewEdge(u, v, 1)
-	a = u.Arcs // the new edge consists of arcs |a| and |a.Partner|
-	a.A.I, a.Partner.A.I = k, k
+{
+	a := u.Arcs
+	for a != nil && a.Tip != v {
+		a = a.Next
+	}
+	if a == nil { // not found, so they weren't already adjacent
+		newGraph.NewEdge(u, v, 1)
+		a = u.Arcs // the new edge consists of arcs |a| and |a.Partner|
+		a.A.I, a.Partner.A.I = k, k
+	}
 }
 
 @*Administration.
@@ -558,11 +562,7 @@ if err != nil {
 }
 defer f.RawClose()
 @<Read the data about characters again, noting names and descriptions@>
-if bipartite {
-	@<Read the chapter information again, creating bipartite edges@>
-} else {
-	@<Read the chapter information again, creating edges for encounters@>
-}
+if bipartite @<Read the chapter information again, creating bipartite edges@>@/ else @<Read the chapter information again, creating edges for encounters@>
 if f.Close() != nil {
 	return nil, gbgraph.Impossible + 2
 		// again, can hardly happen the second time around

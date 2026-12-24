@@ -30,16 +30,16 @@ const maxNNN = 1000000000
 const shortImap = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
 	"abcdefghijklmnopqrstuvwxyz_^~&@,;.:?!%#$+-*/|<=>()[]{}`'"
 
-//line gbbasic.gw:2125
+//line gbbasic.gw:2126
 const (
 	Cartesian = iota
 	Direct
 	Strong
 
-//line gbbasic.gw:2129
+//line gbbasic.gw:2130
 )
 
-//line gbbasic.gw:2321
+//line gbbasic.gw:2322
 const IndGraph = 1000000000 // when |ind| is a billion or more, we'll look at |Y.G|
 
 //line gbbasic.gw:78
@@ -282,9 +282,8 @@ func Simplex(n int64, // the constant sum of all coordinates
 	if n0 < 0 {
 		k, d, n1, n2, n3, n4 = 2, -n0, 0, 0, 0, 0
 		nn[0] = n
-	} else {
-
-//line gbbasic.gw:568
+	} else /*line gbbasic.gw:566*/ {
+//line gbbasic.gw:567
 		switch {
 		case n1 <= 0:
 			k, d, n2, n3, n4 = 2, -n1, 0, 0, 0
@@ -299,9 +298,8 @@ func Simplex(n int64, // the constant sum of all coordinates
 		}
 		n0, n1, n2, n3, n4 = min(n0, n), min(n1, n), min(n2, n), min(n3, n), min(n4, n)
 		nn[0], nn[1], nn[2], nn[3], nn[4] = n0, n1, n2, n3, n4
-
-//line gbbasic.gw:557
-	}
+	} /*line gbbasic.gw:555*/
+//line gbbasic.gw:556
 	if d == 0 {
 		d = k - 2
 	}
@@ -315,7 +313,7 @@ func Simplex(n int64, // the constant sum of all coordinates
 		nn[k] = nn[j]
 	}
 
-//line gbbasic.gw:563
+//line gbbasic.gw:561
 	// now |nn[0]| through |nn[d]| are set up
 
 //line gbbasic.gw:542
@@ -328,9 +326,8 @@ func Simplex(n int64, // the constant sum of all coordinates
 	for k := range nn[0] + 1 {
 		coef[k] = 1
 	} // now |coef| represents the coefficients of $1+z+\cdots+z^{n_0}$
-	for j := int64(1); j <= d; j++ {
-
-//line gbbasic.gw:614
+	for j := int64(1); j <= d; j++ /*line gbbasic.gw:612*/ {
+//line gbbasic.gw:613
 		for k, i := n, n-nn[j]-1; i >= 0; k, i = k-1, i-1 {
 			coef[k] -= coef[i]
 		}
@@ -342,9 +339,8 @@ func Simplex(n int64, // the constant sum of all coordinates
 			}
 			coef[k] = s
 		}
-
-//line gbbasic.gw:603
-	}
+	} /*line gbbasic.gw:601*/
+//line gbbasic.gw:602
 	newGraph := gbgraph.NewGraph(coef[n])
 
 //line gbbasic.gw:585
@@ -467,9 +463,8 @@ func Subsets(n int64, // the number of elements in the multiset
 	if n0 < 0 {
 		k, d, n1, n2, n3, n4 = 2, -n0, 0, 0, 0, 0
 		nn[0] = n
-	} else {
-
-//line gbbasic.gw:568
+	} else /*line gbbasic.gw:566*/ {
+//line gbbasic.gw:567
 		switch {
 		case n1 <= 0:
 			k, d, n2, n3, n4 = 2, -n1, 0, 0, 0
@@ -484,9 +479,8 @@ func Subsets(n int64, // the number of elements in the multiset
 		}
 		n0, n1, n2, n3, n4 = min(n0, n), min(n1, n), min(n2, n), min(n3, n), min(n4, n)
 		nn[0], nn[1], nn[2], nn[3], nn[4] = n0, n1, n2, n3, n4
-
-//line gbbasic.gw:557
-	}
+	} /*line gbbasic.gw:555*/
+//line gbbasic.gw:556
 	if d == 0 {
 		d = k - 2
 	}
@@ -500,7 +494,7 @@ func Subsets(n int64, // the number of elements in the multiset
 		nn[k] = nn[j]
 	}
 
-//line gbbasic.gw:563
+//line gbbasic.gw:561
 	// now |nn[0]| through |nn[d]| are set up
 
 //line gbbasic.gw:805
@@ -513,9 +507,8 @@ func Subsets(n int64, // the number of elements in the multiset
 	for k := range nn[0] + 1 {
 		coef[k] = 1
 	} // now |coef| represents the coefficients of $1+z+\cdots+z^{n_0}$
-	for j := int64(1); j <= d; j++ {
-
-//line gbbasic.gw:614
+	for j := int64(1); j <= d; j++ /*line gbbasic.gw:612*/ {
+//line gbbasic.gw:613
 		for k, i := n, n-nn[j]-1; i >= 0; k, i = k-1, i-1 {
 			coef[k] -= coef[i]
 		}
@@ -527,9 +520,8 @@ func Subsets(n int64, // the number of elements in the multiset
 			}
 			coef[k] = s
 		}
-
-//line gbbasic.gw:603
-	}
+	} /*line gbbasic.gw:601*/
+//line gbbasic.gw:602
 	newGraph := gbgraph.NewGraph(coef[n])
 
 //line gbbasic.gw:812
@@ -652,9 +644,8 @@ func Perms(n0, n1, n2, n3, n4 int64, // composition of the multiset
 	if n0 < 0 {
 		k, d, n1, n2, n3, n4 = 2, -n0, 0, 0, 0, 0
 		nn[0] = n
-	} else {
-
-//line gbbasic.gw:568
+	} else /*line gbbasic.gw:566*/ {
+//line gbbasic.gw:567
 		switch {
 		case n1 <= 0:
 			k, d, n2, n3, n4 = 2, -n1, 0, 0, 0
@@ -669,9 +660,8 @@ func Perms(n0, n1, n2, n3, n4 int64, // composition of the multiset
 		}
 		n0, n1, n2, n3, n4 = min(n0, n), min(n1, n), min(n2, n), min(n3, n), min(n4, n)
 		nn[0], nn[1], nn[2], nn[3], nn[4] = n0, n1, n2, n3, n4
-
-//line gbbasic.gw:557
-	}
+	} /*line gbbasic.gw:555*/
+//line gbbasic.gw:556
 	if d == 0 {
 		d = k - 2
 	}
@@ -685,7 +675,7 @@ func Perms(n0, n1, n2, n3, n4 int64, // composition of the multiset
 		nn[k] = nn[j]
 	}
 
-//line gbbasic.gw:563
+//line gbbasic.gw:561
 	// now |nn[0]| through |nn[d]| are set up
 
 //line gbbasic.gw:974
@@ -986,18 +976,16 @@ func Binary(n int64, // the number of internal nodes
 	var nverts int64 // the number of vertices
 	nn := make([]int64, n+2)
 	nn[0], nn[1] = 1, 1
-	if n >= 20 && maxHeight >= 6 {
-
-//line gbbasic.gw:1438
+	if n >= 20 && maxHeight >= 6 /*line gbbasic.gw:1436*/ {
+//line gbbasic.gw:1437
 		d := int64(1)<<maxHeight - 1 - n
 		if d > 8 {
 			return nil, gbgraph.BadSpecs + 1 // too many vertices
 		}
 		if d >= 0 {
 			for j := int64(2); j <= maxHeight; j++ {
-				for k := d; k > 0; k-- {
-
-//line gbbasic.gw:1455
+				for k := d; k > 0; k-- /*line gbbasic.gw:1453*/ {
+//line gbbasic.gw:1454
 					ss := 0.0
 					for i := range k + 1 {
 						ss += float64(nn[i]) * float64(nn[k-i])
@@ -1010,18 +998,16 @@ func Binary(n int64, // the number of internal nodes
 						s += nn[i] * nn[k-i] // overflow impossible
 					}
 					nn[k] = s
-
-//line gbbasic.gw:1446
-				}
+				} /*line gbbasic.gw:1443*/
+//line gbbasic.gw:1444
 				if i := int64(1)<<j - 1; i <= d {
 					nn[i]++ // add $z^{1-2^j}$
 				}
 			}
 			nverts = nn[d]
 		}
-
-//line gbbasic.gw:1417
-	} else {
+	} else /*line gbbasic.gw:1415*/ {
+//line gbbasic.gw:1416
 		for j := int64(2); j <= maxHeight; j++ {
 			for k := n - 1; k > 0; k-- {
 				s := int64(0)
@@ -1353,9 +1339,8 @@ func Intersection(g, gg *Graph, // graphs to be intersected
 			u := &newGraph.Vertices[j]
 			if u.U.V == vv {
 				l := max(u.W.I, a.Len)
-				if u.V.I < 0 {
-
-//line gbbasic.gw:1889
+				if u.V.I < 0 /*line gbbasic.gw:1887*/ {
+//line gbbasic.gw:1888
 					b := u.Z.A // previous arc or edge from |vv| to |u|
 					if l < b.Len {
 
@@ -1365,13 +1350,10 @@ func Intersection(g, gg *Graph, // graphs to be intersected
 							b.Partner.Len = l
 						}
 
-//line gbbasic.gw:1892
+//line gbbasic.gw:1891
 					}
-
-//line gbbasic.gw:1862
-				} else {
-
-//line gbbasic.gw:1870
+				} else /*line gbbasic.gw:1860*/ /*line gbbasic.gw:1866*/ {
+//line gbbasic.gw:1867
 					if directed {
 						newGraph.NewArc(vv, u, l)
 					} else {
@@ -1383,7 +1365,7 @@ func Intersection(g, gg *Graph, // graphs to be intersected
 						a = a.Next
 					}
 
-//line gbbasic.gw:1876
+//line gbbasic.gw:1873
 					if !multi {
 						u.Z.A = vv.Arcs
 						u.V.I = -1
@@ -1392,9 +1374,8 @@ func Intersection(g, gg *Graph, // graphs to be intersected
 					} else {
 						u.V.I--
 					}
-
-//line gbbasic.gw:1864
-				}
+				} /*line gbbasic.gw:1860*/
+//line gbbasic.gw:1861
 			}
 		}
 	}
@@ -1418,7 +1399,7 @@ func Lines(g *Graph, // graph whose lines will become vertices
 		return nil, gbgraph.MissingOperand // where is |g|?
 	}
 
-//line gbbasic.gw:1982
+//line gbbasic.gw:1978
 	m := g.M // the number of lines
 	if !directed {
 		m /= 2
@@ -1434,7 +1415,7 @@ scan:
 		for a := v.Arcs; a != nil; a = a.Next {
 			vv := a.Tip
 
-//line gbbasic.gw:2009
+//line gbbasic.gw:2003
 			j := g.Index(vv)
 			if !directed && j < i {
 				continue
@@ -1444,9 +1425,9 @@ scan:
 				break scan
 			}
 
-//line gbbasic.gw:1997
+//line gbbasic.gw:1993
 
-//line gbbasic.gw:2036
+//line gbbasic.gw:2033
 			u := &newGraph.Vertices[t]
 			u.U.V, u.V.V, u.W.A = v, vv, a
 			if directed {
@@ -1460,24 +1441,23 @@ scan:
 				}
 			}
 
-//line gbbasic.gw:1998
+//line gbbasic.gw:1994
 
-//line gbbasic.gw:2019
+//line gbbasic.gw:2013
 			if !mapped {
 				v.Z.V, u.Z.V = u, v.Z.V
 				mapped = true
 			}
 
-//line gbbasic.gw:1999
+//line gbbasic.gw:1995
 			t++
 		}
 	}
-	if bad || t != m {
-
-//line gbbasic.gw:2025
+	if bad || t != m /*line gbbasic.gw:2019*/ {
+//line gbbasic.gw:2020
 		m = t
 
-//line gbbasic.gw:1963
+//line gbbasic.gw:1959
 		var v *Vertex // the vertex of |g| that was most recently restored
 		for i := range m {
 			u := &newGraph.Vertices[i]
@@ -1491,17 +1471,15 @@ scan:
 			}
 		}
 
-//line gbbasic.gw:2027
+//line gbbasic.gw:2022
 		return nil, gbgraph.InvalidOperand
 		// |g| did not obey the conventions for an undirected graph
 
-//line gbbasic.gw:2004
-	}
+	} /*line gbbasic.gw:1998*/
 
 //line gbbasic.gw:1934
-	if directed {
-
-//line gbbasic.gw:2055
+	if directed /*line gbbasic.gw:2052*/ {
+//line gbbasic.gw:2053
 		for i := range m {
 			u := &newGraph.Vertices[i]
 			if v := u.V.V; v.Arcs != nil { // |v.Z.V| has been set up
@@ -1510,10 +1488,7 @@ scan:
 				}
 			}
 		}
-
-//line gbbasic.gw:1936
-	} else {
-
+	} else /*line gbbasic.gw:1934*/ /*line gbbasic.gw:2072*/ {
 //line gbbasic.gw:2073
 		for i := range m {
 			u := &newGraph.Vertices[i]
@@ -1537,11 +1512,10 @@ scan:
 				}
 			}
 		}
+	} /*line gbbasic.gw:1934*/
+//line gbbasic.gw:1935
 
-//line gbbasic.gw:1938
-	}
-
-//line gbbasic.gw:1963
+//line gbbasic.gw:1959
 	var v *Vertex // the vertex of |g| that was most recently restored
 	for i := range m {
 		u := &newGraph.Vertices[i]
@@ -1555,16 +1529,16 @@ scan:
 		}
 	}
 
-//line gbbasic.gw:1940
+//line gbbasic.gw:1936
 	return newGraph, nil
 }
 
-//line gbbasic.gw:2050
+//line gbbasic.gw:2047
 func procrustes(s string, n int) string {
 	return s[:min(len(s), n)]
 }
 
-//line gbbasic.gw:2132
+//line gbbasic.gw:2133
 func Product(g, gg *Graph, // graphs to be multiplied
 	typ int64, // |Cartesian|, |Direct|, or |Strong|
 	directed bool) (*Graph, error) { // should the graph be directed?
@@ -1572,7 +1546,7 @@ func Product(g, gg *Graph, // graphs to be multiplied
 		return nil, gbgraph.MissingOperand // where are |g| and |gg|?
 	}
 
-//line gbbasic.gw:2156
+//line gbbasic.gw:2153
 	if float64(g.N)*float64(gg.N) > maxNNN {
 		return nil, gbgraph.VeryBadSpecs // way too many vertices
 	}
@@ -1593,10 +1567,9 @@ func Product(g, gg *Graph, // graphs to be multiplied
 	newGraph.MakeDoubleCompoundID("product(", g, ",", gg,
 		fmt.Sprintf(",%d,%d)", tt, bit(directed)))
 
-//line gbbasic.gw:2139
-	if typ&1 == 0 {
-
-//line gbbasic.gw:2177
+//line gbbasic.gw:2140
+	if typ&1 == 0 /*line gbbasic.gw:2174*/ {
+//line gbbasic.gw:2175
 		for i := range gg.N {
 			for a := gg.Vertices[i].Arcs; a != nil; a = a.Next {
 				j := gg.Index(a.Tip)
@@ -1606,14 +1579,14 @@ func Product(g, gg *Graph, // graphs to be multiplied
 				for k := range g.N {
 					u, v, l := pair(k, i), pair(k, j), a.Len
 
-//line gbbasic.gw:2193
+//line gbbasic.gw:2192
 					if directed {
 						newGraph.NewArc(u, v, l)
 					} else {
 						newGraph.NewEdge(u, v, l)
 					}
 
-//line gbbasic.gw:2186
+//line gbbasic.gw:2184
 				}
 
 //line gbbasic.gw:1821
@@ -1621,11 +1594,11 @@ func Product(g, gg *Graph, // graphs to be multiplied
 					a = a.Next
 				}
 
-//line gbbasic.gw:2188
+//line gbbasic.gw:2186
 			}
 		}
 
-//line gbbasic.gw:2200
+//line gbbasic.gw:2199
 		for i := range g.N {
 			for a := g.Vertices[i].Arcs; a != nil; a = a.Next {
 				j := g.Index(a.Tip)
@@ -1635,14 +1608,14 @@ func Product(g, gg *Graph, // graphs to be multiplied
 				for k := range gg.N {
 					u, v, l := pair(i, k), pair(j, k), a.Len
 
-//line gbbasic.gw:2193
+//line gbbasic.gw:2192
 					if directed {
 						newGraph.NewArc(u, v, l)
 					} else {
 						newGraph.NewEdge(u, v, l)
 					}
 
-//line gbbasic.gw:2209
+//line gbbasic.gw:2208
 				}
 
 //line gbbasic.gw:1821
@@ -1650,14 +1623,14 @@ func Product(g, gg *Graph, // graphs to be multiplied
 					a = a.Next
 				}
 
-//line gbbasic.gw:2211
+//line gbbasic.gw:2210
 			}
 		}
 
+//line gbbasic.gw:2189
+	} /*line gbbasic.gw:2140*/
 //line gbbasic.gw:2141
-	}
-	if typ != 0 {
-
+	if typ != 0 /*line gbbasic.gw:2214*/ {
 //line gbbasic.gw:2215
 		for i := range g.N {
 			for a := g.Vertices[i].Arcs; a != nil; a = a.Next {
@@ -1669,7 +1642,7 @@ func Product(g, gg *Graph, // graphs to be multiplied
 					for aa := range gg.Vertices[k].AllArcs() {
 						u, v, l := pair(i, k), pair(j, gg.Index(aa.Tip)), min(a.Len, aa.Len)
 
-//line gbbasic.gw:2193
+//line gbbasic.gw:2192
 						if directed {
 							newGraph.NewArc(u, v, l)
 						} else {
@@ -1688,13 +1661,12 @@ func Product(g, gg *Graph, // graphs to be multiplied
 //line gbbasic.gw:2228
 			}
 		}
-
-//line gbbasic.gw:2144
-	}
+	} /*line gbbasic.gw:2141*/
+//line gbbasic.gw:2142
 	return newGraph, nil
 }
 
-//line gbbasic.gw:2281
+//line gbbasic.gw:2282
 func BiComplete(n1 int64, // size of first part
 	n2 int64, // size of second part
 	directed bool) (*Graph, error) { // should all arcs go from first part to second?
@@ -1713,7 +1685,7 @@ func BiComplete(n1 int64, // size of first part
 	return newGraph, nil
 }
 
-//line gbbasic.gw:2330
+//line gbbasic.gw:2331
 func Wheel(n int64, // size of the rim
 	n1 int64, // number of center points
 	directed bool) (*Graph, error) { // should all arcs go from center to rim and around?
@@ -1735,7 +1707,7 @@ func Wheel(n int64, // size of the rim
 	return newGraph, nil
 }
 
-//line gbbasic.gw:2352
+//line gbbasic.gw:2353
 func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 	description string, // string to be mentioned in |newGraph.ID|
 	self bool, // should self-loops be permitted?
@@ -1745,7 +1717,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 		return nil, gbgraph.MissingOperand // where is |g|?
 	}
 
-//line gbbasic.gw:2374
+//line gbbasic.gw:2375
 	var n int64  // total number of vertices in induced graph
 	var nn int64 // number of negative vertices in induced graph
 	for v := range g.AllVertices() {
@@ -1766,10 +1738,10 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 	}
 	n += nn
 
-//line gbbasic.gw:2368
+//line gbbasic.gw:2369
 	newGraph := gbgraph.NewGraph(n)
 
-//line gbbasic.gw:2426
+//line gbbasic.gw:2427
 	t := nn // the number of vertices named so far
 	for k := range nn {
 		newGraph.Vertices[k].Name = strconv.FormatInt(-k-1, 10)
@@ -1791,7 +1763,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 			}
 		default:
 
-//line gbbasic.gw:2553
+//line gbbasic.gw:2554
 			gg := v.Y.G
 			for i := range gg.N {
 				u := &newGraph.Vertices[t+i]
@@ -1804,7 +1776,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 					}
 					uu := &newGraph.Vertices[t+j]
 
-//line gbbasic.gw:2533
+//line gbbasic.gw:2534
 					if uu.U.V == u && !multi {
 						b := uu.Z.A // existing arc or edge from |u| to |uu|
 						if a.Len < b.Len {
@@ -1816,7 +1788,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 								b.Partner.Len = l
 							}
 
-//line gbbasic.gw:2538
+//line gbbasic.gw:2539
 						}
 					} else {
 						if directed {
@@ -1828,30 +1800,30 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 						uu.Z.A = u.Arcs
 					}
 
-//line gbbasic.gw:2565
+//line gbbasic.gw:2566
 
 //line gbbasic.gw:1821
 					if i == j && !directed && a.Next != nil && a.Next == a.Partner {
 						a = a.Next
 					}
 
-//line gbbasic.gw:2566
+//line gbbasic.gw:2567
 				}
 			}
 
-//line gbbasic.gw:2447
+//line gbbasic.gw:2448
 		}
 		v.Z.V = &newGraph.Vertices[t]
 		t += clones(v)
 	}
 
-//line gbbasic.gw:2370
+//line gbbasic.gw:2371
 	newGraph.MakeCompoundID("induced(", g,
 		fmt.Sprintf(",%s,%d,%d,%d)", description, bit(self), bit(multi), bit(directed)))
 
-//line gbbasic.gw:2361
+//line gbbasic.gw:2362
 
-//line gbbasic.gw:2479
+//line gbbasic.gw:2480
 	for i := range g.N {
 		v := &g.Vertices[i]
 		if v.Z.V == nil {
@@ -1861,18 +1833,15 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 		last := first + clones(v) // one more than the last clone of |v|
 		for ui := first; ui < last; ui++ {
 			u := &newGraph.Vertices[ui]
-			if !multi {
-
+			if !multi /*line gbbasic.gw:2522*/ {
 //line gbbasic.gw:2523
 				for a := range u.AllArcs() {
 					a.Tip.U.V, a.Tip.Z.A = u, a
 				}
-
+			} /*line gbbasic.gw:2489*/
 //line gbbasic.gw:2490
-			}
-			for a := v.Arcs; a != nil; a = a.Next {
-
-//line gbbasic.gw:2498
+			for a := v.Arcs; a != nil; a = a.Next /*line gbbasic.gw:2495*/ {
+//line gbbasic.gw:2496
 				vv := a.Tip
 				j := g.Index(vv)
 				if vv.Z.V == nil || !directed && j < i {
@@ -1889,7 +1858,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 						continue
 					}
 
-//line gbbasic.gw:2533
+//line gbbasic.gw:2534
 					if uu.U.V == u && !multi {
 						b := uu.Z.A // existing arc or edge from |u| to |uu|
 						if a.Len < b.Len {
@@ -1901,7 +1870,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 								b.Partner.Len = l
 							}
 
-//line gbbasic.gw:2538
+//line gbbasic.gw:2539
 						}
 					} else {
 						if directed {
@@ -1913,7 +1882,7 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 						uu.Z.A = u.Arcs
 					}
 
-//line gbbasic.gw:2514
+//line gbbasic.gw:2512
 				}
 
 //line gbbasic.gw:1821
@@ -1921,14 +1890,15 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 					a = a.Next
 				}
 
-//line gbbasic.gw:2493
-			}
+//line gbbasic.gw:2514
+			} /*line gbbasic.gw:2490*/
+//line gbbasic.gw:2491
 		}
 	}
 
-//line gbbasic.gw:2362
+//line gbbasic.gw:2363
 
-//line gbbasic.gw:2456
+//line gbbasic.gw:2457
 	for v := range g.AllVertices() {
 		v.Z.V = nil
 	}
@@ -1939,11 +1909,11 @@ func Induced(g *Graph, // graph marked for induction in its |Z.I| fields
 		v.U.V, v.V.I, v.W.I, v.Z.A = nil, 0, 0, nil
 	}
 
-//line gbbasic.gw:2363
+//line gbbasic.gw:2364
 	return newGraph, nil
 }
 
-//line gbbasic.gw:2398
+//line gbbasic.gw:2399
 func clones(v *Vertex) int64 {
 	switch k := v.Z.I; {
 	case k < 0:

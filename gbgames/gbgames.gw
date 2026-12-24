@@ -297,31 +297,31 @@ if err != nil {
 		// GraphBase conventions; |err| tells why
 }
 defer f.RawClose() // this has no effect if we succeed
-for k := range nodes {
-	@<Read and store data for team |k|@>
-}
+for k := range nodes @<Read and store data for team |k|@>
 
 @ @<Read and store data for team |k|@>=
-if k > 0 {
-	nodes[k].Link = &nodes[k-1]
+{
+	if k > 0 {
+		nodes[k].Link = &nodes[k-1]
+	}
+	p := &nodes[k].Data
+	p.abb = f.String(' ')
+	if len(p.abb) > 5 || f.Char() != ' ' {
+		return nil, gbgraph.SyntaxError // out of sync in \.{games.dat}
+	}
+	lookup[p.abb] = &nodes[k]
+	p.name = f.String('(')
+	if len(p.name) > 23 || f.Char() != '(' {
+		return nil, gbgraph.SyntaxError + 1 // team name too long
+	}
+	p.nick = f.String(')')
+	if len(p.nick) > 21 || f.Char() != ')' {
+		return nil, gbgraph.SyntaxError + 2 // team nickname too long
+	}
+	@<Read the conference name for |p|@>
+	@<Read the press poll scores for |p| and compute the weight@>
+	f.NextLine()
 }
-p := &nodes[k].Data
-p.abb = f.String(' ')
-if len(p.abb) > 5 || f.Char() != ' ' {
-	return nil, gbgraph.SyntaxError // out of sync in \.{games.dat}
-}
-lookup[p.abb] = &nodes[k]
-p.name = f.String('(')
-if len(p.name) > 23 || f.Char() != '(' {
-	return nil, gbgraph.SyntaxError + 1 // team name too long
-}
-p.nick = f.String(')')
-if len(p.nick) > 21 || f.Char() != ')' {
-	return nil, gbgraph.SyntaxError + 2 // team nickname too long
-}
-@<Read the conference name for |p|@>
-@<Read the press poll scores for |p| and compute the weight@>
-f.NextLine()
 
 @ Strings of \GO/ are compared by value, so there's no need to remember the
 conference names that have appeared before. (The original kept a table of them;
@@ -400,15 +400,11 @@ and was played by two of the selected teams.
 @<Put the appropriate edges into the graph@>=
 var today int64 // current day of play
 for ; !f.EOF(); f.NextLine() {
-	if f.Char() == '>' {
-		@<Change the current date@>
-	} else {
+	if f.Char() == '>' @<Change the current date@>@/ else {
 		f.Backup()
 	}
 	@<Read the teams |u| and |v|, their scores |su| and |sv|, and the |venue|@>
-	if u != nil && v != nil && today >= firstDay && today <= lastDay {
-		@<Enter a new edge@>
-	}
+	if u != nil && v != nil && today >= firstDay && today <= lastDay @<Enter a new edge@>
 }
 
 @ @<Read the teams |u| and |v|, their scores |su| and |sv|, and the |venue|@>=
@@ -430,27 +426,29 @@ if f.Char() != '\n' {
 }
 
 @ @<Change the current date@>=
-switch f.Char() { // month code
-case 'A':
-	today = -26 // August
-case 'S':
-	today = 5 // thirty days hath September
-case 'O':
-	today = 35 // October
-case 'N':
-	today = 66 // November
-case 'D':
-	today = 96 // December
-case 'J':
-	today = 127 // January
-default:
-	today = 1000
+{
+	switch f.Char() { // month code
+	case 'A':
+		today = -26 // August
+	case 'S':
+		today = 5 // thirty days hath September
+	case 'O':
+		today = 35 // October
+	case 'N':
+		today = 66 // November
+	case 'D':
+		today = 96 // December
+	case 'J':
+		today = 127 // January
+	default:
+		today = 1000
+	}
+	today += f.Number(10)
+	if today < 0 || today > maxDay {
+		return nil, gbgraph.SyntaxError - 1 // date was clobbered
+	}
+	f.NextLine() // now ready to read a non-date line
 }
-today += f.Number(10)
-if today < 0 || today > maxDay {
-	return nil, gbgraph.SyntaxError - 1 // date was clobbered
-}
-f.NextLine() // now ready to read a non-date line
 
 @ @<Functions@>=
 func teamLookup(f *gbio.File, lookup map[string]*node) *gbgraph.Vertex {
@@ -477,11 +475,13 @@ appear immediately after the matching arc from |u| to |v| when |u<v|. Therefore
 the teams, their scores, and the |venue| were interchanged at this point if |u>v|.)
 
 @<Enter a new edge@>=
-newGraph.NewEdge(u, v, su)
-a := u.Arcs // the new arc from |u| to |v|
-a.A.I, a.B.I = venue, today
-a.Partner.Len = sv
-a.Partner.A.I, a.Partner.B.I = Home+Away-venue, today
+{
+	newGraph.NewEdge(u, v, su)
+	a := u.Arcs // the new arc from |u| to |v|
+	a.A.I, a.B.I = venue, today
+	a.Partner.Len = sv
+	a.Partner.A.I, a.Partner.B.I = Home+Away-venue, today
+}
 
 @* Validation. The tests below verify the statements made in the introduction.
 

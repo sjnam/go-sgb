@@ -146,9 +146,7 @@ if err != nil {
 }
 defer f.RawClose() // this has no effect if we succeed
 k := int64(1)
-for ; !f.EOF(); k++ {
-	@<Read the data for category |k|, and put it in the graph if it has been selected@>
-}
+for ; !f.EOF(); k++ @<Read the data for category |k|, and put it in the graph if it has been selected@>
 if f.Close() != nil {
 	return nil, gbgraph.LateDataFault // something's wrong with |"roget.dat"|
 }
@@ -164,18 +162,18 @@ in case anybody wants to see it. (The original program, and its users, called th
 field |v.cat_no|.)
 
 @<Read the data for category |k|, and put it in the graph if it has been selected@>=
-if v := mapping[k]; v != nil { // yes, this category has been selected
-	if f.Number(10) != k {
-		return nil, gbgraph.SyntaxError // out of synch
-	}
-	v.Name = f.String(':')
-	if f.Char() != ':' {
-		return nil, gbgraph.SyntaxError + 1 // no colon found
-	}
-	v.U.I = k
-	@<Add arcs from |v| for every category that's both listed on the line and selected@>
-} else {
-	@<Skip past the data for one category@>
+{
+	if v := mapping[k]; v != nil { // yes, this category has been selected
+		if f.Number(10) != k {
+			return nil, gbgraph.SyntaxError // out of synch
+		}
+		v.Name = f.String(':')
+		if f.Char() != ':' {
+			return nil, gbgraph.SyntaxError + 1 // no colon found
+		}
+		v.U.I = k
+		@<Add arcs from |v| for every category that's both listed on the line and selected@>
+	} else @<Skip past the data for one category@>
 }
 
 @ Some categories lead to no arcs at all; then |j| will be zero immediately.
@@ -216,10 +214,12 @@ the character two bytes before that location was the one to look at. (``The
 author apologizes here for succumbing to some old-fashioned impulses,'' said the documentation.)
 
 @<Skip past the data for one category@>=
-if strings.HasSuffix(f.String('\n'), "\\") {
-	f.NextLine() // the first line ended with backslash
+{
+	if strings.HasSuffix(f.String('\n'), "\\") {
+		f.NextLine() // the first line ended with backslash
+	}
+	f.NextLine()
 }
-f.NextLine()
 
 @* Validation. The first test looks at everything that was said about category 312.
 

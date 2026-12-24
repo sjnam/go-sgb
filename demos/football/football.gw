@@ -201,11 +201,7 @@ implement first.
 
 @ @<Find a chain from |start| to |goal|, and print it@>=
 curNode = nil
-if width == 0 {
-	@<Use a simple-minded greedy algorithm to find a chain@>
-} else {
-	@<Use a stratified heuristic to find a chain@>
-}
+if width == 0 @<Use a simple-minded greedy algorithm to find a chain@>@/ else @<Use a stratified heuristic to find a chain@>
 @<Print the solution corresponding to |curNode|@>
 
 @ We might as well use data structures that are more general than we need,
@@ -309,30 +305,32 @@ $$\vcenter{\halign{#\hfil&\quad#\hfil\cr
 the |link| field will be introduced in a moment.)
 
 @<Use a simple-minded greedy algorithm to find a chain@>=
-for v := range g.AllVertices() {
-	v.U.I, v.V.V = 0, nil
-}
-for v := start; v != goal; v = curNode.game.Tip {
-	v.U.I = 1
-	curNode = newNode(curNode, 0)
-	@<Set |u.valid=v| for all |u| to which |v| might now move@>
-	d := int64(-10000)
-	var bestArc *gbgraph.Arc // arc that achieves |del==d|
-	var lastArc *gbgraph.Arc // arc that goes directly to |goal|
-	for a := range v.AllArcs() {
-		if a.A.I > d && a.Tip.V.V == v {
-			if a.Tip == goal {
-				lastArc = a
-			} else {
-				bestArc, d = a, a.A.I
+{
+	for v := range g.AllVertices() {
+		v.U.I, v.V.V = 0, nil
+	}
+	for v := start; v != goal; v = curNode.game.Tip {
+		v.U.I = 1
+		curNode = newNode(curNode, 0)
+		@<Set |u.valid=v| for all |u| to which |v| might now move@>
+		d := int64(-10000)
+		var bestArc *gbgraph.Arc // arc that achieves |del==d|
+		var lastArc *gbgraph.Arc // arc that goes directly to |goal|
+		for a := range v.AllArcs() {
+			if a.A.I > d && a.Tip.V.V == v {
+				if a.Tip == goal {
+					lastArc = a
+				} else {
+					bestArc, d = a, a.A.I
+				}
 			}
 		}
+		if d == -10000 {
+			bestArc = lastArc // use |lastArc| as a last resort
+		}
+		curNode.game = bestArc
+		curNode.totLen += bestArc.A.I
 	}
-	if d == -10000 {
-		bestArc = lastArc // use |lastArc| as a last resort
-	}
-	curNode.game = bestArc
-	curNode.totLen += bestArc.A.I
 }
 
 @ A standard marking algorithm supplies the final missing link in
@@ -383,19 +381,17 @@ of~$h$. The number of nodes required is bounded by $w$ times the
 number of strata.
 
 @<Use a stratified heuristic to find a chain@>=
-@<Make |list[0]| through |list[n-1]| empty@>
-for m := g.N - 1; m > 0; { // |m| is the highest stratum not yet fully explored
-	@<Place each child~|x| of |curNode| into |list[h(x)]|@>
-		// |curNode==nil| represents the root of the backtrack tree
-	for list[m] == nil {
-		@<Decrease |m| and get ready to explore another list@>
-	}
-	curNode = list[m]
-	list[m] = curNode.next // remove a node from highest remaining stratum
-	if verbose {
-		@<Print ``verbose'' info about |curNode|@>
-	}
-} // exactly one node should have been in |list[0]| (see below)
+{
+	@<Make |list[0]| through |list[n-1]| empty@>
+	for m := g.N - 1; m > 0; { // |m| is the highest stratum not yet fully explored
+		@<Place each child~|x| of |curNode| into |list[h(x)]|@>
+			// |curNode==nil| represents the root of the backtrack tree
+		for list[m] == nil @<Decrease |m| and get ready to explore another list@>
+		curNode = list[m]
+		list[m] = curNode.next // remove a node from highest remaining stratum
+		if verbose @<Print ``verbose'' info about |curNode|@>
+	} // exactly one node should have been in |list[0]| (see below)
+}
 
 @ The calculation of $h(x)$ is somewhat delicate, and we will defer it
 for a moment. But the list manipulation is easy, so we can finish it
@@ -431,26 +427,30 @@ x.next = *p
 @ We reverse the list so that large entries will tend to go in first.
 
 @<Decrease |m| and get ready to explore another list@>=
-m--
-var r *node
-for s := list[m]; s != nil; {
-	t := s.next
-	s.next = r
-	r = s
-	s = t
+{
+	m--
+	var r *node
+	for s := list[m]; s != nil; {
+		t := s.next
+		s.next = r
+		r = s
+		s = t
+	}
+	list[m] = r
+	mm = 0 // |mm| is an index for ``verbose'' printing
 }
-list[m] = r
-mm = 0 // |mm| is an index for ``verbose'' printing
 
 @ @<Print ``verbose'' info about |curNode|@>=
-mm++
-curNode.m, curNode.mm = m, mm // give an ID to this node
-var p node
-if curNode.prev != nil {
-	p = *curNode.prev
+{
+	mm++
+	curNode.m, curNode.mm = m, mm // give an ID to this node
+	var p node
+	if curNode.prev != nil {
+		p = *curNode.prev
+	}
+	fmt.Printf("[%d,%d]=[%d,%d]&%s (%+d)\n", m, mm, p.m, p.mm,
+		curNode.game.Tip.Name, curNode.totLen)
 }
-fmt.Printf("[%d,%d]=[%d,%d]&%s (%+d)\n", m, mm, p.m, p.mm,
-	curNode.game.Tip.Name, curNode.totLen)
 
 @ Incidentally, it is plausible to conjecture that the stratified algorithm
 always beats the simple greedy algorithm, but that conjecture is false.
@@ -568,9 +568,7 @@ between any given vertex and |goal|.
 v := goal
 v.U.V = &dummy
 @<Make vertex |v| active@>
-for v != &dummy {
-	@<Explore one step from the current vertex~|v|@>
-}
+for v != &dummy @<Explore one step from the current vertex~|v|@>
 @<Put the mutual reachability count for each vertex |u| in |u.parent.rank|@>
 
 @ @<Make vertex |v| active@>=
@@ -581,27 +579,27 @@ activeStack = v
 v.V.V = v.U.V
 
 @ @<Explore one step from the current vertex~|v|@>=
-if a := v.X.A; a != nil { // |a| is |v|'s first remaining untagged arc
-	u := a.Tip     // a vertex adjacent to |v|
-	v.X.A = a.Next // tag the arc from |v| to |u|
-	if u.Z.I != 0 { // we've seen |u| already
-		if u.Z.I < v.V.V.Z.I {
-			v.V.V = u // non-tree arc, just update |v.min|
+{
+	if a := v.X.A; a != nil { // |a| is |v|'s first remaining untagged arc
+		u := a.Tip     // a vertex adjacent to |v|
+		v.X.A = a.Next // tag the arc from |v| to |u|
+		if u.Z.I != 0 { // we've seen |u| already
+			if u.Z.I < v.V.V.Z.I {
+				v.V.V = u // non-tree arc, just update |v.min|
+			}
+		} else { // |u| is presently unseen
+			u.U.V = v // the arc from |v| to |u| is a new tree arc
+			v = u     // |u| will now be the current vertex
+			@<Make vertex |v| active@>
 		}
-	} else { // |u| is presently unseen
-		u.U.V = v // the arc from |v| to |u| is a new tree arc
-		v = u     // |u| will now be the current vertex
-		@<Make vertex |v| active@>
+	} else { // all arcs from |v| are tagged, so |v| matures
+		u := v.U.V // prepare to backtrack in the tree
+		if v.V.V == u @<Remove |v| and all its successors on the active stack from the tree@>@/ else if v.V.V.Z.I < u.V.V.Z.I {
+			u.V.V = v.V.V // the arc from |u| to |v| has just matured,
+				// making |v.min| visible from |u|
+		}
+		v = u // the former parent of |v| is the new current vertex |v|
 	}
-} else { // all arcs from |v| are tagged, so |v| matures
-	u := v.U.V // prepare to backtrack in the tree
-	if v.V.V == u {
-		@<Remove |v| and all its successors on the active stack from the tree@>
-	} else if v.V.V.Z.I < u.V.V.Z.I {
-		u.V.V = v.V.V // the arc from |u| to |v| has just matured,
-			// making |v.min| visible from |u|
-	}
-	v = u // the former parent of |v| is the new current vertex |v|
 }
 
 @ The vertices removed here form a bicomponent of the graph, together with~|u|.
@@ -624,17 +622,19 @@ We don't have to do anything when |v==goal|; the trivial root bicomponent
 always comes out last.
 
 @<Remove |v| and all its successors on the active stack from the tree@>=
-if v != goal {
-	c := int64(0) // the number of vertices removed
-	for t := activeStack; t != v; t = t.W.V {
-		c++
-		t.U.V = v
+{
+	if v != goal {
+		c := int64(0) // the number of vertices removed
+		for t := activeStack; t != v; t = t.W.V {
+			c++
+			t.U.V = v
+		}
+		activeStack = v.W.V
+		v.U.V = v
+		v.Z.I = c + g.N // the true component size is |c+1|
+		v.W.V = settledStack
+		settledStack = v
 	}
-	activeStack = v.W.V
-	v.U.V = v
-	v.Z.I = c + g.N // the true component size is |c+1|
-	v.W.V = settledStack
-	settledStack = v
 }
 
 @ So here's how we sum the ranks. When we get to this step, the \\{settled}

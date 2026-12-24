@@ -85,9 +85,7 @@ func main() {
 	for {
 		@<Prompt the user for |p| and |q|; |break| if unsuccessful@>
 		g, err := gbraman.Raman(p, q, 0, 0) // |g| is the current Ramanujan graph
-		if err != nil {
-			@<Explain that the graph could not be constructed@>
-		} else {
+		if err != nil @<Explain that the graph could not be constructed@>@/ else {
 			@<Print the theoretical bounds on girth and diameter of |g|@>
 			@<Compute and print the true girth and diameter of |g|@>
 		}
@@ -122,17 +120,19 @@ func ask(in *bufio.Reader, prompt string) (m int64, ok bool) {
 has nothing else to complain about, when we let it choose the type of the graph.
 
 @<Explain that the graph could not be constructed@>=
-why := map[error]string{
-	gbgraph.VeryBadSpecs:     "q is out of range",
-	gbgraph.VeryBadSpecs + 1: "p is out of range",
-	gbgraph.BadSpecs + 5:     "q is too big",
-	gbgraph.BadSpecs + 6:     "p is too big",
-	gbgraph.BadSpecs + 1:     "q isn't prime",
-	gbgraph.BadSpecs + 7:     "p isn't prime",
-	gbgraph.BadSpecs + 3:     "p is a multiple of q",
-	gbgraph.BadSpecs + 2:     "q isn't compatible with p=2",
+{
+	why := map[error]string{
+		gbgraph.VeryBadSpecs:     "q is out of range",
+		gbgraph.VeryBadSpecs + 1: "p is out of range",
+		gbgraph.BadSpecs + 5:     "q is too big",
+		gbgraph.BadSpecs + 6:     "p is too big",
+		gbgraph.BadSpecs + 1:     "q isn't prime",
+		gbgraph.BadSpecs + 7:     "p isn't prime",
+		gbgraph.BadSpecs + 3:     "p is a multiple of q",
+		gbgraph.BadSpecs + 2:     "q isn't compatible with p=2",
+	}
+	fmt.Printf(" Sorry, I couldn't make that graph (%s).\n", why[err])
 }
-fmt.Printf(" Sorry, I couldn't make that graph (%s).\n", why[err])
 
 @* Bounds. The theory of Ramanujan graphs allows us to predict the
 girth and diameter to within a factor of 2~or~so.
@@ -353,9 +353,7 @@ for c := 1; c > 0; { // |c| is how many we've seen so far at this distance
 	v := u // current vertex in list at distance $k-1$
 	u, c = sentinel, 0
 	k++
-	for ; v != sentinel; v = v.W.V {
-		@<Place all newly encountered vertices adjacent to |v| onto list |u|, increasing |c|@>
-	}
+	for ; v != sentinel; v = v.W.V @<Place all newly encountered vertices adjacent to |v| onto list |u|, increasing |c|@>
 	punctuation := "."
 	if c > 0 {
 		punctuation = ","
@@ -365,16 +363,18 @@ for c := 1; c > 0; { // |c| is how many we've seen so far at this distance
 fmt.Printf("So the diameter is %d, and the girth is %d.\n", k-1, girth)
 
 @ @<Place all newly encountered vertices adjacent to |v| onto list |u|, increasing |c|@>=
-for a := range v.AllArcs() {
-	w := a.Tip // vertex adjacent to |v|
-	if w.W.V == nil {
-		w.W.V = u
-		w.V.I = k
-		w.U.V = v
-		u = w
-		c++
-	} else if w.V.I+k < girth && w != v.U.V {
-		girth = w.V.I + k
+{
+	for a := range v.AllArcs() {
+		w := a.Tip // vertex adjacent to |v|
+		if w.W.V == nil {
+			w.W.V = u
+			w.V.I = k
+			w.U.V = v
+			u = w
+			c++
+		} else if w.V.I+k < girth && w != v.U.V {
+			girth = w.V.I + k
+		}
 	}
 }
 

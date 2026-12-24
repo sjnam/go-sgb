@@ -170,9 +170,8 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 	var latches []*gbgraph.Vertex // the latches that haven't become constant
 	for {
 		latches = latches[:0]
-		for v := &g.Vertices[0]; v != sentinel; v = v.X.V {
-
-//line gbgates.gw:1220
+		for v := &g.Vertices[0]; v != sentinel; v = v.X.V /*line gbgates.gw:1218*/ {
+//line gbgates.gw:1219
 			switch v.Y.I {
 			case 'L':
 				latches = append(latches, v)
@@ -202,7 +201,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 					u.W.V, v.W.V = v, u
 				}
 
-//line gbgates.gw:1231
+//line gbgates.gw:1230
 			case AND, OR:
 
 //line gbgates.gw:1261
@@ -249,7 +248,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 //line gbgates.gw:1285
 				}
 
-//line gbgates.gw:1233
+//line gbgates.gw:1232
 			case XOR:
 
 //line gbgates.gw:1308
@@ -282,9 +281,8 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 				if len(args) == 0 {
 					v.Y.I, v.Z.I, v.Arcs = 'C', cmp, nil
 				} else {
-					if cmp != 0 {
-
-//line gbgates.gw:1338
+					if cmp != 0 /*line gbgates.gw:1336*/ {
+//line gbgates.gw:1337
 						k := slices.IndexFunc(args, func(b *gbgraph.Arc) bool { return b.Tip.W.V != nil })
 						if k < 0 { // oops, no complement is already known
 							k = len(args) - 1
@@ -297,12 +295,11 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 							w.W.V, u.W.V = u, w
 							w.X.V, u.X.V = u.X.V, w
 
-//line gbgates.gw:1343
+//line gbgates.gw:1342
 						}
 						args[k].Tip = args[k].Tip.W.V
-
-//line gbgates.gw:1333
-					}
+					} /*line gbgates.gw:1331*/
+//line gbgates.gw:1332
 
 //line gbgates.gw:1290
 					if len(args) == 1 {
@@ -314,19 +311,18 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 						}
 					}
 
-//line gbgates.gw:1335
+//line gbgates.gw:1333
 				}
 
-//line gbgates.gw:1235
+//line gbgates.gw:1234
 			}
 			if v.Y.I != NOT {
 				v.W.V = nil // this field will point to the complement, if computed later
 			}
+		} /*line gbgates.gw:1190*/
+//line gbgates.gw:1191
 
-//line gbgates.gw:1192
-		}
-
-//line gbgates.gw:1201
+//line gbgates.gw:1199
 		noConstantsYet := true
 		for _, v := range latches {
 			u := v.Z.V // the gate whose value will be latched
@@ -341,7 +337,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 			break
 		}
 
-//line gbgates.gw:1194
+//line gbgates.gw:1192
 	}
 
 //line gbgates.gw:1373
@@ -366,9 +362,8 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 			if u.Z.I != 0 {
 				a.Tip = gbgraph.One
 			}
-		} else if u.W.V == nil {
-
-//line gbgates.gw:1394
+		} else if u.W.V == nil /*line gbgates.gw:1392*/ {
+//line gbgates.gw:1393
 			u.W.V = sentinel
 			for v := u; v != sentinel; { // |v| represents the top of the stack of nodes to be marked
 				top := v.W.V
@@ -382,12 +377,11 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 				}
 				v = top
 			}
-
-//line gbgates.gw:1390
-		}
+		} /*line gbgates.gw:1388*/
+//line gbgates.gw:1389
 	}
 
-//line gbgates.gw:1196
+//line gbgates.gw:1194
 
 //line gbgates.gw:1457
 	n := int64(0)
@@ -427,15 +421,13 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 	for _, v := range slices.Backward(latches) {
 		u := v.W.V // the copy of a latch
 		u.Z.V = v.Z.V.W.V
-		if b.Index(u.Z.V) < b.Index(u) {
-
-//line gbgates.gw:1489
+		if b.Index(u.Z.V) < b.Index(u) /*line gbgates.gw:1487*/ {
+//line gbgates.gw:1488
 			w := u.Z.V // the input gate that should be copied for latching
 			b.prefix, b.count = w.Name+">"+u.Name, -1
 			u.Z.V = b.makeGate(OR, w, w)
-
-//line gbgates.gw:1477
-		}
+		} /*line gbgates.gw:1475*/
+//line gbgates.gw:1476
 	}
 
 //line gbgates.gw:1436
@@ -452,7 +444,7 @@ func reduce(g *gbgraph.Graph) *gbgraph.Graph {
 		c.Next, b.ZZ.A = b.ZZ.A, c
 	}
 
-//line gbgates.gw:1197
+//line gbgates.gw:1195
 	return b.Graph
 }
 
@@ -515,9 +507,8 @@ func GateEval(g *gbgraph.Graph, // graph with gates as vertices
 
 //line gbgates.gw:1123
 func PrintGates(out io.Writer, g *gbgraph.Graph) {
-	for v := range g.AllVertices() {
-
-//line gbgates.gw:1137
+	for v := range g.AllVertices() /*line gbgates.gw:1135*/ {
+//line gbgates.gw:1136
 		fmt.Fprintf(out, "%s = ", v.Name)
 		switch v.Y.I {
 		case 'I':
@@ -541,9 +532,8 @@ func PrintGates(out io.Writer, g *gbgraph.Graph) {
 			fmt.Fprint(out, a.Tip.Name)
 		}
 		fmt.Fprintln(out)
-
-//line gbgates.gw:1126
-	}
+	} /*line gbgates.gw:1124*/
+//line gbgates.gw:1125
 	for a := g.ZZ.A; a != nil; a = a.Next {
 		if IsBoolean(a.Tip) {
 			fmt.Fprintf(out, "Output %d\n", TheBoolean(a.Tip))
@@ -921,16 +911,14 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 	traceRegs int64, // if nonzero, this many registers will be traced
 	out io.Writer) (riscState [18]int64, code int64) {
 	statusBits := [5]int{31, 27, 28, 29, 30} // |extra|, |sign|, |nonzero|, |carry|, |overflow|
-	if traceRegs != 0 {
-
-//line gbgates.gw:1047
+	if traceRegs != 0 /*line gbgates.gw:1041*/ {
+//line gbgates.gw:1042
 		for r := range traceRegs {
 			fmt.Fprintf(out, " r%-2d ", r) // register names
 		}
 		fmt.Fprintf(out, " P XSNKV MEM\n") // |prog|, |extra|, status bits, memory
-
-//line gbgates.gw:1017
-	}
+	} /*line gbgates.gw:1015*/
+//line gbgates.gw:1016
 	if _, code = GateEval(g, "0"); code < 0 { // reset the RISC by turning off the \.{RUN} bit
 		return riscState, code // not a valid gate graph!
 	}
@@ -941,9 +929,8 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 		for a := g.ZZ.A; a != nil; a = a.Next {
 			l = 2*l + a.Tip.X.I // set $l=\null$memory address
 		}
-		if traceRegs != 0 {
-
-//line gbgates.gw:1059
+		if traceRegs != 0 /*line gbgates.gw:1057*/ {
+//line gbgates.gw:1058
 			for r := range traceRegs {
 
 //line gbgates.gw:1078
@@ -954,7 +941,7 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 					}
 				}
 
-//line gbgates.gw:1061
+//line gbgates.gw:1060
 				fmt.Fprintf(out, "%04x ", m)
 			}
 
@@ -964,7 +951,7 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 				m = 2*m + g.Vertices[k].Z.V.X.I // |prog|
 			}
 
-//line gbgates.gw:1064
+//line gbgates.gw:1063
 			status := []byte(".....")
 			for i, k := range statusBits {
 				if g.Vertices[k].Z.V.X.I != 0 {
@@ -977,9 +964,8 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 			} else {
 				fmt.Fprintf(out, "%04x\n", rom[l])
 			}
-
-//line gbgates.gw:1030
-		}
+		} /*line gbgates.gw:1026*/
+//line gbgates.gw:1027
 		if l >= int64(len(rom)) {
 			break // stop if memory check occurs
 		}
@@ -988,13 +974,11 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 		}
 		GateEval(g, "") // do another RISC cycle
 	}
-	if traceRegs != 0 {
-
-//line gbgates.gw:1053
+	if traceRegs != 0 /*line gbgates.gw:1049*/ {
+//line gbgates.gw:1050
 		fmt.Fprintf(out, "Execution terminated with memory address %04x.\n", l)
-
-//line gbgates.gw:1041
-	}
+	} /*line gbgates.gw:1035*/
+//line gbgates.gw:1036
 
 //line gbgates.gw:1092
 	for r := range int64(16) {
@@ -1025,7 +1009,7 @@ func RunRisc(g *gbgraph.Graph, // graph output by |Risc|
 	riscState[16] = m // program register and status bits go here
 	riscState[17] = l // this is the out-of-range address that caused termination
 
-//line gbgates.gw:1043
+//line gbgates.gw:1037
 	return riscState, 0
 }
 

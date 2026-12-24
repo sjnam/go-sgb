@@ -193,9 +193,7 @@ var utilTypes string
 var n, m int64 // the number of |Vertex| and |Arc| records to allocate
 for {
 	s := f.String(')')
-	if rest, ok := strings.CutPrefix(s, "* GraphBase graph (util_types "); ok {
-		@<Parse |rest|, and |break| if it meets the standards@>
-	}
+	if rest, ok := strings.CutPrefix(s, "* GraphBase graph (util_types "); ok @<Parse |rest|, and |break| if it meets the standards@>
 	if !strings.HasPrefix(s, "*") {
 		return nil, gbgraph.SyntaxError // first line is unreadable
 	}
@@ -206,11 +204,13 @@ for {
 14 characters, all belonging to the set $\{\.Z,\.I,\.V,\.S,\.A\}$.
 
 @<Parse |rest|, and |break| if it meets the standards@>=
-if len(rest) > 14 && strings.Trim(rest[:14], "ZIVSA") == "" {
-	utilTypes = rest[:14]
-	k, _ := fmt.Sscanf(rest[14:], ",%dV,%dA", &n, &m)
-	if k == 2 && n >= 0 && m >= 0 {
-		break
+{
+	if len(rest) > 14 && strings.Trim(rest[:14], "ZIVSA") == "" {
+		utilTypes = rest[:14]
+		k, _ := fmt.Sscanf(rest[14:], ",%dV,%dA", &n, &m)
+		if k == 2 && n >= 0 && m >= 0 {
+			break
+		}
 	}
 }
 

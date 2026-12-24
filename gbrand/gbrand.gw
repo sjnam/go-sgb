@@ -206,9 +206,7 @@ if u == v && !self {
 	continue
 }
 var a *gbgraph.Arc
-if multi <= 0 {
-	@<Search for a duplicate arc or edge; make |a| point to it, if found@>
-}
+if multi <= 0 @<Search for a duplicate arc or edge; make |a| point to it, if found@>
 if a != nil {
 	if multi == 0 {
 		continue // reject a duplicate arc
@@ -221,7 +219,9 @@ if a != nil {
 }
 
 @ @<Search for a duplicate arc or edge; make |a| point to it, if found@>=
-for a = u.Arcs; a != nil && a.Tip != v; a = a.Next {
+{
+	for a = u.Arcs; a != nil && a.Tip != v; a = a.Next {
+	}
 }
 
 @ When we decrease the length of an existing edge, we must also decrease the length
@@ -371,12 +371,8 @@ func walker(n int64, // conceptual length of |dist| vector
 	}
 	table := make([]magicEntry, nn) // this will be the magic table we compute
 	@<Initialize the |hi| and |lo| stacks@>
-	for len(hi) > 0 {
-		@<Remove a |lo| element and match it with a |hi| element@>
-	}
-	for len(lo) > 0 {
-		@<Remove a |lo| element of |key| value |t|@>
-	}
+	for len(hi) > 0 @<Remove a |lo| element and match it with a |hi| element@>
+	for len(lo) > 0 @<Remove a |lo| element of |key| value |t|@>
 	return &magicTable{kk, table}
 }
 
@@ -404,27 +400,31 @@ this code removes the risk. (Of course there is no risk when integers have 64 bi
 but a \KW{long} integer had only 32 of them on many computers of 1993.)
 
 @<Remove a |lo| element and match it with a |hi| element@>=
-p, q := hi[len(hi)-1], lo[len(lo)-1]
-hi, lo = hi[:len(hi)-1], lo[:len(lo)-1]
-x := t*q.j + q.key - 1
-table[q.j] = magicEntry{x + x + 1, p.j}
-	// we have just given |q.key| units of probability to vertex |q.j|,
-	// and |t-q.key| units to vertex |p.j|
-p.key -= t - q.key
-if p.key > t {
-	hi = append(hi, p)
-} else {
-	lo = append(lo, p)
+{
+	p, q := hi[len(hi)-1], lo[len(lo)-1]
+	hi, lo = hi[:len(hi)-1], lo[:len(lo)-1]
+	x := t*q.j + q.key - 1
+	table[q.j] = magicEntry{x + x + 1, p.j}
+		// we have just given |q.key| units of probability to vertex |q.j|,
+		// and |t-q.key| units to vertex |p.j|
+	p.key -= t - q.key
+	if p.key > t {
+		hi = append(hi, p)
+	} else {
+		lo = append(lo, p)
+	}
 }
 
 @ When all remaining entries have the average probability, the
 |inx| component need not be set, because it will never be used.
 
 @<Remove a |lo| element of |key| value |t|@>=
-q := lo[len(lo)-1]
-lo = lo[:len(lo)-1]
-x := t*q.j + t - 1
-table[q.j].prob = x + x + 1 // that's |t| units of probability for vertex |q.j|
+{
+	q := lo[len(lo)-1]
+	lo = lo[:len(lo)-1]
+	x := t*q.j + t - 1
+	table[q.j].prob = x + x + 1 // that's |t| units of probability for vertex |q.j|
+}
 
 @*Random bipartite graphs. The procedure call
 $$\hbox{|RandomBigraph(n1,n2,m,multi,dist1,dist2,minLen,maxLen,seed)|}$$

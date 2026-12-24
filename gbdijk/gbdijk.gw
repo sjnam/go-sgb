@@ -174,18 +174,14 @@ func Dijkstra(uu, vv *gbgraph.Vertex, // the starting point and the ending point
 	}
 	@<Make |uu| the only vertex seen; also make it known@>
 	t := uu // current vertex of interest
-	if trace != nil {
-		@<Print initial message@>
-	}
+	if trace != nil @<Print initial message@>
 	for t != vv {
 		@<Put all unseen vertices adjacent to |t| into the queue, and update the others@>
 		t = pq.DelMin()
 		if t == nil {
 			return -1 // if the queue becomes empty, there's no way to get to |vv|
 		}
-		if trace != nil {
-			@<Print the distance to |t|@>
-		}
+		if trace != nil @<Print the distance to |t|@>
 	}
 	return vv.Z.I - vv.X.I + uu.X.I // true distance from |uu| to |vv|
 }
@@ -232,18 +228,22 @@ observe that vertices are becoming known in order of true distance
 plus |hh| value.
 
 @<Print initial message@>=
-fmt.Fprintf(trace, "Distances from %s", uu.Name)
-if hasHH {
-	fmt.Fprintf(trace, " [%d]", uu.X.I)
+{
+	fmt.Fprintf(trace, "Distances from %s", uu.Name)
+	if hasHH {
+		fmt.Fprintf(trace, " [%d]", uu.X.I)
+	}
+	fmt.Fprint(trace, ":\n")
 }
-fmt.Fprint(trace, ":\n")
 
 @ @<Print the distance to |t|@>=
-fmt.Fprintf(trace, " %d to %s", t.Z.I-t.X.I+uu.X.I, t.Name)
-if hasHH {
-	fmt.Fprintf(trace, " [%d]", t.X.I)
+{
+	fmt.Fprintf(trace, " %d to %s", t.Z.I-t.X.I+uu.X.I, t.Name)
+	if hasHH {
+		fmt.Fprintf(trace, " [%d]", t.X.I)
+	}
+	fmt.Fprintf(trace, " via %s\n", t.Y.V.Name)
 }
-fmt.Fprintf(trace, " via %s\n", t.Y.V.Name)
 
 @ After |Dijkstra| has found a shortest path, the backlinks from~|vv|
 specify the steps of that path. We want to print the path in the forward

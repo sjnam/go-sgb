@@ -446,11 +446,7 @@ we will find more than |p+1| solutions. That's no problem, because the |gen| tab
 
 @<Compute |p+1| generators...@>=
 gen := make(generators, 0, p+1) // table of the |p+1| generators
-if p == 2 {
-	@<Fill the |gen| table with special generators@>
-} else {
-	@<Fill the |gen| table with representatives of all quaternions having norm~|p|@>
-}
+if p == 2 @<Fill the |gen| table with special generators@>@/ else @<Fill the |gen| table with representatives of all quaternions having norm~|p|@>
 if int64(len(gen)) != p+1 {
 	return nil, gbgraph.BadSpecs + 7 // |p| is not prime
 }
@@ -478,19 +474,19 @@ The |for| statements use the fact that $a^2$ increases
 by $4(a+1)$ when $a$ increases by~2.
 
 @<Fill the |gen| table with representatives...@>=
-pp := (p >> 1) & 1 // 0 if $p\bmod4=1$, \ 1 if $p\bmod4=3$
-for a, sa := 1-pp, p-(1-pp); sa > 0; a, sa = a+2, sa-4*(a+1) { // $|sa|=p-a^2$
-	for b, bb := pp, sa-3*pp; bb >= 0; b, bb = b+2, bb-12*(b+1) {
-		for c, cc := b, bb; cc >= 0; c, cc = c+2, cc-8*(c+1) {
-			for d, aa := c, cc; aa >= 0; d, aa = d+2, aa-4*(d+1) {
-				if aa == 0 {
-					@<Deposit the quaternions associated with $a+bi+cj+dk$@>
+{
+	pp := (p >> 1) & 1 // 0 if $p\bmod4=1$, \ 1 if $p\bmod4=3$
+	for a, sa := 1-pp, p-(1-pp); sa > 0; a, sa = a+2, sa-4*(a+1) { // $|sa|=p-a^2$
+		for b, bb := pp, sa-3*pp; bb >= 0; b, bb = b+2, bb-12*(b+1) {
+			for c, cc := b, bb; cc >= 0; c, cc = c+2, cc-8*(c+1) {
+				for d, aa := c, cc; aa >= 0; d, aa = d+2, aa-4*(d+1) {
+					if aa == 0 @<Deposit the quaternions associated with $a+bi+cj+dk$@>
 				}
 			}
 		}
 	}
+	@<Change the |gen| table to matrix format@>
 }
-@<Change the |gen| table to matrix format@>
 
 @ If |a>0| and $0<b<c<d$, we obtain 48 different classes of quaternions
 having the same norm by permuting $\{b,c,d\}$ in six ways and attaching
@@ -517,52 +513,54 @@ func (gen *generators) deposit(a, b, c, d int64) { // a solution to $a^2+b^2+c^2
 }
 
 @ @<Deposit the quaternions associated...@>=
-gen.deposit(a, b, c, d)
-if b != 0 {
-	gen.deposit(a, -b, c, d)
-	gen.deposit(a, -b, -c, d)
-}
-if c != 0 {
-	gen.deposit(a, b, -c, d)
-}
-if b < c {
-	@<Deposit the quaternions that have |c| in first place@>
-}
-if c < d {
-	@<Deposit the quaternions that have |d| in first or second place@>
+{
+	gen.deposit(a, b, c, d)
+	if b != 0 {
+		gen.deposit(a, -b, c, d)
+		gen.deposit(a, -b, -c, d)
+	}
+	if c != 0 {
+		gen.deposit(a, b, -c, d)
+	}
+	if b < c @<Deposit the quaternions that have |c| in first place@>
+	if c < d @<Deposit the quaternions that have |d| in first or second place@>
 }
 
 @ @<Deposit the quaternions that have |c| in first place@>=
-gen.deposit(a, c, b, d)
-gen.deposit(a, -c, b, d)
-gen.deposit(a, c, d, b)
-gen.deposit(a, -c, d, b)
-if b != 0 {
-	gen.deposit(a, c, -b, d)
-	gen.deposit(a, -c, -b, d)
-	gen.deposit(a, c, d, -b)
-	gen.deposit(a, -c, d, -b)
+{
+	gen.deposit(a, c, b, d)
+	gen.deposit(a, -c, b, d)
+	gen.deposit(a, c, d, b)
+	gen.deposit(a, -c, d, b)
+	if b != 0 {
+		gen.deposit(a, c, -b, d)
+		gen.deposit(a, -c, -b, d)
+		gen.deposit(a, c, d, -b)
+		gen.deposit(a, -c, d, -b)
+	}
 }
 
 @ @<Deposit the quaternions that have |d| in first or second place@>=
-gen.deposit(a, b, d, c)
-gen.deposit(a, d, b, c)
-if b != 0 {
-	gen.deposit(a, -b, d, c)
-	gen.deposit(a, -b, d, -c)
-	gen.deposit(a, d, -b, c)
-	gen.deposit(a, d, -b, -c)
-}
-if c != 0 {
-	gen.deposit(a, b, d, -c)
-	gen.deposit(a, d, b, -c)
-}
-if b < c {
-	gen.deposit(a, d, c, b)
-	gen.deposit(a, d, -c, b)
+{
+	gen.deposit(a, b, d, c)
+	gen.deposit(a, d, b, c)
 	if b != 0 {
-		gen.deposit(a, d, c, -b)
-		gen.deposit(a, d, -c, -b)
+		gen.deposit(a, -b, d, c)
+		gen.deposit(a, -b, d, -c)
+		gen.deposit(a, d, -b, c)
+		gen.deposit(a, d, -b, -c)
+	}
+	if c != 0 {
+		gen.deposit(a, b, d, -c)
+		gen.deposit(a, d, b, -c)
+	}
+	if b < c {
+		gen.deposit(a, d, c, b)
+		gen.deposit(a, d, -c, b)
+		if b != 0 {
+			gen.deposit(a, d, c, -b)
+			gen.deposit(a, d, -c, -b)
+		}
 	}
 }
 
@@ -620,12 +618,14 @@ When 2 is a quadratic nonresidue (which happens when $q=8k+3$),
 the determinants are all nonresidues, so we get a graph of type~4.
 
 @<Fill the |gen| table with special generators@>=
-s := qSqrt[q-2]
-t := (qSqrt[13%q] * s) % q
-gen = append(gen,
-	quaternion{1, 0, 0, q - 1, 0},
-	quaternion{(2 + s) % q, t, t, (q + 2 - s) % q, 2},
-	quaternion{(q + 2 - s) % q, q - t, q - t, (2 + s) % q, 1})
+{
+	s := qSqrt[q-2]
+	t := (qSqrt[13%q] * s) % q
+	gen = append(gen,
+		quaternion{1, 0, 0, q - 1, 0},
+		quaternion{(2 + s) % q, t, t, (q + 2 - s) % q, 2},
+		quaternion{(q + 2 - s) % q, q - t, q - t, (2 + s) % q, 1})
+}
 
 @* Constructing the edges. The remaining task is to use the permutations
 defined by the |gen| table to create the arcs of the graph and
@@ -671,9 +671,7 @@ for k := p; k >= 0; k-- {
 		v := &newGraph.Vertices[j] // the current vertex of interest
 		var u *gbgraph.Vertex
 		@<Compute the image, |u|, of |v| under the permutation defined by |gen[k]|@>
-		if u != v {
-			@<Append an edge between |v| and |u|, unless it already exists and we don't want it@>
-		} else if reduce == 0 {
+		if u != v @<Append an edge between |v| and |u|, unless it already exists and we don't want it@>@/ else if reduce == 0 {
 			newGraph.NewEdge(v, v, 1)
 			v.Arcs.A.I, v.Arcs.Next.A.I = kk, k // see the remarks above regarding the case |kk==k|
 		}
@@ -681,24 +679,26 @@ for k := p; k >= 0; k-- {
 }
 
 @ @<Append an edge between |v| and |u|...@>=
-if u.Arcs != nil && u.Arcs.A.I == kk {
-	continue // |kk==k| and we've already done this two-cycle
-}
-if reduce != 0 {
-	ap := v.Arcs
-	for ap != nil && ap.Tip != u {
-		ap = ap.Next
+{
+	if u.Arcs != nil && u.Arcs.A.I == kk {
+		continue // |kk==k| and we've already done this two-cycle
 	}
-	if ap != nil {
-		continue // there's already an edge between |u| and |v|
+	if reduce != 0 {
+		ap := v.Arcs
+		for ap != nil && ap.Tip != u {
+			ap = ap.Next
+		}
+		if ap != nil {
+			continue // there's already an edge between |u| and |v|
+		}
 	}
+	newGraph.NewEdge(v, u, 1)
+	v.Arcs.A.I, u.Arcs.A.I = k, kk
+	if ap := v.Arcs.Next; ap != nil && ap.A.I == kk {
+		v.Arcs.Next, ap.Next = ap.Next, v.Arcs
+		v.Arcs = ap
+	} // now the |v.Arcs| list has |ref| fields in order again
 }
-newGraph.NewEdge(v, u, 1)
-v.Arcs.A.I, u.Arcs.A.I = k, kk
-if ap := v.Arcs.Next; ap != nil && ap.A.I == kk {
-	v.Arcs.Next, ap.Next = ap.Next, v.Arcs
-	v.Arcs = ap
-} // now the |v.Arcs| list has |ref| fields in order again
 
 @ For graphs of types 3 and 4, our job is to compute a $2\times2$ matrix
 product, reduce it modulo~|q|, and find the appropriate
@@ -706,9 +706,7 @@ equivalence class~|u|.
 
 @<Compute the image, |u|, of |v| under the permutation defined by |gen[k]|@>=
 m := &gen[k]
-if typ < 3 {
-	@<Compute the image, |u|, of |v| under the linear fractional transformation~|m|@>
-} else {
+if typ < 3 @<Compute the image, |u|, of |v| under the linear fractional transformation~|m|@>@/ else {
 	a, b, c, d := v.X.I, v.Y.I, int64(1), v.Z.I
 	if d == q {
 		c, d = 0, 1
@@ -766,13 +764,15 @@ func linFrac(z int64, // the number being transformed; $q$ represents $\infty$
 graphs, but the author was too lazy to optimize this.
 
 @<Compute the image, |u|, of |v| under the linear fractional...@>=
-a := linFrac(v.X.I, m, qInv)
-if typ == 2 {
-	aa := linFrac(v.Y.I, m, qInv)
-	a, aa = min(a, aa), max(a, aa)
-	a = a*(2*q-1-a)/2 + aa - 1
+{
+	a := linFrac(v.X.I, m, qInv)
+	if typ == 2 {
+		aa := linFrac(v.Y.I, m, qInv)
+		a, aa = min(a, aa), max(a, aa)
+		a = a*(2*q-1-a)/2 + aa - 1
+	}
+	u = &newGraph.Vertices[a]
 }
-u = &newGraph.Vertices[a]
 
 @* Validation. The first thing to check is the definition itself: Do we get Ramanujan graphs?
 If $A$ is the adjacency matrix of a connected $n$-vertex graph that's regular of degree $p+1$, all

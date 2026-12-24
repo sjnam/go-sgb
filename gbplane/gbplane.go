@@ -237,7 +237,7 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 		c := b.next
 		q, r, s := a.vert, b.vert, c.vert
 
-//line gbplane.gw:676
+//line gbplane.gw:674
 		pq, pr, ps := &arcBlock[nextArc], &arcBlock[nextArc+1], &arcBlock[nextArc+2]
 		qp, rp, sp := pq.mate, pr.mate, ps.mate
 		nextArc += 3
@@ -252,9 +252,8 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 		pq.inst, b.inst, rp.inst = ypp, ypp, ypp
 
 //line gbplane.gw:660
-		if q == nil {
-
-//line gbplane.gw:701
+		if q == nil /*line gbplane.gw:699*/ {
+//line gbplane.gw:700
 			xp := &node{u: s, v: p, l: y, r: yp}
 			*x = node{u: r, v: p, l: ypp, r: xp}
 			d := a.mate.next
@@ -275,9 +274,8 @@ func Delaunay(g *gbgraph.Graph, // vertices in the plane
 			*d.inst = node{u: s, v: p, l: xp, r: yp}
 			d.inst, d.next.inst, d.next.next.inst = xp, xp, xp
 			r = s // this value of |r| shortens the exploration step that follows
-
-//line gbplane.gw:662
-		} else {
+		} else /*line gbplane.gw:660*/ {
+//line gbplane.gw:661
 			*x = node{u: r, v: p,
 				l: &node{u: q, v: p, l: yp, r: ypp}, // instruction $x''$ above
 				r: &node{u: s, v: p, l: y, r: yp}}   // instruction $x'$ above
@@ -371,17 +369,15 @@ func Plane(n int64, // number of vertices desired
 		if u != nil && v != nil {
 			dx, dy := u.X.I-v.X.I, u.Y.I-v.Y.I
 			newGraph.NewEdge(u, v, intSqrt(dx*dx+dy*dy))
-		} else if extend {
-
-//line gbplane.gw:246
+		} else if extend /*line gbplane.gw:244*/ {
+//line gbplane.gw:245
 			if u == nil {
 				newGraph.NewEdge(infVertex, v, Infty)
 			} else {
 				newGraph.NewEdge(u, infVertex, Infty)
 			}
-
-//line gbplane.gw:242
-		}
+		} /*line gbplane.gw:240*/
+//line gbplane.gw:241
 	})
 
 //line gbplane.gw:102
@@ -434,17 +430,15 @@ func PlaneMiles(n int64, // number of vertices desired
 		}
 		if u != nil && v != nil {
 			newGraph.NewEdge(u, v, dist[gbmiles.MaxN*u.Z.I+v.Z.I])
-		} else if extend {
-
-//line gbplane.gw:246
+		} else if extend /*line gbplane.gw:244*/ {
+//line gbplane.gw:245
 			if u == nil {
 				newGraph.NewEdge(infVertex, v, Infty)
 			} else {
 				newGraph.NewEdge(u, infVertex, Infty)
 			}
-
-//line gbplane.gw:855
-		}
+		} /*line gbplane.gw:853*/
+//line gbplane.gw:854
 	})
 
 //line gbplane.gw:816

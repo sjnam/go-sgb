@@ -67,9 +67,8 @@ func RestoreGraph(filename string) (*gbgraph.Graph, error) {
 	var n, m int64 // the number of |Vertex| and |Arc| records to allocate
 	for {
 		s := f.String(')')
-		if rest, ok := strings.CutPrefix(s, "* GraphBase graph (util_types "); ok {
-
-//line gbsave.gw:209
+		if rest, ok := strings.CutPrefix(s, "* GraphBase graph (util_types "); ok /*line gbsave.gw:207*/ {
+//line gbsave.gw:208
 			if len(rest) > 14 && strings.Trim(rest[:14], "ZIVSA") == "" {
 				utilTypes = rest[:14]
 				k, _ := fmt.Sscanf(rest[14:], ",%dV,%dA", &n, &m)
@@ -77,9 +76,8 @@ func RestoreGraph(filename string) (*gbgraph.Graph, error) {
 					break
 				}
 			}
-
-//line gbsave.gw:198
-		}
+		} /*line gbsave.gw:196*/
+//line gbsave.gw:197
 		if !strings.HasPrefix(s, "*") {
 			return nil, gbgraph.SyntaxError // first line is unreadable
 		}

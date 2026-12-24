@@ -104,9 +104,7 @@ func main() {
 	@<Put the graph data into matrix form@>
 	@<Print an obvious lower bound@>
 	rng := gbflip.New(t)
-	for ; r > 0; r-- {
-		@<Find a locally optimum permutation and report the below-diagonal sum@>
-	}
+	for ; r > 0; r-- @<Find a locally optimum permutation and report the below-diagonal sum@>
 }
 
 @ @<Local variables@>=
@@ -229,23 +227,25 @@ the value of |score|. We will not actually have to permute anything
 inside of |mat|.
 
 @<Find a locally optimum perm...@>=
-var (
-	mapping [79]int64 // current permutation
-	score   int64     // current sum of elements below main diagonal
-	steps   int64     // the number of iterations so far
-)
-secName := func(k int64) string { return g.Vertices[mapping[k]].Name }
-@<Initialize |mapping| to a random permutation@>
-for {
-	@<Figure out the next move to make; |break| if at local optimum@>
-	if verbose > 0 {
-		fmt.Printf("%8d after step %d\n", score, steps)
-	} else if steps%1000 == 0 && steps > 0 {
-		fmt.Print(".") // progress report
+{
+	var (
+		mapping [79]int64 // current permutation
+		score   int64     // current sum of elements below main diagonal
+		steps   int64     // the number of iterations so far
+	)
+	secName := func(k int64) string { return g.Vertices[mapping[k]].Name }
+	@<Initialize |mapping| to a random permutation@>
+	for {
+		@<Figure out the next move to make; |break| if at local optimum@>
+		if verbose > 0 {
+			fmt.Printf("%8d after step %d\n", score, steps)
+		} else if steps%1000 == 0 && steps > 0 {
+			fmt.Print(".") // progress report
+		}
+		@<Take the next step@>
 	}
-	@<Take the next step@>
+	@<Report the |score|; also print the permutation, if it's interesting@>
 }
-@<Report the |score|; also print the permutation, if it's interesting@>
 
 @ @<Report the |score|; also print the permutation, if it's interesting@>=
 if bestScore == inf {

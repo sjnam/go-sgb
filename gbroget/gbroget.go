@@ -58,9 +58,8 @@ func Roget(n int64, // number of vertices desired
 	}
 	defer f.RawClose() // this has no effect if we succeed
 	k := int64(1)
-	for ; !f.EOF(); k++ {
-
-//line gbroget.gw:167
+	for ; !f.EOF(); k++ /*line gbroget.gw:165*/ {
+//line gbroget.gw:166
 		if v := mapping[k]; v != nil { // yes, this category has been selected
 			if f.Number(10) != k {
 				return nil, gbgraph.SyntaxError // out of synch
@@ -71,7 +70,7 @@ func Roget(n int64, // number of vertices desired
 			}
 			v.U.I = k
 
-//line gbroget.gw:184
+//line gbroget.gw:182
 		arcs:
 			for j := f.Number(10); j != 0; j = f.Number(10) {
 				if j > maxN {
@@ -98,20 +97,17 @@ func Roget(n int64, // number of vertices desired
 			}
 			f.NextLine()
 
-//line gbroget.gw:177
-		} else {
-
-//line gbroget.gw:219
+//line gbroget.gw:176
+		} else /*line gbroget.gw:217*/ {
+//line gbroget.gw:218
 			if strings.HasSuffix(f.String('\n'), "\\") {
 				f.NextLine() // the first line ended with backslash
 			}
 			f.NextLine()
-
-//line gbroget.gw:179
-		}
-
-//line gbroget.gw:151
-	}
+		} /*line gbroget.gw:176*/
+//line gbroget.gw:177
+	} /*line gbroget.gw:149*/
+//line gbroget.gw:150
 	if f.Close() != nil {
 		return nil, gbgraph.LateDataFault // something's wrong with |"roget.dat"|
 	}

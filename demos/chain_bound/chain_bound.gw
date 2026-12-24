@@ -319,9 +319,7 @@ func hungarian(a [][]int64) ([]int, int64) {
 	way := make([]int, n+1) // previous column on the augmenting path
 	minv := make([]int64, n+1)
 	used := make([]bool, n+1)
-	for i := 1; i <= n; i++ {
-		@<Find an augmenting path from row |i| and update the assignment@>
-	}
+	for i := 1; i <= n; i++ @<Find an augmenting path from row |i| and update the assignment@>
 	res := make([]int, n)
 	total := int64(0)
 	for j := 1; j <= n; j++ {
@@ -335,19 +333,21 @@ func hungarian(a [][]int64) ([]int, int64) {
 to place. We walk to the unused column of least reduced cost until we reach a
 column that nobody occupies, then walk back along |way| reassigning as we go.
 @<Find an augmenting path from row |i| and update the assignment@>=
-match[0] = i
-j0 := 0
-for j := 0; j <= n; j++ {
-	minv[j] = inf
-	used[j] = false
-}
-for {
-	@<Step to the unused column of least reduced cost@>
-	if match[j0] == 0 {
-		break
+{
+	match[0] = i
+	j0 := 0
+	for j := 0; j <= n; j++ {
+		minv[j] = inf
+		used[j] = false
 	}
+	for {
+		@<Step to the unused column of least reduced cost@>
+		if match[j0] == 0 {
+			break
+		}
+	}
+	@<Retrace |way|, reassigning columns@>
 }
-@<Retrace |way|, reassigning columns@>
 
 @ From the row |i0| that occupies the current column |j0| we refresh the
 reduced cost of every unused column, find the smallest, and shift the
@@ -400,9 +400,7 @@ func (bd *bounder) solve(banned, forced [][2]int) *bbNode {
 	for _, e := range banned {
 		m[bd.rowOf[e[0]]][bd.colOf[e[1]]] = forbid
 	}
-	for _, e := range forced {
-		@<Forbid everything that competes with the forced edge |e|@>
-	}
+	for _, e := range forced @<Forbid everything that competes with the forced edge |e|@>
 	res, total := hungarian(m)
 	if total >= forbid {
 		return nil
@@ -415,15 +413,17 @@ func (bd *bounder) solve(banned, forced [][2]int) *bbNode {
 }
 
 @ @<Forbid everything that competes with the forced edge |e|@>=
-r, c := bd.rowOf[e[0]], bd.colOf[e[1]]
-for cc := range m[r] {
-	if cc != c {
-		m[r][cc] = forbid
+{
+	r, c := bd.rowOf[e[0]], bd.colOf[e[1]]
+	for cc := range m[r] {
+		if cc != c {
+			m[r][cc] = forbid
+		}
 	}
-}
-for rr := range m {
-	if rr != r {
-		m[rr][c] = forbid
+	for rr := range m {
+		if rr != r {
+			m[rr][c] = forbid
+		}
 	}
 }
 
@@ -532,19 +532,19 @@ if cyc == nil {
 	}
 	continue
 }
-for k := range cyc {
-	@<Make the child that omits the |k|th edge of |cyc|@>
-}
+for k := range cyc @<Make the child that omits the |k|th edge of |cyc|@>
 
 @ @<Make the child that omits the |k|th edge of |cyc|@>=
-banned := append(append([][2]int(nil), nd.banned...),
-	[2]int{cyc[k], cyc[(k+1)%len(cyc)]})
-forced := append([][2]int(nil), nd.forced...)
-for j := 0; j < k; j++ {
-	forced = append(forced, [2]int{cyc[j], cyc[j+1]})
-}
-if child := bd.solve(banned, forced); child != nil && child.bound > bd.inc {
-	heap.Push(h, child)
+{
+	banned := append(append([][2]int(nil), nd.banned...),
+		[2]int{cyc[k], cyc[(k+1)%len(cyc)]})
+	forced := append([][2]int(nil), nd.forced...)
+	for j := 0; j < k; j++ {
+		forced = append(forced, [2]int{cyc[j], cyc[j+1]})
+	}
+	if child := bd.solve(banned, forced); child != nil && child.bound > bd.inc {
+		heap.Push(h, child)
+	}
 }
 
 @ The search ends in one of three ways: the heap empties, a popped bound falls
@@ -586,28 +586,28 @@ func (bd *bounder) decompose(succ []int) (int, int64, []piece, int) {
 	seen[p.goal] = true
 	var cycles []piece
 	skipped := 0
-	for s := 0; s < p.n; s++ {
-		@<Collect the piece that |s| opens@>
-	}
+	for s := 0; s < p.n; s++ @<Collect the piece that |s| opens@>
 	return plen, ptot, cycles, skipped
 }
 
 @ @<Collect the piece that |s| opens@>=
-if seen[s] {
-	continue
+{
+	if seen[s] {
+		continue
+	}
+	if succ[s] == s {
+		seen[s] = true
+		skipped++
+		continue
+	}
+	c := piece{head: s}
+	for v := s; !seen[v]; v = succ[v] {
+		seen[v] = true
+		c.len++
+		c.tot += p.del[v][succ[v]]
+	}
+	cycles = append(cycles, c)
 }
-if succ[s] == s {
-	seen[s] = true
-	skipped++
-	continue
-}
-c := piece{head: s}
-for v := s; !seen[v]; v = succ[v] {
-	seen[v] = true
-	c.len++
-	c.tot += p.del[v][succ[v]]
-}
-cycles = append(cycles, c)
 
 @ For Stanford to Harvard the dissection comes out like this:
 $$\vbox{\halign{\hfil#\quad&\hfil#\quad&\hfil#\cr
@@ -707,9 +707,7 @@ if proven {
 fmt.Printf("%s to %s: upper bound %d, chain %+d (%d nodes, %s)\n",
 	*from, *to, ub, lb, nodes, verdict)
 @<Check that the chain is genuine@>
-if *show {
-	@<Print the chain game by game@>
-}
+if *show @<Print the chain game by game@>
 
 @ A proof is worth no more than the checking of it, so before printing we
 verify mechanically that the answer is a simple path, that each of its edges
@@ -734,15 +732,17 @@ each team with its nickname and score, then the running total in parentheses.
 Because we are maximizing a sum and not a minimum, a game that |u| lost may
 well belong to the best chain, so the running total sometimes dips.
 @<Print the chain game by game@>=
-var run int64
-for k := 0; k+1 < len(chain); k++ {
-	u, v := chain[k], chain[k+1]
-	run += p.del[u][v]
-	d := p.date[u][v]
-	@<Turn day |d| into a month name |mon| and a day |day|@>
-	fmt.Printf(" %s %02d: %s %s %d, %s %s %d (%+d)\n",
-		mon, day, p.names[u], p.nick[u], p.uScore[u][v],
-		p.names[v], p.nick[v], p.vScore[u][v], run)
+{
+	var run int64
+	for k := 0; k+1 < len(chain); k++ {
+		u, v := chain[k], chain[k+1]
+		run += p.del[u][v]
+		d := p.date[u][v]
+		@<Turn day |d| into a month name |mon| and a day |day|@>
+		fmt.Printf(" %s %02d: %s %s %d, %s %s %d (%+d)\n",
+			mon, day, p.names[u], p.nick[u], p.uScore[u][v],
+			p.names[v], p.nick[v], p.vScore[u][v], run)
+	}
 }
 
 @ Day 0 was August 26, 1990, and day 128 was January 1, 1991.

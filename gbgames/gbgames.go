@@ -102,9 +102,8 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 //line gbgames.gw:298
 	}
 	defer f.RawClose() // this has no effect if we succeed
-	for k := range nodes {
-
-//line gbgames.gw:305
+	for k := range nodes /*line gbgames.gw:303*/ {
+//line gbgames.gw:304
 		if k > 0 {
 			nodes[k].Link = &nodes[k-1]
 		}
@@ -132,6 +131,8 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 			p.conf = ""
 		}
 
+//line gbgames.gw:322
+
 //line gbgames.gw:343
 		p.a0 = f.Number(10)
 		if p.a0 > ma0 || f.Char() != ',' {
@@ -152,11 +153,9 @@ func GamesRNG(n, ap0Weight, upi0Weight, ap1Weight, upi1Weight,
 		nodes[k].Key = ap0Weight*p.a0 + upi0Weight*p.u0 +
 			ap1Weight*p.a1 + upi1Weight*p.u1 + 0x40000000
 
-//line gbgames.gw:324
+//line gbgames.gw:323
 		f.NextLine()
-
-//line gbgames.gw:302
-	}
+	} /*line gbgames.gw:300*/
 
 //line gbgames.gw:205
 
@@ -191,9 +190,8 @@ choosing:
 //line gbgames.gw:401
 	var today int64 // current day of play
 	for ; !f.EOF(); f.NextLine() {
-		if f.Char() == '>' {
-
-//line gbgames.gw:433
+		if f.Char() == '>' /*line gbgames.gw:429*/ {
+//line gbgames.gw:430
 			switch f.Char() { // month code
 			case 'A':
 				today = -26 // August
@@ -215,13 +213,12 @@ choosing:
 				return nil, gbgraph.SyntaxError - 1 // date was clobbered
 			}
 			f.NextLine() // now ready to read a non-date line
-
-//line gbgames.gw:405
-		} else {
+		} else /*line gbgames.gw:403*/ {
+//line gbgames.gw:404
 			f.Backup()
 		}
 
-//line gbgames.gw:415
+//line gbgames.gw:411
 		u := teamLookup(f, lookup)
 		su := f.Number(10) // points scored by |u|
 		var venue int64    // |Home| if |v| is home team, |Neutral| if on neutral ground
@@ -239,18 +236,16 @@ choosing:
 			return nil, gbgraph.SyntaxError + 9 // bad syntax in game score line
 		}
 
-//line gbgames.gw:409
-		if u != nil && v != nil && today >= firstDay && today <= lastDay {
-
-//line gbgames.gw:480
+//line gbgames.gw:407
+		if u != nil && v != nil && today >= firstDay && today <= lastDay /*line gbgames.gw:478*/ {
+//line gbgames.gw:479
 			newGraph.NewEdge(u, v, su)
 			a := u.Arcs // the new arc from |u| to |v|
 			a.A.I, a.B.I = venue, today
 			a.Partner.Len = sv
 			a.Partner.A.I, a.Partner.B.I = Home+Away-venue, today
-
-//line gbgames.gw:411
-		}
+		} /*line gbgames.gw:407*/
+//line gbgames.gw:408
 	}
 
 //line gbgames.gw:207
@@ -260,7 +255,7 @@ choosing:
 	return newGraph, nil
 }
 
-//line gbgames.gw:456
+//line gbgames.gw:454
 func teamLookup(f *gbio.File, lookup map[string]*node) *gbgraph.Vertex {
 	// read and decode an abbreviation
 	var abb []byte

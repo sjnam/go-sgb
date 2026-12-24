@@ -98,9 +98,8 @@ func (z *machine) step(mem func(int64) int64) {
 		for k := range 16 {
 			res |= mod >> (2*(old>>k&1) + val>>k&1) & 1 << k
 		}
-	} else if op == 1 && mod < 8 {
-
-//line gbgates.gw:2100
+	} else if op == 1 && mod < 8 /*line gbgates.gw:2096*/ {
+//line gbgates.gw:2097
 		sv := signed(val)
 		switch mod {
 		case 0, 1:
@@ -117,11 +116,8 @@ func (z *machine) step(mem func(int64) int64) {
 			res, z.k, z.v = val>>4, val>>3&1, bit(val&7 != 0)
 		}
 		res &= 0xffff
-
-//line gbgates.gw:2088
-	} else if op == 1 && mod < 12 {
-
-//line gbgates.gw:2118
+	} else /*line gbgates.gw:2086*/ if op == 1 && mod < 12 /*line gbgates.gw:2116*/ {
+//line gbgates.gw:2117
 		carried = mod&1 != 0
 		c := z.k * (mod & 1)
 		if mod < 10 {
@@ -133,9 +129,8 @@ func (z *machine) step(mem func(int64) int64) {
 		}
 		z.k = res >> 16 & 1
 		res &= 0xffff
-
-//line gbgates.gw:2090
-	} else if op == 1 && mod < 15 {
+	} else /*line gbgates.gw:2086*/ if op == 1 && mod < 15 {
+//line gbgates.gw:2087
 		res, z.k, z.v = 0, 0, 0
 	} else if op == 1 {
 		res, load, jump = next&0xffff, dst != 0, true

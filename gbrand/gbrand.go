@@ -99,14 +99,12 @@ func RandomGraph(n int64, // number of vertices desired
 			continue
 		}
 		var a *gbgraph.Arc
-		if multi <= 0 {
-
-//line gbrand.gw:224
+		if multi <= 0 /*line gbrand.gw:222*/ {
+//line gbrand.gw:223
 			for a = u.Arcs; a != nil && a.Tip != v; a = a.Next {
 			}
-
-//line gbrand.gw:211
-		}
+		} /*line gbrand.gw:209*/
+//line gbrand.gw:210
 		if a != nil {
 			if multi == 0 {
 				continue // reject a duplicate arc
@@ -120,7 +118,7 @@ func RandomGraph(n int64, // number of vertices desired
 				}
 			}
 
-//line gbrand.gw:217
+//line gbrand.gw:215
 		} else if directed {
 			newGraph.NewArc(u, v, randLen(rng, minLen, maxLen))
 		} else {
@@ -197,7 +195,7 @@ func walker(n int64, // conceptual length of |dist| vector
 	}
 	table := make([]magicEntry, nn) // this will be the magic table we compute
 
-//line gbrand.gw:384
+//line gbrand.gw:380
 	var hi, lo []node    // nodes not yet included in magic table
 	t := 0x40000000 / nn // average |key| value; this division is exact
 	for j := nn - 1; j >= 0; j-- {
@@ -213,9 +211,8 @@ func walker(n int64, // conceptual length of |dist| vector
 	}
 
 //line gbrand.gw:374
-	for len(hi) > 0 {
-
-//line gbrand.gw:407
+	for len(hi) > 0 /*line gbrand.gw:403*/ {
+//line gbrand.gw:404
 		p, q := hi[len(hi)-1], lo[len(lo)-1]
 		hi, lo = hi[:len(hi)-1], lo[:len(lo)-1]
 		x := t*q.j + q.key - 1
@@ -228,19 +225,16 @@ func walker(n int64, // conceptual length of |dist| vector
 		} else {
 			lo = append(lo, p)
 		}
-
-//line gbrand.gw:376
-	}
-	for len(lo) > 0 {
-
-//line gbrand.gw:424
+	} /*line gbrand.gw:374*/
+//line gbrand.gw:375
+	for len(lo) > 0 /*line gbrand.gw:422*/ {
+//line gbrand.gw:423
 		q := lo[len(lo)-1]
 		lo = lo[:len(lo)-1]
 		x := t*q.j + t - 1
 		table[q.j].prob = x + x + 1 // that's |t| units of probability for vertex |q.j|
-
-//line gbrand.gw:379
-	}
+	} /*line gbrand.gw:375*/
+//line gbrand.gw:376
 	return &magicTable{kk, table}
 }
 

@@ -272,9 +272,7 @@ error is detected in the middle of it.
 @<Functions@>=
 func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
 	northWeight, westWeight, popWeight int64) error {
-	for k := int64(MaxN - 1); k >= 0; k-- {
-		@<Read and store data for city |k|@>
-	}
+	for k := int64(MaxN - 1); k >= 0; k-- @<Read and store data for city |k|@>
 	return nil
 }
 
@@ -282,32 +280,34 @@ func readCities(f *gbio.File, nodes []gbsort.Node[cityInfo], dist []int64,
 guarantee that the key value computed here will be between 0 and~$2^{31}$.
 
 @<Read and store data for city |k|@>=
-p := &nodes[k]
-p.Data.kk = k
-if k > 0 {
-	p.Link = &nodes[k-1]
+{
+	p := &nodes[k]
+	p.Data.kk = k
+	if k > 0 {
+		p.Link = &nodes[k-1]
+	}
+	p.Data.name = f.String('[')
+	if f.Char() != '[' {
+		return gbgraph.SyntaxError // out of sync in \.{miles.dat}
+	}
+	p.Data.lat = f.Number(10)
+	if p.Data.lat < minLat || p.Data.lat > maxLat || f.Char() != ',' {
+		return gbgraph.SyntaxError + 1 // latitude data was clobbered
+	}
+	p.Data.lon = f.Number(10)
+	if p.Data.lon < minLon || p.Data.lon > maxLon || f.Char() != ']' {
+		return gbgraph.SyntaxError + 2 // longitude data was clobbered
+	}
+	p.Data.pop = f.Number(10)
+	if p.Data.pop < minPop || p.Data.pop > maxPop {
+		return gbgraph.SyntaxError + 3 // population data was clobbered
+	}
+	p.Key = northWeight*(p.Data.lat-minLat) +
+		westWeight*(p.Data.lon-minLon) +
+		popWeight*(p.Data.pop-minPop) + 0x40000000
+	@<Read the mileage data for city |k|@>
+	f.NextLine()
 }
-p.Data.name = f.String('[')
-if f.Char() != '[' {
-	return gbgraph.SyntaxError // out of sync in \.{miles.dat}
-}
-p.Data.lat = f.Number(10)
-if p.Data.lat < minLat || p.Data.lat > maxLat || f.Char() != ',' {
-	return gbgraph.SyntaxError + 1 // latitude data was clobbered
-}
-p.Data.lon = f.Number(10)
-if p.Data.lon < minLon || p.Data.lon > maxLon || f.Char() != ']' {
-	return gbgraph.SyntaxError + 2 // longitude data was clobbered
-}
-p.Data.pop = f.Number(10)
-if p.Data.pop < minPop || p.Data.pop > maxPop {
-	return gbgraph.SyntaxError + 3 // population data was clobbered
-}
-p.Key = northWeight*(p.Data.lat-minLat) +
-	westWeight*(p.Data.lon-minLon) +
-	popWeight*(p.Data.pop-minPop) + 0x40000000
-@<Read the mileage data for city |k|@>
-f.NextLine()
 
 @ The distance from city |j| to city~|k| is kept in |dist[MaxN*j+k]|.
 
@@ -377,9 +377,7 @@ unless the user has specified a maximum degree or a maximum edge length.
 placed entry is positive. Therefore both of them are tested here.)
 
 @<Put the appropriate edges into the graph@>=
-if maxDistance > 0 || maxDegree > 0 {
-	@<Prune unwanted edges by negating their distances@>
-}
+if maxDistance > 0 || maxDegree > 0 @<Prune unwanted edges by negating their distances@>
 for i := int64(0); i < n; i++ {
 	u := &g.Vertices[i]
 	j := u.Z.I
@@ -393,17 +391,19 @@ for i := int64(0); i < n; i++ {
 }
 
 @ @<Prune unwanted edges by negating their distances@>=
-if maxDegree == 0 {
-	maxDegree = MaxN
-}
-if maxDistance == 0 {
-	maxDistance = 30000
-}
-for i := range nodes {
-	p := &nodes[i]
-	if p.Data.pop != 0 { // this city not deleted
-		k := p.Data.kk
-		@<Blank out all undesired edges from city |k|@>
+{
+	if maxDegree == 0 {
+		maxDegree = MaxN
+	}
+	if maxDistance == 0 {
+		maxDistance = 30000
+	}
+	for i := range nodes {
+		p := &nodes[i]
+		if p.Data.pop != 0 { // this city not deleted
+			k := p.Data.kk
+			@<Blank out all undesired edges from city |k|@>
+		}
 	}
 }
 

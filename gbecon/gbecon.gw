@@ -272,9 +272,7 @@ var (
 	nodeIndex [maxN + 1]*node  // which node has a given SIC code
 )
 @<Read and store the sector names and SIC numbers@>
-for k := 1; k <= maxN; k++ {
-	@<Read and store the output coefficients for sector |k|@>
-}
+for k := 1; k <= maxN; k++ @<Read and store the output coefficients for sector |k|@>
 
 @ The first part of \.{econ.dat} specifies the nodes of the binary
 tree in preorder. Each line contains a node name
@@ -357,27 +355,29 @@ that sector~1 output 8490 million dollars to itself, \$2182M to
 sector~2, \dots, \$0M to sector~10.
 
 @<Read and store the output...@>=
-if df.Char() != '\n' {
-	return nil, gbgraph.SyntaxError + 5 // blank line missing between rows
-}
-df.NextLine()
-p := nodeIndex[k]
-s := int64(0) // row sum
-for j := 1; j < maxN; j++ {
-	x := df.Number(10) // entry read from \.{econ.dat}
-	p.table[j] = x
-	s += x
-	nodeIndex[j].total += x
-	if j%10 == 0 {
-		if df.Char() != '\n' {
-			return nil, gbgraph.SyntaxError + 6 // out of synch in input file
-		}
-		df.NextLine()
-	} else if df.Char() != ',' {
-		return nil, gbgraph.SyntaxError + 7 // missing comma after entry
+{
+	if df.Char() != '\n' {
+		return nil, gbgraph.SyntaxError + 5 // blank line missing between rows
 	}
+	df.NextLine()
+	p := nodeIndex[k]
+	s := int64(0) // row sum
+	for j := 1; j < maxN; j++ {
+		x := df.Number(10) // entry read from \.{econ.dat}
+		p.table[j] = x
+		s += x
+		nodeIndex[j].total += x
+		if j%10 == 0 {
+			if df.Char() != '\n' {
+				return nil, gbgraph.SyntaxError + 6 // out of synch in input file
+			}
+			df.NextLine()
+		} else if df.Char() != ',' {
+			return nil, gbgraph.SyntaxError + 7 // missing comma after entry
+		}
+	}
+	p.table[maxN] = s // sum of |table[1]| through |table[80]|
 }
-p.table[maxN] = s // sum of |table[1]| through |table[80]|
 
 @* Growing a subtree.
 Once all the data appears in |nodeBlock|, we want to extract from it
@@ -387,20 +387,16 @@ regarded as a procedure that grows a subtree of the full economic tree.
 
 @<Determine the |n| sectors to use in the graph@>=
 l := n + omit - 2 // the number of leaves in the desired subtree
-if l == normN {
-	@<Choose all sectors@>
-} else if seed != 0 {
-	@<Grow a random subtree with |l| leaves@>
-} else {
-	@<Grow a subtree with |l| leaves by subdividing largest sectors first@>
-}
+if l == normN @<Choose all sectors@>@/ else if seed != 0 @<Grow a random subtree with |l| leaves@>@/ else @<Grow a subtree with |l| leaves by subdividing largest sectors first@>
 
 @ The chosen leaves of our subtree are identified by having their
 |tag| field set to~1.
 
 @<Choose all sectors@>=
-for k := 1; k <= normN; k++ {
-	nodeIndex[k].tag = 1
+{
+	for k := 1; k <= normN; k++ {
+		nodeIndex[k].tag = 1
+	}
 }
 
 @ To grow the |l|-leaf subtree when |seed=0|, we first pass over the
@@ -416,20 +412,22 @@ their |total| fields; and it appears at the end of that list, because
 |special.total=0|.
 
 @<Grow a subtree with |l| leaves by subdividing largest sectors first@>=
-for i := 2*normN - 2; i >= 0; i-- { // bottom up
-	if p := &nodeBlock[i]; p.rchild != nil {
-		p.total = p.lchild.total + p.rchild.total
+{
+	for i := 2*normN - 2; i >= 0; i-- { // bottom up
+		if p := &nodeBlock[i]; p.rchild != nil {
+			p.total = p.lchild.total + p.rchild.total
+		}
 	}
-}
-special := users // the \.{Users} node at the end of |nodeBlock|
-special.link, nodeBlock[0].link = &nodeBlock[0], special // start at the root
-k := int64(1) // |k| is the number of nodes we have tagged or put onto the list
-for k < l {
-	@<If the first node on the list is a leaf, tag it; otherwise replace it
-	              by its children@>
-}
-for p := special.link; p != special; p = p.link {
-	p.tag = 1 // tag everything on the list
+	special := users // the \.{Users} node at the end of |nodeBlock|
+	special.link, nodeBlock[0].link = &nodeBlock[0], special // start at the root
+	k := int64(1) // |k| is the number of nodes we have tagged or put onto the list
+	for k < l {
+		@<If the first node on the list is a leaf, tag it; otherwise replace it
+		              by its children@>
+	}
+	for p := special.link; p != special; p = p.link {
+		p.tag = 1 // tag everything on the list
+	}
 }
 
 @ @<If the first node on the list is a leaf,...@>=
@@ -480,22 +478,22 @@ with our previous stipulation that |tag=1| should characterize the
 nodes that are chosen to be vertices.
 
 @<Grow a random subtree with |l| leaves@>=
-nodeBlock[0].tag = l
-for i := 2*normN - 2; i > 0; i-- { // bottom up, except root
-	if p := &nodeBlock[i]; p.rchild != nil {
-		@<Compute the $T(l)$ values for subtree |p|@>
+{
+	nodeBlock[0].tag = l
+	for i := 2*normN - 2; i > 0; i-- { // bottom up, except root
+		if p := &nodeBlock[i]; p.rchild != nil @<Compute the $T(l)$ values for subtree |p|@>
 	}
-}
-for i := range 2*normN - 1 { // top down, from root
-	if p := &nodeBlock[i]; p.tag > 1 {
-		l, pl, pr := p.tag, p.lchild, p.rchild
-		if pl.rchild == nil {
-			pl.tag, pr.tag = 1, l-1
-		} else if pr.rchild == nil {
-			pl.tag, pr.tag = l-1, 1
-		} else {
-			@<Stochastically determine the number of leaves to grow in
-			              each of |p|'s children@>
+	for i := range 2*normN - 1 { // top down, from root
+		if p := &nodeBlock[i]; p.tag > 1 {
+			l, pl, pr := p.tag, p.lchild, p.rchild
+			if pl.rchild == nil {
+				pl.tag, pr.tag = 1, l-1
+			} else if pr.rchild == nil {
+				pl.tag, pr.tag = l-1, 1
+			} else {
+				@<Stochastically determine the number of leaves to grow in
+				              each of |p|'s children@>
+			}
 		}
 	}
 }
@@ -505,22 +503,24 @@ Suppose $f(z)=\sum_l T(l)z^l$; then we are computing $f_p(z)=
 z+f_{pl}(z)f_{pr}(z)$.
 
 @<Compute the $T(l)$ values for subtree |p|@>=
-pl, pr := p.lchild, p.rchild
-p.table[1], p.table[2] = 1, 1 // $T(1)$ and $T(2)$ are always 1
-if pl.rchild == nil { // left child is a leaf
-	if pr.rchild == nil {
-		p.table[0] = 2 // and so is the right child
-	} else { // no, it isn't
-		copy(p.table[3:], pr.table[2:pr.table[0]+1])
-		p.table[0] = pr.table[0] + 1
+{
+	pl, pr := p.lchild, p.rchild
+	p.table[1], p.table[2] = 1, 1 // $T(1)$ and $T(2)$ are always 1
+	if pl.rchild == nil { // left child is a leaf
+		if pr.rchild == nil {
+			p.table[0] = 2 // and so is the right child
+		} else { // no, it isn't
+			copy(p.table[3:], pr.table[2:pr.table[0]+1])
+			p.table[0] = pr.table[0] + 1
+		}
+	} else if pr.rchild == nil { // right child is a leaf
+		copy(p.table[3:], pl.table[2:pl.table[0]+1])
+		p.table[0] = pl.table[0] + 1
+	} else { // neither child is a leaf
+		@<Set |p.table[2]|, |p.table[3]|, \dots\ to convolution of
+		    |pl| and |pr| table entries@>
+		p.table[0] = pl.table[0] + pr.table[0]
 	}
-} else if pr.rchild == nil { // right child is a leaf
-	copy(p.table[3:], pl.table[2:pl.table[0]+1])
-	p.table[0] = pl.table[0] + 1
-} else { // neither child is a leaf
-	@<Set |p.table[2]|, |p.table[3]|, \dots\ to convolution of
-	    |pl| and |pr| table entries@>
-	p.table[0] = pl.table[0] + pr.table[0]
 }
 
 @ The |table| of a macro-sector contained only zeroes before we got here.

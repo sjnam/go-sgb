@@ -132,7 +132,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 
 //line gbbooks.gw:160
 
-//line gbbooks.gw:509
+//line gbbooks.gw:513
 	n = min(n, characters)
 	if x < 0 || x > n {
 		x = n
@@ -155,7 +155,7 @@ func bgraph(bipartite bool, // should we make the graph bipartite?
 	newGraph.ID = fmt.Sprintf("%sbook(\"%s\",%d,%d,%d,%d,%d,%d,%d)",
 		prefix, title, n, x, firstChapter, lastChapter, inWeight, outWeight, seed)
 
-//line gbbooks.gw:533
+//line gbbooks.gw:537
 	for _, p := range nodes {
 		p.Key = inWeight*p.Data.in + outWeight*p.Data.out + 1<<30
 	}
@@ -176,14 +176,14 @@ choosing:
 
 //line gbbooks.gw:161
 
-//line gbbooks.gw:554
+//line gbbooks.gw:558
 	f, err = gbio.Open(file)
 	if err != nil {
 		return nil, gbgraph.Impossible + 1
 		// this can't happen, because we were successful before
 		//
-//line gbbooks.gw:557
-//line gbbooks.gw:558
+//line gbbooks.gw:561
+//line gbbooks.gw:562
 	}
 	defer f.RawClose()
 
@@ -208,10 +208,9 @@ choosing:
 	}
 	f.NextLine() // bypass the blank line that terminates the character data
 
-//line gbbooks.gw:561
-	if bipartite {
-
-//line gbbooks.gw:424
+//line gbbooks.gw:565
+	if bipartite /*line gbbooks.gw:424*/ {
+//line gbbooks.gw:425
 		for _, p := range nodes {
 			p.Data.chap = 0
 		}
@@ -226,7 +225,7 @@ choosing:
 					u.Name = strings.TrimSuffix(s, "\n")
 				}
 
-//line gbbooks.gw:443
+//line gbbooks.gw:445
 				for f.Char() != '\n' {
 					p := &xnode[f.Number(36)].Data
 					if p.chap != k {
@@ -240,15 +239,12 @@ choosing:
 					}
 				}
 
-//line gbbooks.gw:438
+//line gbbooks.gw:439
 			}
 			f.NextLine()
 		}
-
-//line gbbooks.gw:563
-	} else {
-
-//line gbbooks.gw:463
+	} else /*line gbbooks.gw:565*/ /*line gbbooks.gw:465*/ {
+//line gbbooks.gw:466
 		var clique []*gbgraph.Vertex // pointers to vertices in the current clique
 		for k := int64(1); !f.EOF(); k++ {
 			if strings.HasPrefix(f.String(':'), "&") { // read the chapter number
@@ -257,7 +253,7 @@ choosing:
 			if k >= firstChapter && k <= lastChapter {
 				for c := f.Char(); c != '\n'; {
 
-//line gbbooks.gw:482
+//line gbbooks.gw:484
 					clique = clique[:0]
 					for c = ','; c == ','; c = f.Char() { // repeat until end of the clique
 						if v := xnode[f.Number(36)].Data.vert; v != nil { // is that character a selected vertex?
@@ -265,11 +261,10 @@ choosing:
 						}
 					}
 
-//line gbbooks.gw:471
+//line gbbooks.gw:474
 					for i, u := range clique {
-						for _, v := range clique[i+1:] {
-
-//line gbbooks.gw:490
+						for _, v := range clique[i+1:] /*line gbbooks.gw:492*/ {
+//line gbbooks.gw:493
 							a := u.Arcs
 							for a != nil && a.Tip != v {
 								a = a.Next
@@ -279,17 +274,15 @@ choosing:
 								a = u.Arcs // the new edge consists of arcs |a| and |a.Partner|
 								a.A.I, a.Partner.A.I = k, k
 							}
-
-//line gbbooks.gw:474
-						}
+						} /*line gbbooks.gw:475*/
+//line gbbooks.gw:476
 					}
 				}
 			}
 			f.NextLine()
 		}
-
-//line gbbooks.gw:565
-	}
+	} /*line gbbooks.gw:565*/
+//line gbbooks.gw:566
 	if f.Close() != nil {
 		return nil, gbgraph.Impossible + 2
 		// again, can hardly happen the second time around

@@ -674,9 +674,7 @@ func TestOpenChecksHeader(t *testing.T) {
 		{"third line", 2, BadThirdLine},
 		{"fourth line", 3, BadFourthLine},
 	}
-	for _, c := range cases {
-		@<Spoil line |c.line| and see if |c.want| is set@>
-	}
+	for _, c := range cases @<Spoil line |c.line| and see if |c.want| is set@>
 	@<Test a missing file and a file with a bad checksum@>
 }
 
@@ -684,17 +682,19 @@ func TestOpenChecksHeader(t *testing.T) {
 mentions that name. We replace the entire line to be spoiled by |"x"|.
 
 @<Spoil line |c.line| and see if |c.want| is set@>=
-lines := splitLines(good)
-lines[c.line] = "x"
-dir := t.TempDir()
-path := filepath.Join(dir, "test.dat")
-if err := os.WriteFile(path, joinLines(lines), 0o644); err != nil {
-	t.Fatal(err)
-}
-_, err := Open(path)
-ioe, ok := err.(IOErrors)
-if !ok || ioe&c.want == 0 {
-	t.Errorf("The %s was spoiled, but the error is %v", c.name, err)
+{
+	lines := splitLines(good)
+	lines[c.line] = "x"
+	dir := t.TempDir()
+	path := filepath.Join(dir, "test.dat")
+	if err := os.WriteFile(path, joinLines(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Open(path)
+	ioe, ok := err.(IOErrors)
+	if !ok || ioe&c.want == 0 {
+		t.Errorf("The %s was spoiled, but the error is %v", c.name, err)
+	}
 }
 
 @ If the first four lines are good but the data has been changed, |Open|
